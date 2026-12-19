@@ -11,9 +11,113 @@ let selected=today(), events=[], demo=false,user,editId,writer,seq=0
 function element(tag,text,cls=''){
  const e=document.createElement(tag);e.className=cls;e.textContent=text;return e
 }
+let people=[],filter='',currentPerson=null,registration,publicKey
+const palette=[['#7661dc','Violett'],['#0ca78e','Mint'],['#e66b59','Koralle'],['#357dd3','Blau'],['#dc9a22','Gold'],['#cc5797','Pink'],['#46904a','Grün'],['#73819a','Schiefer']]
+const personFor=item=>people.find(p=>p.id===item.person)
+const eventColor=item=>personFor(item)?.farbe||'#928eaa'
+function circle(color){
+ const dot=element('i','','point');dot.style.backgroundColor=color;return dot
+}
+function memberForm(person){
+ currentPerson=person?.id||null
+ $('members').replaceChildren()
+ for(const p of people){
+  const b=element('button',p.name,'chip');b.prepend(circle(p.farbe))
+  b.setAttribute('aria-pressed',String(p.id===currentPerson))
+  b.onclick=()=>memberForm(p);$('members').append(b)
+ }
+ const shade=person?.farbe||palette.find(([c])=>!people.some(p=>p.farbe===c))?.[0]||palette[0][0]
+ $('first').value=person?.name||''
+ $('colors').replaceChildren()
+ for(const [color,name] of palette){
+  const label=element('label',''),input=document.createElement('input')
+  input.type='radio';input.name='farbe';input.value=color;input.required=true
+  input.checked=color===shade;input.setAttribute('aria-label',name)
+  label.append(input,circle(color));$('colors').append(label)
+ }
+ $('savePerson').textContent=person?'Änderung speichern':'Person hinzufügen'
+ $('deletePerson').hidden=$('resetPerson').hidden=!person
+}
+$('manage').onclick=()=>{memberForm();$('family').showModal()}
+$('resetPerson').onclick=()=>memberForm()
+async function changePerson(remove){
+ const id=currentPerson
+ const value={name:$('first').value.trim(),farbe:$('member').elements.farbe.value}
+ if(!remove&&!value.name)return alert('Bitte gib einen Vornamen ein.')
+ if(remove&&!confirm('Profil entfernen? Zugeordnete Termine bleiben für die ganze Familie erhalten.'))return
+ $('savePerson').disabled=$('deletePerson').disabled=true
+ try{
+  if(demo){
+   people=people.filter(p=>p.id!==id)
+   if(!remove)people.push({...value,id:id||crypto.randomUUID()})
+   else events.forEach(e=>{if(e.person===id)e.person=null})
+  }else{
+   const table=db.from('kalenderpersonen')
+   check(await (remove?table.delete().eq('id',id):id?table.update(value).eq('id',id):table.insert(value)).select().single())
+  }
+  await refresh();memberForm()
+ }catch(e){error(e)}finally{$('savePerson').disabled=$('deletePerson').disabled=false}
+}
+$('member').onsubmit=e=>{e.preventDefault();changePerson(false)}
+$('deletePerson').onclick=()=>changePerson(true)
+async function preparePush(){
+ if(!('serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window))return
+ registration=await navigator.serviceWorker.register('./familio-sw.js',{scope:'./'})
+}
+const pushMessage=text=>{$('pushStatus').textContent=text}
+async function pushState(){
+ $('enable').hidden=$('disable').hidden=true
+ pushMessage('Verfügbarkeit wird geprüft …')
+ try{
+  if(!registration)await preparePush()
+  if(!registration)return pushMessage('Öffne Familio auf dem iPhone über das Symbol auf dem Home-Bildschirm. Dieses Browserfenster unterstützt kein Web Push.')
+  const sub=await registration.pushManager.getSubscription()
+  $('disable').hidden=!sub
+  if(Notification.permission==='denied')return pushMessage('Mitteilungen sind blockiert. Erlaube sie in den Geräteeinstellungen für Familio.')
+  const res=await db.rpc('familio_key')
+  if(res.error||!res.data)return pushMessage('Push ist im Projekt noch nicht eingerichtet. Siehe Abschnitt 2 der Update-Anleitung.')
+  publicKey=res.data
+  $('enable').textContent=sub?'Anmeldung erneuern & testen':'Auf diesem Gerät aktivieren'
+  $('enable').hidden=false
+  pushMessage((sub?'Gerät abonniert. ':'')+'Erinnerungen für alle Familientermine, unabhängig vom Filter. Auf dem Sperrbildschirm erscheint ein allgemeiner Hinweis.')
+ }catch{pushMessage('Push konnte nicht geladen werden. Öffne Familio über den Home-Bildschirm.')}
+}
+$('enable').onclick=async()=>{
+ $('enable').disabled=true
+ try{
+  if(await Notification.requestPermission()!=='granted')return pushMessage('Erlaubnis für Mitteilungen fehlt.')
+  const reg=await navigator.serviceWorker.ready
+  const raw=publicKey.replace(/-/g,'+').replace(/_/g,'/')
+  const buf=Uint8Array.from(atob(raw),c=>c.charCodeAt(0))
+  const old=await reg.pushManager.getSubscription()
+  const sub=old||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:buf})
+  try{check(await db.rpc('familio_abo',{daten:sub.toJSON(),aktiv:true}))}
+  catch(e){if(!old)await sub.unsubscribe();throw e}
+  await pushState();pushMessage('Angemeldet. Eine Testmeldung sollte in ein bis zwei Minuten eintreffen.')
+ }catch(e){pushMessage('Anmeldung fehlgeschlagen. '+e.message)}
+ finally{$('enable').disabled=false}
+}
+async function deactivate(){
+ const sub=await registration?.pushManager.getSubscription()
+ if(!sub)return
+ try{check(await db.rpc('familio_abo',{daten:sub.toJSON(),aktiv:false}))}
+ finally{await sub.unsubscribe()}
+}
+$('disable').onclick=async()=>{try{await deactivate();await pushState();pushMessage('Erinnerungen auf diesem Gerät deaktiviert.')}catch(e){pushMessage(e.message)}}
+
 function show(day){selected=day;render()}
 function render(){
  events.sort((a,b)=>(a.tag+a.zeit).localeCompare(b.tag+b.zeit))
+ if(filter&&!people.some(p=>p.id===filter))filter=''
+ const visible=events.filter(e=>!filter||!e.person||e.person===filter)
+ $('filters').replaceChildren()
+ for(const p of [{id:'',name:'Alle'},...people]){
+  const b=element('button',p.name,'chip')
+  if(p.id)b.prepend(circle(p.farbe))
+  b.setAttribute('aria-pressed',String(filter===p.id))
+  b.onclick=()=>{filter=p.id;render();[...$('filters').children].find(x=>x.getAttribute('aria-pressed')==='true')?.scrollIntoView({block:'nearest',inline:'nearest'})}
+  $('filters').append(b)
+ }
  const first=selected.slice(0,7)+'-01', offset=(new Date(first).getUTCDay()+6)%7
  $('month').textContent=fmt(new Date(first),{month:'long',year:'numeric'})
  $('date').textContent=fmt(new Date(selected),{weekday:'short',day:'numeric',month:'short'})
@@ -22,20 +126,24 @@ function render(){
   const d=shift(first,i)
   if(i>=28&&i+offset>=35&&(i+offset)%7===0&&d.slice(0,7)!==first.slice(0,7))break
   const b=element('button',Number(d.slice(-2)),[d===selected?'chosen':'',d===today()?'now':'',d.slice(0,7)!==first.slice(0,7)?'muted':''].join(' '))
-  const matches=events.filter(e=>e.tag===d)
+  const matches=visible.filter(e=>e.tag===d)
   b.setAttribute('aria-label',d+' · Termine '+matches.length)
   b.setAttribute('aria-pressed',String(d===selected))
-  if(matches.length)b.append(element('i','','dot '+matches[0].art))
+  if(matches.length){
+   const dots=element('span','','dots')
+   for(const color of [...new Set(matches.map(eventColor))].slice(0,3))dots.append(circle(color))
+   b.append(dots)
+  }
   b.onclick=()=>show(d);grid.append(b)
  }
  for(const id of ['list','future']){
   const future=id==='future',root=$(id);root.replaceChildren()
-  const items=future?events.filter(e=>e.tag>today()).slice(0,5):events.filter(e=>e.tag===selected)
+  const items=future?visible.filter(e=>e.tag>today()).slice(0,5):visible.filter(e=>e.tag===selected)
   if(!items.length)root.append(element('p',future?'Keine weiteren Termine geplant.':'Dieser Tag ist noch frei.','empty'))
   for(const item of items){
    const b=element(writer||future?'button':'div','','card '+item.art)
-   const details=element('div','')
-   details.append(element('b',item.titel),element('span',[item.art,item.ort].filter(Boolean).join(' · ')))
+   b.style.setProperty('--dot',eventColor(item));const details=element('div','')
+   details.append(element('b',item.titel),element('span',[personFor(item)?.name||'Alle',item.art,item.ort].filter(Boolean).join(' · ')))
    b.append(element('strong',(future?fmt(new Date(item.tag),{day:'2-digit',month:'2-digit'})+'\n':'')+item.zeit.slice(0,5)),details)
    if(writer||future){b.append(element('span','›'));b.onclick=()=>future?show(item.tag):editor(item)}
    root.append(b)
@@ -53,13 +161,14 @@ async function refresh(){
  if(demo)return render()
  const ticket=++seq
  try{
+  const persons=check(await db.from('kalenderpersonen').select('*').order('name'))
   const result=[]
   for(let i=0;;i+=500){
    const page=check(await db.from('termine').select('*').order('id').range(i,i+499))
    result.push(...page);if(page.length<500)break
   }
   if(ticket!==seq)return
-  events=result;render()
+  people=persons;events=result;render()
   $('sync').textContent='Aktualisiert um '+new Date().toLocaleTimeString('de-DE')+' · Zeiten für Berlin'
  }catch(e){$('sync').textContent='Abruf fehlgeschlagen. Ansicht eventuell veraltet. '+e.message}
 }
@@ -70,12 +179,13 @@ async function start(){
  $('login').hidden=true;$('home').hidden=$('settings').hidden=false
  $('hello').textContent='Hallo, '+user.name+(demo?' · Demo ohne Speicherung':'')
  $('who').textContent=user.name+' · '+(writer?'Planen':'Lesen')
- $('add').hidden=!writer;$('siri').hidden=demo||!writer
+ $('manage').hidden=!writer;$('push').hidden=demo;$('add').hidden=!writer;$('siri').hidden=demo||!writer
  if(demo){
-  events=['Gemeinsam frühstücken','Training','Abholen','Spieleabend'].map((titel,i)=>({titel,tag:shift(today(),[0,0,2,4][i]),zeit:['09:30','16:00','13:00','18:30'][i],art:['Familie','Freizeit','Betreuung','Familie'][i],id:String(i),ort:''}))
+  people=['Alex','Sam','Mia'].map((name,i)=>({name,id:String(i+1),farbe:palette[i][0]}))
+  events=['Gemeinsam frühstücken','Training','Abholen','Spieleabend'].map((titel,i)=>({titel,person:[null,'1','3','2'][i],vorlauf:30,tag:shift(today(),[0,0,2,4][i]),zeit:['09:30','16:00','13:00','18:30'][i],art:['Familie','Freizeit','Betreuung','Familie'][i],id:String(i),ort:''}))
   $('sync').textContent='Demo · Änderungen verfallen beim Neuladen.'
  }else{
-  db.channel('kalender').on('postgres_changes',{event:'*',schema:'public',table:'termine'},refresh).subscribe()
+  preparePush().catch(()=>{});db.channel('kalender').on('postgres_changes',{event:'*',schema:'public',table:'termine'},refresh).on('postgres_changes',{event:'*',schema:'public',table:'kalenderpersonen'},refresh).subscribe()
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()})
   setInterval(()=>{if(!document.hidden)refresh()},60000)
   db.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT')location.reload()})
@@ -89,11 +199,14 @@ $('auth').onsubmit=async e=>{
  catch(err){$('info').textContent=err.code==='invalid_credentials'?'E-Mail oder Passwort stimmt nicht.':err.message}
  finally{button.disabled=false}
 }
-$('logout').onclick=async()=>{if(!demo)check(await db.auth.signOut({scope:'local'}));location.reload()}
+$('logout').onclick=async()=>{if(!demo){
+ try{await deactivate()}catch{}
+ try{check(await db.auth.signOut({scope:'local'}))}catch(e){return error(e)}
+ }location.reload()}
 $('settings').onclick=()=>{
  $('endpoint').value=url+'/rest/v1/rpc/siri_termin';$('api').value=key
  $('state').textContent=user.aktiv?'Siri-Zugang aktiv.':'Noch kein Siri-Zugang.'
- $('profile').showModal()
+ $('profile').showModal();if(!demo)pushState()
 }
 $('profile').onclose=()=>{$('token').value='';$('secret').hidden=true}
 for(const id of ['generate','revoke'])$(id).onclick=async()=>{
@@ -111,12 +224,15 @@ function editor(item){
  $('heading').textContent=item?'Bearbeiten':'Neuer Termin'
  $('title').value=item?.titel||'';$('day').value=item?.tag||selected;$('time').value=item?.zeit.slice(0,5)||'12:00'
  $('place').value=item?.ort||'';$('kind').value=item?.art||'Familie'
+ $('person').replaceChildren(new Option('Ganze Familie',''),...people.map(p=>new Option(p.name,p.id)))
+ $('person').value=item?(item.person||''):filter
+ $('lead').value=item?String(item.vorlauf??''):'30'
  $('series').hidden=!!item;$('remove').hidden=!item;$('repeat').onchange();$('edit').showModal()
 }
 $('add').onclick=()=>editor()
 $('event').onsubmit=async e=>{
  e.preventDefault()
- const data={titel:$('title').value.trim(),tag:$('day').value,zeit:$('time').value,ort:$('place').value.trim(),art:$('kind').value}
+ const data={person:$('person').value||null,vorlauf:$('lead').value===''?null:Number($('lead').value),titel:$('title').value.trim(),tag:$('day').value,zeit:$('time').value,ort:$('place').value.trim(),art:$('kind').value}
  if(!data.titel)return alert('Bitte gib einen Titel ein.')
  const step=Number($('repeat').value)
  const rows=Array.from({length:step?Number($('count').value):1},(_,i)=>({...data,tag:shift(data.tag,i*step)}))
@@ -125,7 +241,7 @@ $('event').onsubmit=async e=>{
   if(demo){events=events.filter(x=>x.id!==editId);events.push(...rows.map(r=>({...r,id:crypto.randomUUID()})))}
   else if(editId)check(await db.from('termine').update(data).eq('id',editId).select().single())
   else check(await db.from('termine').insert(rows))
-  $('edit').close();selected=data.tag;await refresh()
+  $('edit').close();if(filter&&data.person&&filter!==data.person)filter='';selected=data.tag;await refresh()
  }catch(err){error(err)}finally{e.submitter.disabled=false}
 }
 $('remove').onclick=async()=>{
