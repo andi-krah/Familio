@@ -1,3 +1,4 @@
+import {setup as setupScan} from "./scan.js?v=070"
 import {createClient} from './sdk.js'
 import {url,key} from './config.js'
 const $=id=>document.getElementById(id)
@@ -274,6 +275,7 @@ function initFood(){
   if(photo)$('rPhoto').src=photo;else $('rPhoto').removeAttribute('src')
  }
  function recipe(r){
+  $("scanNote").hidden=true
   currentR=r?.id?r:null;photoTicket++;$('saveRecipe').disabled=false
   $('recipeHead').textContent=currentR?'Rezept':'Neues Rezept'
   $('rTitle').value=r?.titel||'';$('rCount').value=r?.portionen||4;$('rSteps').value=r?.anleitung||''
@@ -300,6 +302,7 @@ function initFood(){
   }catch{alert('Bitte ein anderes Foto wählen.')}finally{URL.revokeObjectURL(src);if(t===photoTicket)$('saveRecipe').disabled=false}
  }
  $('moreFood').onclick=()=>ingredient()
+ $("scanStart").hidden=!writer;if(writer)setupScan(recipe)
  $('addRecipe').onclick=()=>recipe()
  $('recipeForm').onsubmit=e=>{
   e.preventDefault()

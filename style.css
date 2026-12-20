@@ -227,3 +227,11 @@ progress::-webkit-progress-value{background:#21bd98;border-radius:8px}
 #profile #logout{margin-top:18px}
 #cookCodeBox:has(textarea:placeholder-shown){display:none}
 @media(max-width:360px){#profile{padding:14px}#profile .row h2{font-size:17px}#profile .close{padding:8px}}
+#scanStart{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;margin-bottom:16px;background:var(--mint);color:var(--deep)}
+.scanButtons{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#scanNext,#scanRaw,#scanImage{width:100%}
+#scanImage{max-height:30dvh;object-fit:contain;background:var(--bg);border-radius:14px}
+#scanRaw{font-size:16px;margin-top:6px;resize:vertical}
+#scanStatus,#scanNote{background:var(--mint);color:var(--deep);padding:12px;border-radius:12px}
+#scanStatus:empty{display:none}
+#scanDlg button:disabled{opacity:.55}
