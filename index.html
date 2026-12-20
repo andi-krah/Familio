@@ -1,18 +1,36 @@
 <!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#392D8B"><meta name="apple-mobile-web-app-title" content="Familio"><link rel="apple-touch-icon" sizes="180x180" href="familio-180.png"><title>Familio · Kalender &amp; Einkauf</title>
-<link rel="manifest" href="manifest.webmanifest?v=familio1"><link rel="icon" href="familio-192.png"><link rel="stylesheet" href="style.css?v=03"><script type="module" src="app.js?v=03"></script></head>
-<body><main><header><img src="familio-192.png" width="44" alt=""><b>Familio</b><button hidden id="settings">Profil & Siri</button></header>
-<section id="login"><small>FAMILIENKALENDER</small><h1>Schön, dass du da bist.</h1><p>Termine und Einkäufe für die ganze Familie.</p>
+<meta name="theme-color" content="#392D8B"><meta name="apple-mobile-web-app-title" content="Familio"><link rel="apple-touch-icon" sizes="180x180" href="familio-180.png"><title>Familio · Familienplaner</title>
+<link rel="manifest" href="manifest.webmanifest?v=familio1"><link rel="icon" href="familio-192.png"><link rel="stylesheet" href="style.css?v=04"><script type="module" src="app.js?v=04"></script></head>
+<body><main><header><img src="familio-192.png" width="44" alt=""><b>Familio</b><button hidden id="settings">Einstellungen</button></header>
+<section id="login"><small>FAMILIENKALENDER</small><h1>Schön, dass du da bist.</h1><p>Termine, Aufgaben und Einkäufe für die ganze Familie.</p>
 <form id="auth"><label>E-Mail<input type="email" id="email" autocomplete="username" required></label><label>Passwort<input type="password" id="pass" autocomplete="current-password" required></label><button class="primary">Anmelden</button></form>
 <p id="info"></p><button id="demo">Mit Beispieldaten ansehen</button></section>
 <section hidden id="start">
  <div class="welcome"><small id="dayStamp"></small><h1 id="greet"></h1><div id="week"></div></div>
  <div class="bar"><h2>Heute</h2><button id="openCal">Zum Kalender →</button></div>
  <div id="agenda"></div>
+ <div class="bar"><h2>Aufgaben</h2><button id="taskLink"></button></div><div class="panel" id="taskHome"></div>
  <div class="bar"><h2>Einkaufsliste</h2><button id="openShop">Zur Liste →</button></div>
  <div class="panel basket"><div id="totals"></div><progress id="meter" aria-label="Einkaufsfortschritt"></progress><div id="shortList"></div></div>
  <p id="note"></p>
 </section>
+<section id="tasks" hidden>
+<small>Gemeinsam planen</small><h1>Aufgaben</h1>
+<div class="taskSummary"><div><strong id="openCount"></strong><span id="taskSub"></span></div><button id="taskAdd">＋ Aufgabe</button></div>
+<label class="row">Für wen?<select id="taskFilter"></select></label>
+<div id="taskModes"><button data-mode="open" class="chosen">Offen</button><button data-mode="today">Heute</button><button data-mode="done">Erledigt</button></div>
+<p role="status" id="taskState"></p><div id="taskList"></div>
+</section>
+<dialog id="taskDialog"><form id="taskForm">
+<div class="row"><h2 id="taskHeading">Neue Aufgabe</h2><button class="close" type="button">Schließen</button></div>
+<label>Was ist zu tun?<input id="taskTitle" maxlength="120" required placeholder="z. B. Mülltonne rausstellen"></label>
+<label>Für wen?<select id="taskPerson"></select></label>
+<label>Priorität<select id="taskPriority"><option>Normal</option><option>Hoch</option><option>Niedrig</option></select></label>
+<div class="row"><label>Fällig am<input type="date" min="2000-01-01" max="2100-12-31" id="taskDate"></label><label>Um (Berlin)<input type="time" id="taskTime"></label></div>
+<label>Erinnerung für alle angemeldeten Geräte<select id="taskLead"><option value="">Keine</option><option value="0">Zur Fälligkeit</option><option value="5">5 Minuten vorher</option><option value="15">15 Minuten vorher</option><option value="30">30 Minuten vorher</option><option value="60">Eine Stunde vorher</option><option value="1440">Einen Tag vorher</option></select></label>
+<div id="taskSeries"><label>Wiederholung<select id="taskRepeat"><option value="0">Einmalig</option><option value="1">Täglich</option><option value="7">Wöchentlich</option><option value="14">Alle zwei Wochen</option></select></label>
+<label id="taskNum" hidden>Anzahl inklusive erster Aufgabe<input id="taskCount" type="number" min="2" max="52" value="4" required></label></div>
+<p id="taskHint"></p><button class="primary">Speichern</button><button type="button" id="taskRemove">Aufgabe löschen</button></form></dialog>
 <section hidden id="shop">
  <small>Gemeinsam einkaufen</small><h1>Einkaufsliste</h1>
  <form id="quick"><input id="quickName" maxlength="90" required aria-label="Produkt" placeholder="Produkt hinzufügen …"><button class="primary" aria-label="Hinzufügen">＋</button></form>
@@ -20,7 +38,7 @@
  <p id="shoppingState" role="status"></p><div id="groups"></div>
  <div id="bought"><div class="bar"><h2 id="doneTitle"></h2><button id="clearDone">Gekaufte löschen</button></div><div id="checked"></div></div>
 </section>
-<dialog id="newMenu"><div class="row"><h2>Neu hinzufügen</h2><button class="close">Schließen</button></div><button id="newEvent">Termin eintragen</button><button id="newItem">Produkt hinzufügen</button></dialog>
+<dialog id="newMenu"><div class="row"><h2>Neu hinzufügen</h2><button class="close">Schließen</button></div><button id="newEvent">Termin eintragen</button><button id="newTask">Aufgabe erstellen</button><button id="newItem">Produkt hinzufügen</button></dialog>
 <dialog id="product"><form id="itemForm">
  <div class="row"><h2 id="itemHeading">Neues Produkt</h2><button type="button" class="close">Schließen</button></div>
  <label>Produkt<input required maxlength="90" id="productName" placeholder="z. B. Bananen"></label>
@@ -31,8 +49,8 @@
  <button id="goStart"><svg viewBox="0 0 24 24"><path d="M3 10 12 3 21 10V21H15V14H9V21H3Z"/></svg>Start</button>
  <button id="goCal"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10H21M8 3V7M16 3V7M8 15H11"/></svg>Kalender</button>
  <button id="goNew"><svg viewBox="0 0 24 24"><path d="M5 12H19M12 5V19"/></svg>Neu</button>
+ <button id="goTasks"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="18" rx="3"/><path d="M9 2H15V6H9ZM8 13L11 16L16 10"/></svg>Aufgaben</button>
  <button id="goShop"><svg viewBox="0 0 24 24"><path d="M2 4H5L8 16H19L22 7H6"/><circle cx="10" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></svg>Einkauf</button>
- <button id="goProfile"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21C4 12 20 12 20 21"/></svg>Einstellungen</button>
 </nav>
 <section hidden id="home"><small id="hello"></small><h1>Familienkalender</h1>
 <div class="familyLine"><div id="filters" aria-label="Termine filtern"></div><button id="manage" aria-label="Kalenderprofile verwalten">Familie</button></div>
@@ -54,8 +72,14 @@
 <label id="personName">Vorname<input id="first" autocomplete="off" maxlength="48" required></label>
 <fieldset><legend>Kalenderfarbe</legend><div id="colors"></div></fieldset>
 <button class="primary" id="savePerson">Person hinzufügen</button><button type="button" id="resetPerson" hidden>Neue Person</button><button type="button" id="deletePerson" hidden>Profil entfernen</button></form></dialog>
-<dialog id="profile"><div class="row"><h2>Profil & Siri</h2><button class="close">Schließen</button></div><p id="who"></p>
+<dialog id="profile"><div class="row"><h2>Einstellungen</h2><button class="close">Schließen</button></div><p id="who"></p>
 <section id="push"><h3>Erinnerungen</h3><p id="pushStatus" role="status"></p><button id="enable" class="primary" hidden>Auf diesem Gerät aktivieren</button><button id="disable" hidden>Deaktivieren</button></section>
+<details id="taskSiri"><summary>Siri · Familienaufgabe</summary>
+<p>Der persönliche Code erlaubt das Erstellen von Aufgaben. Nur einmal sichtbar.</p>
+<label>URL für Aufgaben<input readonly id="taskUrl"></label><label>Öffentlicher apikey<input readonly id="taskKey"></label>
+<button class="primary" id="taskGenerate">Aufgaben-Code erzeugen</button>
+<label id="taskCodeBox" hidden>Privater Code · jetzt kopieren<textarea id="taskCode" readonly rows="4"></textarea></label>
+<button id="taskRevoke">Aufgaben-Code widerrufen</button></details>
 <details id="shopSiri"><summary>Siri · Familieneinkauf</summary>
 <p>Der Einkaufs-Code erlaubt nur das Hinzufügen von Produkten. Der Kalendercode bleibt gültig.</p>
 <label>URL für den Einkauf<input id="shoppingUrl" readonly></label>

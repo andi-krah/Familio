@@ -1,8 +1,9 @@
+self.addEventListener('install',event=>event.waitUntil(self.skipWaiting()))
 self.addEventListener('push',event=>{
  let test=false
  try{test=event.data.json().test===true}catch{}
  event.waitUntil(self.registration.showNotification('Familio',{
-  body:test?'Erinnerungen sind auf diesem Gerät aktiv.':'Ein Familientermin steht an. Öffne den Kalender für Details.',
+  body:test?'Erinnerungen sind auf diesem Gerät aktiv.':'Ein Termin oder eine Aufgabe steht an. Öffne Familio für Details.',
   icon:new URL('familio-192.png',self.registration.scope).href
  }))
 })

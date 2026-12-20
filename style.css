@@ -147,3 +147,34 @@ progress::-webkit-progress-value{background:#21bd98;border-radius:8px}
 #newMenu>button{min-height:56px;font-size:16px}
 #newItem{background:var(--mint);color:var(--deep)}
 #dropItem,#removeCode{background:#ffe5df;color:#922e24}
+.taskSummary,#taskModes{display:flex;align-items:center;gap:6px}
+.taskSummary{justify-content:space-between;padding:18px;border-radius:22px;color:white;background:radial-gradient(circle at 100% 120%,#ffffff15 0 90px,transparent 91px 107px,#ffffff20 108px 109px,transparent 110px),linear-gradient(112deg,#352781,#594bbd)}
+.taskSummary strong{font-size:23px;letter-spacing:-.7px}
+.taskSummary span{display:block;color:#ccfff1;font-size:13px}
+#taskAdd{background:#acfae5;color:#282262;padding:9px}
+#taskFilter{flex:1;background:var(--paper);margin:0}
+#taskModes button{flex:1}
+#taskList .goods,#taskHome{padding:10px 14px}
+#taskList .goods>h3{margin:2px 0 4px}
+.taskBody{display:block;flex:1;text-align:left;background:none;padding:9px 0;overflow-wrap:anywhere;min-width:0;font-weight:400;font-size:15px}
+.taskMeta{display:flex;gap:6px;color:var(--sub);font-size:13px;align-items:center;margin-top:3px}
+.taskMeta i{width:8px;height:8px}
+.urgent,.low,.notify{display:inline-block;font-size:11px;font-weight:700;padding:3px 8px;border-radius:9px;margin:5px 5px 0 0;background:var(--soft);color:var(--brand)}
+.urgent{background:#ffe5df;color:#952c23}
+.notify,#newTask{background:var(--mint);color:var(--deep)}
+#newItem{background:var(--soft)}
+.late h3{color:#b43e30}
+@media(prefers-color-scheme:dark){.late h3{color:#ffa093}}
+.done .taskBody b{text-decoration:line-through;color:var(--sub)}
+#taskRemove,#taskRevoke{background:#ffe5df;color:#922e24}
+#taskSiri{border-bottom:1px solid var(--line);margin:14px 0;padding-bottom:14px}
+#taskSiri summary{font-size:18px;font-weight:700;color:var(--brand);cursor:pointer}
+#taskSiri button{width:100%;margin-top:10px}
+#taskDialog input[type=date],#taskDialog input[type=time]{min-width:0;appearance:none}
+#taskDialog :disabled{opacity:.55}
+#taskHome{padding-block:5px}
+#taskHome .taskBody{padding:6px 0}
+#taskHome .taskBody>.urgent,#taskHome .taskBody>.low,#taskHome .taskBody>.notify{display:none}
+#taskHome>.urgent{margin-left:7px}
+@media(max-width:355px){.taskSummary{padding:12px}#taskAdd{font-size:12px}#taskModes button{padding-inline:6px}}
+#newItem{color:var(--brand)}

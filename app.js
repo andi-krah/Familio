@@ -44,13 +44,13 @@ async function changePerson(remove){
  const id=currentPerson
  const value={name:$('first').value.trim(),farbe:$('member').elements.farbe.value}
  if(!remove&&!value.name)return alert('Bitte gib einen Vornamen ein.')
- if(remove&&!confirm('Profil entfernen? Zugeordnete Termine bleiben für die ganze Familie erhalten.'))return
+ if(remove&&!confirm('Profil entfernen? Zugeordnete Termine und Aufgaben bleiben für die ganze Familie erhalten.'))return
  $('savePerson').disabled=$('deletePerson').disabled=true
  try{
   if(demo){
    people=people.filter(p=>p.id!==id)
    if(!remove)people.push({...value,id:id||crypto.randomUUID()})
-   else events.forEach(e=>{if(e.person===id)e.person=null})
+   else [...events,...tasks].forEach(e=>{if(e.person===id)e.person=null})
   }else{
    const table=db.from('kalenderpersonen')
    check(await (remove?table.delete().eq('id',id):id?table.update(value).eq('id',id):table.insert(value)).select().single())
@@ -79,7 +79,7 @@ async function pushState(){
   publicKey=res.data
   $('enable').textContent=sub?'Anmeldung erneuern & testen':'Auf diesem Gerät aktivieren'
   $('enable').hidden=false
-  pushMessage((sub?'Gerät abonniert. ':'')+'Erinnerungen für alle Familientermine, unabhängig vom Filter. Auf dem Sperrbildschirm erscheint ein allgemeiner Hinweis.')
+  pushMessage((sub?'Gerät abonniert. ':'')+'Erinnerungen für Familientermine und Aufgaben, unabhängig vom Filter. Auf dem Sperrbildschirm erscheint ein allgemeiner Hinweis.')
  }catch{pushMessage('Push konnte nicht geladen werden. Öffne Familio über den Home-Bildschirm.')}
 }
 $('enable').onclick=async()=>{
@@ -121,7 +121,7 @@ const category=x=>x.gruppe&&x.gruppe!=='Automatisch'?x.gruppe:categories.find(([
 for(const name of ['Automatisch',...categories.map(c=>c[0])])$('group').add(new Option(name,name))
 function navigate(page){
  view=page
- for(const [id,btn] of [['start','goStart'],['home','goCal'],['shop','goShop']]){
+ for(const [id,btn] of [['start','goStart'],['home','goCal'],['tasks','goTasks'],['shop','goShop']]){
   $(id).hidden=id!==page
   if(page===id)$(btn).setAttribute('aria-current','page')
   else $(btn).removeAttribute('aria-current')
@@ -135,7 +135,147 @@ $('goStart').onclick=()=>navigate('start')
 $('goCal').onclick=()=>navigate('home')
 $('openCal').onclick=()=>jump(today())
 $('goShop').onclick=$('openShop').onclick=()=>navigate('shop')
-$('goProfile').onclick=()=>$('settings').click()
+let tasks=[], taskMode='open', taskEdit=null, taskBusy=false, taskError='', taskSeq=0
+const berlinTime=()=>new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date())
+const dueKey=t=>(t.tag||'9999-12-31')+' '+(t.zeit?.slice(0,5)||'23:59')
+function taskOptions(select,value){
+ select.replaceChildren(new Option('Alle',''),...people.map(p=>new Option(p.name,p.id)))
+ if(people.some(p=>p.id===value))select.value=value
+}
+function taskRow(t,d){
+ const row=element('div','','lineItem taskRow'+(t.erledigt?' done':''))
+ const tick=element('button',t.erledigt?'✓':'','tick')
+ tick.disabled=!writer;tick.setAttribute('aria-label',t.titel+(t.erledigt?' wieder öffnen':' abhaken'))
+ tick.setAttribute('aria-pressed',String(t.erledigt));tick.onclick=()=>taskWrite('toggle',t)
+ const btn=element(writer?'button':'div','','taskBody'),p=personFor(t)
+ const title=element('b',t.titel)
+ const meta=element('span','','taskMeta')
+ const date=!t.tag?'Ohne Datum':t.tag===d?'Heute':t.tag===shift(d,1)?'Morgen':fmt(new Date(t.tag),{day:'numeric',month:'short',...(d.slice(0,4)!==t.tag.slice(0,4)?{year:'numeric'}:{})})
+ meta.append(circle(p?.farbe||'#958fb2'),element('span',(p?.name||'Alle')+' · '+date+(t.zeit?' · '+t.zeit.slice(0,5):'')))
+ btn.append(title,meta)
+ if(t.prioritaet!=='Normal')btn.append(element('span',t.prioritaet,t.prioritaet==='Hoch'?'urgent':'low'))
+ if(t.vorlauf!=null&&!t.erledigt)btn.append(element('span','Erinnerung','notify'))
+ if(writer)btn.onclick=()=>taskForm(t)
+ row.append(tick,btn);return row
+}
+function drawTasks(){
+ const d=today(), now=d+' '+berlinTime(), late=t=>dueKey(t)<now
+ const pri={Hoch:0,Normal:1,Niedrig:2}
+ const sorted=tasks.slice().sort((a,b)=>dueKey(a).localeCompare(dueKey(b))||pri[a.prioritaet]-pri[b.prioritaet]||a.titel.localeCompare(b.titel,'de'))
+ const open=sorted.filter(t=>!t.erledigt)
+ taskOptions($('taskFilter'),$('taskFilter').value)
+ const chosen=sorted.filter(t=>!$('taskFilter').value||t.person===$('taskFilter').value)
+ const pending=chosen.filter(t=>!t.erledigt)
+ $('openCount').textContent=pending.length+' offen'
+ $('taskSub').textContent=pending.filter(late).length+' überfällig · '+chosen.filter(t=>t.erledigt).length+' erledigt'
+ $('taskState').textContent=taskError
+ $('taskList').replaceChildren()
+ for(const b of $('taskModes').children){
+  b.classList.toggle('chosen',b.dataset.mode===taskMode)
+  b.setAttribute('aria-pressed',String(b.dataset.mode===taskMode))
+ }
+ const groups=taskMode==='done'?[['Erledigt',chosen.filter(t=>t.erledigt).reverse()]]:
+ [['Überfällig',pending.filter(t=>late(t)&&(taskMode==='open'||t.tag===d))],['Heute',pending.filter(t=>t.tag===d&&!late(t))]]
+ if(taskMode==='open')groups.push(['Demnächst',pending.filter(t=>t.tag>d)],['Ohne Datum',pending.filter(t=>!t.tag)])
+ for(const [name,rows] of groups)if(rows.length){
+  const box=element('section','','goods'+(name==='Überfällig'?' late':''))
+  box.append(element('h3',name+' · '+rows.length),...rows.map(t=>taskRow(t,d)));$('taskList').append(box)
+ }
+ if(!$('taskList').children.length&&!taskError)$('taskList').append(element('p',taskMode==='done'?'Noch keine erledigten Aufgaben.':'Hier ist gerade nichts zu tun.','empty'))
+ $('taskHome').replaceChildren(...open.slice(0,2).map(t=>taskRow(t,d)))
+ $('taskLink').textContent='Alle ansehen ('+open.length+') →'
+ if(!open.length||taskError)$('taskHome').append(element('p',taskError||'Keine offenen Aufgaben.'))
+ if(open.length&&late(open[0]))$('taskHome').prepend(element('strong',open.filter(late).length+' überfällig','urgent'))
+}
+async function loadTasks(){
+ if(demo)return drawTasks()
+ const ticket=++taskSeq
+ try{
+  const fresh=[]
+  for(let i=0;;i+=500){
+   const rows=check(await db.from('aufgaben').select('*').order('id').range(i,i+499))
+   fresh.push(...rows);if(rows.length<500)break
+  }
+  if(ticket!==taskSeq)return
+  tasks=fresh;taskError=''
+ }catch{if(ticket!==taskSeq)return;taskError='Aufgaben nicht aktuell. Verbindung und SQL-Update 05 prüfen.'}
+ drawTasks()
+}
+function taskFields(){
+ const day=!!$('taskDate').value
+ $('taskTime').disabled=!day
+ if(!day){$('taskTime').value='';$('taskRepeat').value='0'}
+ $('taskLead').disabled=!$('taskTime').value
+ if($('taskLead').disabled)$('taskLead').value=''
+ $('taskRepeat').disabled=!day||!!taskEdit
+ $('taskCount').disabled=$('taskNum').hidden=$('taskRepeat').value==='0'
+ $('taskHint').textContent=!day?'Datum optional. Wähle einen Tag für Uhrzeit und Wiederholung.':!$('taskTime').value?'Wähle eine Uhrzeit für eine Erinnerung.':$('taskRepeat').value!=='0'?'Jede Wiederholung wird einzeln gespeichert.':'Änderungen gelten nur für diese Aufgabe.'
+}
+for(const id of ['taskDate','taskTime','taskRepeat'])$(id).onchange=taskFields
+function taskForm(t){
+ taskEdit=t||null
+ $('taskForm').reset()
+ $('taskHeading').textContent=t?'Aufgabe bearbeiten':'Neue Aufgabe'
+ $('taskTitle').value=t?.titel||''
+ taskOptions($('taskPerson'),t?t.person:$('taskFilter').value)
+ $('taskDate').value=t?t.tag||'':today()
+ $('taskTime').value=t?.zeit?.slice(0,5)||''
+ $('taskLead').value=t?.vorlauf??''
+ $('taskPriority').value=t?.prioritaet||'Normal'
+ $('taskRemove').hidden=!t;$('taskSeries').hidden=!!t
+ taskFields();$('taskDialog').showModal()
+}
+async function taskWrite(action,t){
+ if(taskBusy||!writer)return
+ taskBusy=true
+ try{
+  if(action==='save'){
+   const data={titel:$('taskTitle').value.trim(),person:$('taskPerson').value||null,tag:$('taskDate').value||null,zeit:$('taskTime').value||null,prioritaet:$('taskPriority').value,vorlauf:$('taskLead').value===''?null:Number($('taskLead').value)}
+   if(!data.titel)return alert('Bitte gib einen Titel ein.')
+   const step=Number($('taskRepeat').value)
+   const rows=Array.from({length:step?Number($('taskCount').value):1},(_,i)=>({...data,tag:step?shift(data.tag,i*step):data.tag}))
+   if(demo){
+    if(t)Object.assign(t,data)
+    else tasks.push(...rows.map(x=>({...x,id:crypto.randomUUID(),erledigt:false})))
+   }else if(t)check(await db.from('aufgaben').update(data).eq('id',t.id).select().single())
+   else check(await db.from('aufgaben').insert(rows))
+   if(!t){taskMode='open';$('taskFilter').value=''}
+  }else if(action==='toggle'){
+   if(demo)t.erledigt=!t.erledigt
+   else check(await db.from('aufgaben').update({erledigt:!t.erledigt}).eq('id',t.id).eq('erledigt',t.erledigt).select().single())
+  }else{
+   if(!confirm('Diese Aufgabe für alle löschen?'))return
+   if(demo)tasks=tasks.filter(x=>x.id!==t.id)
+   else check(await db.from('aufgaben').delete().eq('id',t.id).select().single())
+  }
+  if(action!=='toggle')$('taskDialog').close()
+ }catch(e){alert('Änderung fehlgeschlagen. '+e.message)}
+ finally{taskBusy=false;await loadTasks()}
+}
+$('taskForm').onsubmit=e=>{e.preventDefault();taskWrite('save',taskEdit)}
+$('taskRemove').onclick=()=>taskWrite('delete',taskEdit)
+$('taskAdd').onclick=()=>taskForm()
+$('newTask').onclick=()=>{$('newMenu').close();$('taskFilter').value='';navigate('tasks');taskForm()}
+$('taskLink').onclick=()=>{taskMode='open';$('taskFilter').value='';drawTasks();navigate('tasks')}
+$('goTasks').onclick=()=>{drawTasks();navigate('tasks')}
+$('taskFilter').onchange=drawTasks
+for(const b of $('taskModes').children)b.onclick=()=>{taskMode=b.dataset.mode;drawTasks()}
+function clearTaskCode(){$('taskCode').value='';$('taskCodeBox').hidden=true}
+for(const id of ['taskGenerate','taskRevoke'])$(id).onclick=async()=>{
+ if(!confirm('Ein bisheriger Aufgaben-Code wird ungültig. Fortfahren?'))return
+ try{
+  const code=check(await db.rpc('aufgabe_zugang',{aktivieren:id==='taskGenerate'}))
+  clearTaskCode()
+  if(code){$('taskCode').value=code;$('taskCodeBox').hidden=false}
+  else alert('Aufgaben-Code widerrufen.')
+ }catch(e){error(e)}
+}
+function initTasks(){
+ $('taskAdd').hidden=!writer;$('taskSiri').hidden=demo||!writer
+ $('taskUrl').value=url+'/rest/v1/rpc/siri_aufgabe';$('taskKey').value=key
+ if(demo)tasks=['Altglas wegbringen','Sporttasche packen','Wochenmarkt besuchen','Pflanzen gießen','Bücher zurückgeben','Fotos sortieren'].map((titel,i)=>({id:String(i),titel,person:[null,'3','1','2','3',null][i],tag:i===5?null:shift(today(),[-1,0,1,1,3,0][i]),zeit:[null,null,'09:00','17:00',null,null][i],vorlauf:i===2?15:null,prioritaet:i===0?'Hoch':i===5?'Niedrig':'Normal',erledigt:false}))
+}
+
 $('goNew').onclick=()=>$('newMenu').showModal()
 $('newEvent').onclick=()=>{
  $('newMenu').close()
@@ -306,7 +446,7 @@ function render(){
   b.onclick=()=>{filter=p.id;render();[...$('filters').children].find(x=>x.getAttribute('aria-pressed')==='true')?.scrollIntoView({block:'nearest',inline:'nearest'})}
   $('filters').append(b)
  }
- dashboard()
+ dashboard();drawTasks()
  const first=selected.slice(0,7)+'-01', offset=(new Date(first).getUTCDay()+6)%7
  $('month').textContent=fmt(new Date(first),{month:'long',year:'numeric'})
  $('date').textContent=fmt(new Date(selected),{weekday:'short',day:'numeric',month:'short'})
@@ -375,12 +515,12 @@ async function start(){
   events=['Gemeinsam frühstücken','Training','Abholen','Spieleabend'].map((titel,i)=>({titel,person:[null,'1','3','2'][i],vorlauf:30,tag:shift(today(),[0,0,2,4][i]),zeit:['09:30','16:00','13:00','18:30'][i],art:['Familie','Freizeit','Betreuung','Familie'][i],id:String(i),ort:''}))
   $('sync').textContent='Demo · Änderungen verfallen beim Neuladen.'
  }else{
-  preparePush().catch(()=>{});db.channel('kalender').on('postgres_changes',{event:'*',schema:'public',table:'termine'},refresh).on('postgres_changes',{event:'*',schema:'public',table:'kalenderpersonen'},refresh).on('postgres_changes',{event:'*',schema:'public',table:'einkauf'},loadItems).subscribe()
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden){refresh();loadItems()}})
-  setInterval(()=>{if(!document.hidden){refresh();loadItems()}},60000)
+  preparePush().catch(()=>{});db.channel('kalender').on('postgres_changes',{event:'*',schema:'public',table:'termine'},refresh).on('postgres_changes',{event:'*',schema:'public',table:'kalenderpersonen'},refresh).on('postgres_changes',{event:'*',schema:'public',table:'einkauf'},loadItems).on('postgres_changes',{event:'*',schema:'public',table:'aufgaben'},loadTasks).subscribe()
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){refresh();loadItems();loadTasks()}})
+  setInterval(()=>{if(!document.hidden){refresh();loadItems();loadTasks()}},60000)
   db.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT')location.reload()})
  }
- openStart();render();await Promise.all([refresh(),loadItems()]);$('note').textContent=$('sync').textContent
+ initTasks();openStart();render();await Promise.all([refresh(),loadItems(),loadTasks()]);$('note').textContent=$('sync').textContent
 }
 $('demo').onclick=()=>{demo=true;start()}
 $('auth').onsubmit=async e=>{
@@ -398,7 +538,7 @@ $('settings').onclick=()=>{
  $('state').textContent=user.aktiv?'Siri-Zugang aktiv.':'Noch kein Siri-Zugang.'
  $('profile').showModal();if(!demo)pushState()
 }
-$('profile').onclose=()=>{forgetCode();$('token').value='';$('secret').hidden=true}
+$('profile').onclose=()=>{clearTaskCode();forgetCode();$('token').value='';$('secret').hidden=true}
 for(const id of ['generate','revoke'])$(id).onclick=async()=>{
  if(!confirm('Der bisherige Siri-Code verliert seine Gültigkeit. Fortfahren?'))return
  try{
