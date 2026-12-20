@@ -105,6 +105,194 @@ async function deactivate(){
 }
 $('disable').onclick=async()=>{try{await deactivate();await pushState();pushMessage('Erinnerungen auf diesem Gerät deaktiviert.')}catch(e){pushMessage(e.message)}}
 
+// Startseite und Einkauf
+let items=[], itemId=null, view='start', shopTicket=0, shopError='', busy=false
+const categories=[
+ ['Obst & Gemüse',/apfel|äpfel|banan|tomat|gurke|kartoffel|zwiebel|salat|paprika|beere|birne|karott|möhre|avocado|traube|zitrone|brokkoli/i],
+ ['Kühlregal',/milch|jogh?urt|käse|butter|quark|sahne|skyr|eier|wurst|fleisch|lachs|schinken|tofu|mozzarella/i],
+ ['Backwaren',/brot|brötchen|toast|kuchen|baguette|croissant/i],
+ ['Getränke',/wasser|saft|säfte|limonade|cola|schorle|kaffee|tee\b/i],
+ ['Baby',/windel|feuchttücher|baby|fläschchen|schnuller/i],
+ ['Haushalt',/seife|zahnpasta|reiniger|waschmittel|papier|tücher|shampoo|spüli|müllbeutel|zahnbürste/i],
+ ['Vorrat',/reis|nudel|pasta|mehl|honig|müsli|zucker|öl|salz|haferflocken|linsen|konserve|spaghetti/i],
+ ['Sonstiges',/.*/]
+]
+const category=x=>x.gruppe&&x.gruppe!=='Automatisch'?x.gruppe:categories.find(([,r])=>r.test(x.produkt))[0]
+for(const name of ['Automatisch',...categories.map(c=>c[0])])$('group').add(new Option(name,name))
+function navigate(page){
+ view=page
+ for(const [id,btn] of [['start','goStart'],['home','goCal'],['shop','goShop']]){
+  $(id).hidden=id!==page
+  if(page===id)$(btn).setAttribute('aria-current','page')
+  else $(btn).removeAttribute('aria-current')
+ }
+ window.scrollTo(0,0)
+}
+function jump(d){
+ filter='';show(d);navigate('home')
+}
+$('goStart').onclick=()=>navigate('start')
+$('goCal').onclick=()=>navigate('home')
+$('openCal').onclick=()=>jump(today())
+$('goShop').onclick=$('openShop').onclick=()=>navigate('shop')
+$('goProfile').onclick=()=>$('settings').click()
+$('goNew').onclick=()=>$('newMenu').showModal()
+$('newEvent').onclick=()=>{
+ $('newMenu').close()
+ if(view!=='home')jump(today())
+ editor()
+}
+$('newItem').onclick=()=>{$('newMenu').close();navigate('shop');productForm()}
+$('detailsBtn').onclick=()=>productForm()
+function dashboard(){
+ const d=today()
+ $('dayStamp').textContent=fmt(new Date(d),{weekday:'long',day:'numeric',month:'long'})+(demo?' · Demo':'')
+ $('greet').textContent='Hallo, '+user.name+'!'
+ $('week').replaceChildren()
+ for(let n=0;n<7;n++){
+  const day=shift(d,n),b=element('button','')
+  const label=fmt(new Date(day),{weekday:'short'}).replace('.','')
+  b.append(element('span',label),element('b',Number(day.slice(-2))))
+  if(events.some(e=>e.tag===day))b.classList.add('planned')
+  b.setAttribute('aria-label','Kalender öffnen · '+day)
+  b.onclick=()=>jump(day);$('week').append(b)
+ }
+ const daily=events.filter(e=>e.tag===d)
+ $('agenda').replaceChildren()
+ if(!daily.length)$('agenda').append(element('p','Heute ist noch kein Termin eingetragen.','empty'))
+ for(const e of daily.slice(0,3)){
+  const b=element('button','','card'),info=element('div','')
+  b.style.setProperty('--dot',eventColor(e))
+  info.append(element('b',e.titel),element('span',[personFor(e)?.name||'Alle',e.ort||e.art].join(' · ')))
+  b.append(element('strong',e.zeit.slice(0,5)),info,element('span','›'))
+  b.onclick=()=>jump(d);$('agenda').append(b)
+ }
+ if(daily.length>3){
+  const more=element('button','Weitere Termine ('+(daily.length-3)+')');more.onclick=()=>jump(d);$('agenda').append(more)
+ }
+ drawItems()
+}
+function itemRow(x){
+ const r=element('div','','lineItem'+(x.erledigt?' done':''))
+ const tick=element('button',x.erledigt?'✓':'','tick')
+ tick.setAttribute('aria-label',x.produkt+(x.erledigt?' wieder öffnen':' abhaken'))
+ tick.setAttribute('aria-pressed',String(x.erledigt))
+ tick.disabled=!writer;tick.onclick=()=>saveItem('toggle',x)
+ const label=element(writer?'button':'div','','itemName')
+ label.append(element('span',x.produkt))
+ if(x.menge)label.append(element('em',x.menge))
+ if(writer){label.append(element('span','›','arrow'));label.onclick=()=>productForm(x)}
+ r.append(tick,label);return r
+}
+function drawItems(){
+ const open=items.filter(x=>!x.erledigt),done=items.filter(x=>x.erledigt)
+ $('totals').textContent=shopError?'Liste nicht aktuell':open.length+' offen · '+done.length+' gekauft'
+ $('meter').max=items.length||1;$('meter').value=done.length
+ $('shortList').replaceChildren(...open.slice(0,3).map(itemRow))
+ $('groups').replaceChildren()
+ $('shoppingState').textContent=shopError||open.length+' offen · '+done.length+' gekauft'
+ if(!open.length){
+  const msg=shopError||(done.length?'Alles eingekauft!':'Noch keine Produkte auf der Liste.')
+  $('shortList').append(element('p',msg));$('groups').append(element('p',msg,'empty'))
+ }
+ for(const [name] of categories){
+  const rows=open.filter(x=>category(x)===name)
+  if(rows.length){
+   const box=element('section','','goods')
+   box.append(element('h3',name),...rows.map(itemRow));$('groups').append(box)
+  }
+ }
+ $('bought').hidden=!done.length;$('doneTitle').textContent='Gekauft ('+done.length+')'
+ $('checked').replaceChildren(...done.map(itemRow))
+}
+async function loadItems(){
+ if(demo)return drawItems()
+ const ticket=++shopTicket
+ try{
+  const fresh=[]
+  for(let i=0;;i+=500){
+   const page=check(await db.from('einkauf').select('*').order('erstellt').order('id').range(i,i+499))
+   fresh.push(...page);if(page.length<500)break
+  }
+  if(ticket!==shopTicket)return
+  items=fresh;shopError=''
+ }catch(e){if(ticket!==shopTicket)return;shopError='Einkauf konnte nicht geladen werden. Verbindung und SQL-Update 04 prüfen.'}
+ drawItems()
+}
+function productForm(x){
+ itemId=x?.id||null
+ $('itemHeading').textContent=x?'Produkt bearbeiten':'Neues Produkt'
+ $('productName').value=x?.produkt||$('quickName').value
+ $('amount').value=x?.menge||''
+ $('group').value=x?.gruppe||'Automatisch'
+ $('dropItem').hidden=!x
+ $('product').showModal();$('productName').focus()
+}
+async function saveItem(action,x){
+ if(!writer||busy)return false
+ busy=true
+ try{
+  if(action==='clear'){
+   const ids=items.filter(i=>i.erledigt).map(i=>i.id)
+   if(!ids.length||!confirm('Alle '+ids.length+' angezeigten gekauften Produkte löschen?'))return false
+   if(demo)items=items.filter(i=>!i.erledigt)
+   else for(let i=0;i<ids.length;i+=75)check(await db.from('einkauf').delete().eq('erledigt',true).in('id',ids.slice(i,i+75)))
+  }else{
+   const data=action==='toggle'?{erledigt:!x.erledigt}:{produkt:x.produkt,menge:x.menge,gruppe:x.gruppe}
+   if(demo){
+    const old=items.find(i=>i.id===x.id)
+    const next={erledigt:false,...old,...data}
+    if(action!=='delete'&&!next.erledigt&&items.some(i=>i.id!==x.id&&!i.erledigt&&i.produkt.toLowerCase()===next.produkt.toLowerCase()))throw {code:'23505'}
+    if(action==='delete')items=items.filter(i=>i.id!==x.id)
+    else if(old)Object.assign(old,data)
+    else items.push({...data,id:crypto.randomUUID(),erledigt:false})
+   }else{
+    const t=db.from('einkauf')
+    let q=action==='delete'?t.delete().eq('id',x.id):x.id?t.update(data).eq('id',x.id):t.insert(data)
+    if(action==='toggle')q=q.eq('erledigt',x.erledigt)
+    check(await q.select().single())
+   }
+  }
+  await loadItems();return true
+ }catch(e){
+  alert(e.code==='23505'?'Schon offen. Tippe auf das Produkt, um die Menge zu ändern.':e.code==='PGRST116'?'Die Liste hat sich geändert. Bitte erneut prüfen.':e.message)
+  await loadItems();return false
+ }finally{busy=false}
+}
+$('quick').onsubmit=async e=>{
+ e.preventDefault();const produkt=$('quickName').value.trim()
+ if(produkt&&await saveItem('save',{produkt,menge:'',gruppe:'Automatisch'})&&$('quickName').value.trim()===produkt)$('quickName').value=''
+}
+$('itemForm').onsubmit=async e=>{
+ e.preventDefault();const produkt=$('productName').value.trim()
+ if(!produkt)return alert('Bitte gib einen Produktnamen ein.')
+ if(await saveItem('save',{id:itemId,produkt,menge:$('amount').value.trim(),gruppe:$('group').value})){
+  if(!itemId)$('quickName').value=''
+  $('product').close()
+ }
+}
+$('dropItem').onclick=async()=>{if(confirm('Produkt löschen?')&&await saveItem('delete',{id:itemId}))$('product').close()}
+$('clearDone').onclick=()=>saveItem('clear')
+function forgetCode(){$('shoppingCode').value='';$('codeBox').hidden=true}
+for(const btn of ['newCode','removeCode'])$(btn).onclick=async()=>{
+ if(!confirm('Der alte Einkaufs-Code wird ungültig. Fortfahren?'))return
+ try{
+  const code=check(await db.rpc('einkauf_zugang',{aktivieren:btn==='newCode'}))
+  forgetCode()
+  if(code){$('shoppingCode').value=code;$('codeBox').hidden=false}
+  else alert('Einkaufs-Code widerrufen.')
+ }catch(e){error(e)}
+}
+function openStart(){
+ for(const id of ['quick','detailsBtn','clearDone','goNew'])$(id).hidden=!writer
+ $('shopSiri').hidden=demo||!writer
+ $('shoppingUrl').value=url+'/rest/v1/rpc/siri_einkauf'
+ $('shoppingApi').value=key
+ $('tabs').hidden=false
+ if(demo)items=[['Bananen','1 kg'],['Milch','2 Liter'],['Windeln','2 Packungen'],['Brot',''],['Haferflocken','500 g'],['Äpfel','4']].map(([produkt,menge],i)=>({produkt,menge,gruppe:'Automatisch',id:String(i),erledigt:i===5}))
+ navigate('start')
+}
+
 function show(day){selected=day;render()}
 function render(){
  events.sort((a,b)=>(a.tag+a.zeit).localeCompare(b.tag+b.zeit))
@@ -118,6 +306,7 @@ function render(){
   b.onclick=()=>{filter=p.id;render();[...$('filters').children].find(x=>x.getAttribute('aria-pressed')==='true')?.scrollIntoView({block:'nearest',inline:'nearest'})}
   $('filters').append(b)
  }
+ dashboard()
  const first=selected.slice(0,7)+'-01', offset=(new Date(first).getUTCDay()+6)%7
  $('month').textContent=fmt(new Date(first),{month:'long',year:'numeric'})
  $('date').textContent=fmt(new Date(selected),{weekday:'short',day:'numeric',month:'short'})
@@ -171,6 +360,7 @@ async function refresh(){
   people=persons;events=result;render()
   $('sync').textContent='Aktualisiert um '+new Date().toLocaleTimeString('de-DE')+' · Zeiten für Berlin'
  }catch(e){$('sync').textContent='Abruf fehlgeschlagen. Ansicht eventuell veraltet. '+e.message}
+ $('note').textContent=$('sync').textContent
 }
 async function start(){
  user=demo?{name:'Alex',rolle:'planen'}:check(await db.rpc('mein_profil'))
@@ -185,12 +375,12 @@ async function start(){
   events=['Gemeinsam frühstücken','Training','Abholen','Spieleabend'].map((titel,i)=>({titel,person:[null,'1','3','2'][i],vorlauf:30,tag:shift(today(),[0,0,2,4][i]),zeit:['09:30','16:00','13:00','18:30'][i],art:['Familie','Freizeit','Betreuung','Familie'][i],id:String(i),ort:''}))
   $('sync').textContent='Demo · Änderungen verfallen beim Neuladen.'
  }else{
-  preparePush().catch(()=>{});db.channel('kalender').on('postgres_changes',{event:'*',schema:'public',table:'termine'},refresh).on('postgres_changes',{event:'*',schema:'public',table:'kalenderpersonen'},refresh).subscribe()
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()})
-  setInterval(()=>{if(!document.hidden)refresh()},60000)
+  preparePush().catch(()=>{});db.channel('kalender').on('postgres_changes',{event:'*',schema:'public',table:'termine'},refresh).on('postgres_changes',{event:'*',schema:'public',table:'kalenderpersonen'},refresh).on('postgres_changes',{event:'*',schema:'public',table:'einkauf'},loadItems).subscribe()
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){refresh();loadItems()}})
+  setInterval(()=>{if(!document.hidden){refresh();loadItems()}},60000)
   db.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT')location.reload()})
  }
- render();await refresh()
+ openStart();render();await Promise.all([refresh(),loadItems()]);$('note').textContent=$('sync').textContent
 }
 $('demo').onclick=()=>{demo=true;start()}
 $('auth').onsubmit=async e=>{
@@ -208,7 +398,7 @@ $('settings').onclick=()=>{
  $('state').textContent=user.aktiv?'Siri-Zugang aktiv.':'Noch kein Siri-Zugang.'
  $('profile').showModal();if(!demo)pushState()
 }
-$('profile').onclose=()=>{$('token').value='';$('secret').hidden=true}
+$('profile').onclose=()=>{forgetCode();$('token').value='';$('secret').hidden=true}
 for(const id of ['generate','revoke'])$(id).onclick=async()=>{
  if(!confirm('Der bisherige Siri-Code verliert seine Gültigkeit. Fortfahren?'))return
  try{

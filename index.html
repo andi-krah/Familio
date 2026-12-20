@@ -1,10 +1,39 @@
 <!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#392D8B"><meta name="apple-mobile-web-app-title" content="Familio"><link rel="apple-touch-icon" sizes="180x180" href="familio-180.png"><title>Familio · Familienkalender</title>
-<link rel="manifest" href="manifest.webmanifest?v=familio1"><link rel="icon" href="familio-192.png"><link rel="stylesheet" href="style.css?v=02"><script type="module" src="app.js?v=02"></script></head>
+<meta name="theme-color" content="#392D8B"><meta name="apple-mobile-web-app-title" content="Familio"><link rel="apple-touch-icon" sizes="180x180" href="familio-180.png"><title>Familio · Kalender &amp; Einkauf</title>
+<link rel="manifest" href="manifest.webmanifest?v=familio1"><link rel="icon" href="familio-192.png"><link rel="stylesheet" href="style.css?v=03"><script type="module" src="app.js?v=03"></script></head>
 <body><main><header><img src="familio-192.png" width="44" alt=""><b>Familio</b><button hidden id="settings">Profil & Siri</button></header>
-<section id="login"><small>FAMILIENKALENDER</small><h1>Schön, dass du da bist.</h1><p>Alle Termine deiner Familie an einem Ort.</p>
+<section id="login"><small>FAMILIENKALENDER</small><h1>Schön, dass du da bist.</h1><p>Termine und Einkäufe für die ganze Familie.</p>
 <form id="auth"><label>E-Mail<input type="email" id="email" autocomplete="username" required></label><label>Passwort<input type="password" id="pass" autocomplete="current-password" required></label><button class="primary">Anmelden</button></form>
 <p id="info"></p><button id="demo">Mit Beispieldaten ansehen</button></section>
+<section hidden id="start">
+ <div class="welcome"><small id="dayStamp"></small><h1 id="greet"></h1><div id="week"></div></div>
+ <div class="bar"><h2>Heute</h2><button id="openCal">Zum Kalender →</button></div>
+ <div id="agenda"></div>
+ <div class="bar"><h2>Einkaufsliste</h2><button id="openShop">Zur Liste →</button></div>
+ <div class="panel basket"><div id="totals"></div><progress id="meter" aria-label="Einkaufsfortschritt"></progress><div id="shortList"></div></div>
+ <p id="note"></p>
+</section>
+<section hidden id="shop">
+ <small>Gemeinsam einkaufen</small><h1>Einkaufsliste</h1>
+ <form id="quick"><input id="quickName" maxlength="90" required aria-label="Produkt" placeholder="Produkt hinzufügen …"><button class="primary" aria-label="Hinzufügen">＋</button></form>
+ <button id="detailsBtn">Mit Menge & Kategorie hinzufügen</button>
+ <p id="shoppingState" role="status"></p><div id="groups"></div>
+ <div id="bought"><div class="bar"><h2 id="doneTitle"></h2><button id="clearDone">Gekaufte löschen</button></div><div id="checked"></div></div>
+</section>
+<dialog id="newMenu"><div class="row"><h2>Neu hinzufügen</h2><button class="close">Schließen</button></div><button id="newEvent">Termin eintragen</button><button id="newItem">Produkt hinzufügen</button></dialog>
+<dialog id="product"><form id="itemForm">
+ <div class="row"><h2 id="itemHeading">Neues Produkt</h2><button type="button" class="close">Schließen</button></div>
+ <label>Produkt<input required maxlength="90" id="productName" placeholder="z. B. Bananen"></label>
+ <label>Menge<input id="amount" maxlength="40" placeholder="z. B. 1 kg"></label>
+ <label>Kategorie<select id="group"></select></label>
+ <button class="primary">Speichern</button><button type="button" id="dropItem">Produkt löschen</button></form></dialog>
+<nav id="tabs" hidden aria-label="Navigation">
+ <button id="goStart"><svg viewBox="0 0 24 24"><path d="M3 10 12 3 21 10V21H15V14H9V21H3Z"/></svg>Start</button>
+ <button id="goCal"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10H21M8 3V7M16 3V7M8 15H11"/></svg>Kalender</button>
+ <button id="goNew"><svg viewBox="0 0 24 24"><path d="M5 12H19M12 5V19"/></svg>Neu</button>
+ <button id="goShop"><svg viewBox="0 0 24 24"><path d="M2 4H5L8 16H19L22 7H6"/><circle cx="10" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></svg>Einkauf</button>
+ <button id="goProfile"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21C4 12 20 12 20 21"/></svg>Einstellungen</button>
+</nav>
 <section hidden id="home"><small id="hello"></small><h1>Familienkalender</h1>
 <div class="familyLine"><div id="filters" aria-label="Termine filtern"></div><button id="manage" aria-label="Kalenderprofile verwalten">Familie</button></div>
 <div class="panel"><div class="row"><strong id="month"></strong><button id="today">Heute</button><button aria-label="Voriger Monat" id="prev">‹</button><button aria-label="Nächster Monat" id="next">›</button></div><div id="grid"></div></div>
@@ -27,7 +56,14 @@
 <button class="primary" id="savePerson">Person hinzufügen</button><button type="button" id="resetPerson" hidden>Neue Person</button><button type="button" id="deletePerson" hidden>Profil entfernen</button></form></dialog>
 <dialog id="profile"><div class="row"><h2>Profil & Siri</h2><button class="close">Schließen</button></div><p id="who"></p>
 <section id="push"><h3>Erinnerungen</h3><p id="pushStatus" role="status"></p><button id="enable" class="primary" hidden>Auf diesem Gerät aktivieren</button><button id="disable" hidden>Deaktivieren</button></section>
-<div id="siri"><p id="state"></p><label>URL für den Kurzbefehl<input readonly id="endpoint"></label><label>Öffentlicher apikey<input readonly id="api"></label>
+<details id="shopSiri"><summary>Siri · Familieneinkauf</summary>
+<p>Der Einkaufs-Code erlaubt nur das Hinzufügen von Produkten. Der Kalendercode bleibt gültig.</p>
+<label>URL für den Einkauf<input id="shoppingUrl" readonly></label>
+<label>Öffentlicher apikey<input id="shoppingApi" readonly></label>
+<button id="newCode" class="primary">Einkaufs-Code erzeugen</button>
+<label id="codeBox" hidden>Privater Code · jetzt kopieren<textarea id="shoppingCode" rows="4" readonly></textarea></label>
+<button id="removeCode">Einkaufs-Code widerrufen</button></details>
+<div id="siri"><h3>Siri · Familientermin</h3><p id="state"></p><label>URL für den Kurzbefehl<input readonly id="endpoint"></label><label>Öffentlicher apikey<input readonly id="api"></label>
 <button id="generate" class="primary">Siri-Zugang erzeugen</button><div hidden id="secret"><label>Privater Code · jetzt kopieren<textarea readonly rows="4" id="token"></textarea></label>Nur einmal sichtbar. Nicht weitergeben.</div><button id="revoke">Siri-Zugang widerrufen</button></div>
 <button id="logout">Abmelden</button></dialog>
 <noscript>Bitte JavaScript aktivieren.</noscript></main></body></html>
