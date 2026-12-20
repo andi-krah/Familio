@@ -1,4 +1,4 @@
-import {setup as setupScan, measures} from "./scan.js?v=0709"
+import {setup as setupScan, measures} from "./scan.js?v=0710"
 import {createClient} from './sdk.js'
 import {url,key} from './config.js'
 const $=id=>document.getElementById(id)
@@ -426,10 +426,28 @@ function initFood(){
   $('extraFood').hidden=!strict.checked
   const names=splitFood(basics.value).join(', ')
   $('basicNames').textContent=names||'Keine'
-  const custom=basePrompt.replace('Salz, Pfeffer, Öl und Wasser sind immer da und optional.',()=>names?'Optional immer da – '+names+'.':'')
-  prompt.value=(strict.checked?custom:'Erstelle passende Rezepte. '+basePrompt.slice(basePrompt.indexOf('Alle Pflichtzutaten')))+
-   [must.value.trim()&&'Pflichtzutaten – '+must.value.trim(),strict.checked&&optional.value.trim()&&'Optional – '+optional.value.trim(),target.value&&target.value+' Personen'].filter(Boolean).join('\n')
+  const required=must.value.trim(),extras=optional.value.trim()
+  const request=[
+   strict.checked?'Nur Genanntes verwenden.':'Freie Auswahl, Extras erlaubt.',
+   required&&'Pflichtzutaten – '+required,
+   strict.checked&&names&&'Immer da, optional – '+names,
+   strict.checked&&extras&&'Heute optional – '+extras,
+   target.value&&target.value+' Personen'
+  ].filter(Boolean).join('\n')
+  prompt.value=basePrompt.slice(basePrompt.indexOf('Alle Pflichtzutaten'))+request
+  const link=$('startIdeas')
+  const hasFood=!!(required||(strict.checked&&extras))
+  link.href='shortcuts://run-shortcut?name=Familio%20Rezeptideen'+(hasFood?'&input=text&text='+encodeURIComponent(request):'')
+  $('sendInfo').textContent=hasFood?'Der Kurzbefehl sendet diese Angaben an ChatGPT. Danach hier die Vorschläge einfügen.':'Ohne Zutaten fragt der Kurzbefehl nach deinem Wunsch. Dann gelten die Siri-Standardzutaten.'
   if(rawIdea.value.trim())showIdeas(false)
+ }
+ $('startIdeas').onclick=e=>{
+  refreshPantry()
+  if(!target.reportValidity()){e.preventDefault();return}
+  if($('startIdeas').href.length>1950){
+   e.preventDefault()
+   status.textContent='Die Liste ist sehr lang. Bitte kürze sie oder kopiere den Auftrag unten direkt in ChatGPT.'
+  }
  }
  for(const field of [must,target,optional,strict])field.oninput=refreshPantry
  basics.oninput=()=>{
