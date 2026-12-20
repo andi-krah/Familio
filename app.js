@@ -1,4 +1,4 @@
-import {setup as setupScan} from "./scan.js?v=0703"
+import {setup as setupScan} from "./scan.js?v=0704"
 import {createClient} from './sdk.js'
 import {url,key} from './config.js'
 const $=id=>document.getElementById(id)
@@ -135,6 +135,7 @@ function initFood(){
  const icon=t=>/porridge|beeren/i.test(t)?'🫐':/spaghetti|pasta/i.test(t)?'🍝':/gemüse/i.test(t)?'🥕':/brot/i.test(t)?'🍅':'🍽️'
  let start=monday(today()), recipes=[], meals=[], ticket=0, currentR,currentM,photo,photoTicket=0,pending=false,ready=demo,book=false
  const dish=m=>recipes.find(r=>r.id===m?.rezept)
+ const pieces=r=>r?.einheit==='stueck'
  const qty=(z,m,r)=>Math.max(.001,Math.round(z[1]*1000*m.portionen/r.portionen)/1000)
  const line=(z,m,r)=>qty(z,m,r).toLocaleString('de-DE')+' '+z[2]+' '+z[0]
  const card=(title,desc,face,end,fn,pic)=>{
@@ -162,14 +163,14 @@ function initFood(){
    h.append(element('span',short(day)));box.append(h)
    slots.forEach((s,j)=>{
     const m=these.find(x=>x.tag===day&&x.mahlzeit===s),r=dish(m)
-    const b=card(m?r?.titel||m.titel:s,m?s+' · '+m.portionen+' Pers.'+(m.uebertragen?' · übertragen':''):'',icons[j],m?'›':writer?'＋':'',()=>meal(m,day,s),r?.bild)
+    const b=card(m?r?.titel||m.titel:s,m?s+' · '+m.portionen+(pieces(m)?' Stück':' Pers.')+(m.uebertragen?' · übertragen':''):'',icons[j],m?'›':writer?'＋':'',()=>meal(m,day,s),r?.bild)
     if(!m)b.classList.add('emptyMeal')
     b.disabled=!ready||(!m&&!writer);box.append(b)
    });$('daysFood').append(box)
   }
   $('myRecipes').replaceChildren()
   const q=$('findFood').value.trim().toLowerCase()
-  for(const r of recipes.filter(r=>r.titel.toLowerCase().includes(q)))$('myRecipes').append(card(r.titel,r.portionen+' Pers. · '+r.zutaten.length+' Zutaten',icon(r.titel),'›',()=>recipe(r),r.bild))
+  for(const r of recipes.filter(r=>r.titel.toLowerCase().includes(q)))$('myRecipes').append(card(r.titel,r.portionen+(pieces(r)?' Stück':' Pers.')+' · '+r.zutaten.length+' Zutaten',icon(r.titel),'›',()=>recipe(r),r.bild))
   if(!$('myRecipes').childElementCount)$('myRecipes').append(element('p',q?'Kein Treffer.':'Hier ist Platz für eure Lieblingsgerichte.'))
  }
  loadFood=async()=>{
@@ -211,6 +212,7 @@ function initFood(){
   const table=isRecipe?'rezepte':'essensplan'
   if(demo){
    const all=isRecipe?recipes:meals
+   if(isRecipe&&prev&&data&&pieces(prev)!==pieces(data)&&meals.some(m=>m.rezept===prev.id))throw Error('Das Rezept ist bereits eingeplant. Bitte als neues Rezept anlegen.')
    if(!data&&isRecipe&&meals.some(m=>m.rezept===prev.id))throw {code:'23503'}
    if(data&&!isRecipe&&meals.some(m=>m.id!==prev?.id&&m.tag===data.tag&&m.mahlzeit===data.mahlzeit))throw {code:'23505'}
    if(!data)all.splice(all.indexOf(prev),1)
@@ -233,9 +235,24 @@ function initFood(){
   if(el.valueAsNumber>0)bases.set(el,{n:el.valueAsNumber,portions:servings})
   else bases.delete(el)
  }
+ const unit=$('rUnit')
+ function updateUnit(){
+  const pcs=unit.value==='stueck'
+  count.max=pcs?'9999':'24'
+  $('rCountLabel').textContent=pcs?'Stückzahl':'Portionen'
+  $('rMinus').setAttribute('aria-label',pcs?'Ein Stück weniger':'Eine Portion weniger')
+  $('rPlus').setAttribute('aria-label',pcs?'Ein Stück mehr':'Eine Portion mehr')
+ }
+ unit.onchange=()=>{
+  updateUnit()
+  scale.checked=false
+  if(count.validity.valid)servings=count.valueAsNumber
+  amounts().forEach(anchor)
+  rescale()
+ }
  function rescale(){
   if(!count.validity.valid){
-   $('scaleStatus').textContent='Bitte 1 bis 24 ganze Portionen eingeben.'
+   $('scaleStatus').textContent=count.value===''?'Bitte die Anzahl eingeben.':'Bitte eine ganze Zahl von 1 bis '+count.max+' eingeben.'
    return
   }
   const next=count.valueAsNumber
@@ -250,15 +267,15 @@ function initFood(){
    }
   }
   $('rMinus').disabled=servings<=1||!writer
-  $('rPlus').disabled=servings>=24||!writer
+  $('rPlus').disabled=servings>=+count.max||!writer
   $('scaleStatus').textContent=scale.checked?
-   'Mengen für '+servings+(servings===1?' Portion.':' Portionen.')+' Speichern ändert das Grundrezept.':
-   'Nur die Portionszahl ändern. Die Mengen bleiben gleich.'
+   'Mengen für '+servings+(unit.value==='stueck'?' Stück.':servings===1?' Portion.':' Portionen.')+' Speichern ändert das Grundrezept.':
+   'Die Zutatenmengen bleiben gleich.'
  }
  count.oninput=count.onchange=rescale
  scale.onchange=()=>{amounts().forEach(anchor);rescale()}
  for(const step of [-1,1])$(step<0?'rMinus':'rPlus').onclick=()=>{
-  count.value=Math.max(1,Math.min(24,servings+step));rescale()
+  count.value=Math.max(1,Math.min(+count.max,servings+step));rescale()
  }
  function ingredient(z=['',1,'Stück']){
   const box=element('div',''),label=element('label',''),a=element('input',''),b=element('input',''),u=element('select',''),del=element('button','×')
@@ -279,6 +296,7 @@ function initFood(){
   currentR=r?.id?r:null;photoTicket++;$('saveRecipe').disabled=false
   $('recipeHead').textContent=currentR?'Rezept':'Neues Rezept'
   $('rTitle').value=r?.titel||'';$('rCount').value=r?.portionen||4;$('rSteps').value=r?.anleitung||''
+  unit.value=r?.einheit||'portionen';updateUnit()
   servings=count.valueAsNumber;scale.checked=true;rescale()
   $('ingredientRows').replaceChildren();if(r)r.zutaten.forEach(ingredient);else ingredient()
   $('pickPhoto').value='';showPhoto(r?.bild||null)
@@ -309,7 +327,7 @@ function initFood(){
   rescale()
   const zutaten=[...$('ingredientRows').children].map(row=>{const [a,b,u]=row.querySelectorAll('input,select');return [a.value.trim(),Number(b.value),u.value]})
   if(!zutaten.length||zutaten.length>40||!$('rTitle').value.trim())return alert('Titel und 1 bis 40 Zutaten eintragen.')
-  if(!$('saveRecipe').disabled)perform(()=>save(true,currentR,{titel:$('rTitle').value.trim(),portionen:+$('rCount').value,zutaten,anleitung:$('rSteps').value,bild:photo}))
+  if(!$('saveRecipe').disabled)perform(()=>save(true,currentR,{titel:$('rTitle').value.trim(),einheit:unit.value,portionen:+$('rCount').value,zutaten,anleitung:$('rSteps').value,bild:photo}))
  }
  $('eraseRecipe').onclick=()=>{if(confirm('Rezept löschen?'))perform(()=>save(true,currentR,null))}
  $('copyIdea').onclick=async()=>{try{await navigator.clipboard.writeText($('ideaText').value);$('copyIdea').textContent='Kopiert ✓'}catch{$('ideaText').select()}}
@@ -324,6 +342,8 @@ function initFood(){
  for(const s of slots)$('mSlot').add(new Option(s,s))
  function previewMeal(){
   const r=recipes.find(x=>x.id===$('mRecipe').value),box=$('mealInfo')
+  $('mUnit').textContent=pieces(r)?'Stückzahl':'Portionen'
+  $('mCount').max=pieces(r)?'9999':'24'
   $('ownMeal').hidden=!!r;$('mTitle').required=!r;box.replaceChildren()
   if(!r)return
   if(r.bild){const img=element('img','');img.alt='';img.src=r.bild;box.append(img)}
@@ -338,12 +358,16 @@ function initFood(){
   $('eraseMeal').hidden=!m||!writer;$('mNote').textContent=m?.uebertragen?'Bereits übertragen. Änderungen lassen die Einkaufsliste unverändert.':''
   previewMeal();$('mealDlg').showModal();$('mealDlg').scrollTop=0
  }
- $('mCount').oninput=previewMeal;$('mRecipe').onchange=previewMeal
+ $('mCount').oninput=previewMeal;$('mRecipe').onchange=()=>{
+  const r=recipes.find(x=>x.id===$('mRecipe').value)
+  if(pieces(r)||$('mCount').max==='9999')$('mCount').value=r?.portionen||4
+  previewMeal()
+ }
  $('mealForm').onsubmit=e=>{
   e.preventDefault()
   const rezept=$('mRecipe').value||null,titel=rezept?recipes.find(r=>r.id===rezept)?.titel:$('mTitle').value.trim()
   if(!titel)return alert('Bitte Gericht wählen oder eintragen.')
-  perform(()=>save(false,currentM,{tag:$('mDay').value,mahlzeit:$('mSlot').value,titel,portionen:+$('mCount').value,rezept}))
+  perform(()=>save(false,currentM,{tag:$('mDay').value,mahlzeit:$('mSlot').value,titel,einheit:recipes.find(r=>r.id===rezept)?.einheit||'portionen',portionen:+$('mCount').value,rezept}))
  }
  $('eraseMeal').onclick=()=>{if(confirm('Mahlzeit entfernen? Die Einkaufsliste bleibt unverändert.'))perform(()=>save(false,currentM,null))}
  function basket(todo){
@@ -382,7 +406,7 @@ function initFood(){
   })
  }
  for(const id of ['newMeal','addRecipe','templates','ideas','saveMeal','saveRecipe','moreFood'])$(id).hidden=!writer
- if(!writer)document.querySelectorAll('#mealForm input,#mealForm select,#recipeForm input,#recipeForm textarea').forEach(el=>el.disabled=true)
+ if(!writer)document.querySelectorAll('#mealForm input,#mealForm select,#recipeForm input,#recipeForm select,#recipeForm textarea').forEach(el=>el.disabled=true)
  $('cookSiri').hidden=demo||!writer
  $('cookUrl').value=url+'/rest/v1/rpc/siri_kueche';$('cookKey').value=key
  for(const flag of [true,false])$(flag?'cookNew':'cookOff').onclick=()=>perform(async()=>{

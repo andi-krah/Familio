@@ -21,7 +21,7 @@ function ingredient(line){
  return [name,amount,unit||'Stück']
 }
 export function parse(text){
- let titel='',portionen=0,mode='head',zutaten=[],notes=[],steps=[]
+ let titel='',einheit='portionen',portionen=0,mode='head',zutaten=[],notes=[],steps=[]
  for(let line of text.split(/\r?\n/)){
   if(mode!=='steps'&&/\s+(?:&|und)\s+(?=[0-9½¼¾⅓⅔⅛])/i.test(line)){
    const pairs=line.split(/\s+(?:&|und)\s+(?=[0-9½¼¾⅓⅔⅛])/i).map(x=>ingredient(x.trim()))
@@ -34,6 +34,13 @@ export function parse(text){
    mode='steps';line=line.replace(/^[^:]*?:\s*|^(zubereitung|anleitung|schritte|so geht.s)\s*$/i,'')
   }
   if(mode==='steps'){if(line)steps.push(line);continue}
+  // Yield belongs to the heading. Keep ingredient counts such as "4 Stück Eier" separate.
+  const yieldMatch=line.match(/(?:^|\s)([1-9]\d{0,3})\s*(?:stück(?:e)?|stk\.?)(?=\s*$|\s*[|·,;)]|\s+für\b)/i)
+  if(yieldMatch&&(mode==='head'||/^(?:zutaten|ergibt|für)\b/i.test(line))){
+   einheit='stueck';portionen=+yieldMatch[1]
+   line=line.replace(yieldMatch[0],' ').replace(/\(\s*\)/g,'').trim()
+   if(!line||/^(?:ergibt|für|menge)\s*:?$/i.test(line))continue
+  }
   const p=line.match(/\b(\d{1,2})\s*(?:portionen?|personen?|pers\.?|portion)\b/i)
   if(p&&!portionen&&+p[1]<=24)portionen=+p[1]
   if(/^zutaten\b/i.test(line)||p&&/^(?:für\s*)?\d/i.test(line)){
@@ -47,7 +54,7 @@ export function parse(text){
   if(mode==='head'&&!titel&&line.length<=90){titel=line;continue}
   notes.push(line)
  }
- return {titel,portionen,zutaten,notes,anleitung:[notes.length?'Weitere Angaben aus dem Scan:\n'+notes.join('\n'):'',steps.join('\n')].filter(Boolean).join('\n\n')}
+ return {titel,einheit,portionen,zutaten,notes,anleitung:[notes.length?'Weitere Angaben aus dem Scan:\n'+notes.join('\n'):'',steps.join('\n')].filter(Boolean).join('\n\n')}
 }
 export function setup(openRecipe){
  const dlg=$('scanDlg'),raw=$('scanRaw'),info=$('scanStatus'),preview=$('scanImage')
@@ -129,8 +136,7 @@ export function setup(openRecipe){
   const r=parse(raw.value)
   if(r.anleitung.length>5000){info.textContent='Bitte kürze die zusätzlichen Angaben und Zubereitung auf 5.000 Zeichen.';return}
   const hint=['Prüfe Titel, Mengen und Einheiten vor dem Speichern.']
-  if(!r.portionen&&/\d+ Stück\b/i.test(raw.value))hint.push('Die Stückzahl ist keine Personenangabe. Lege die Portionen selbst fest.')
-  if(!r.portionen)hint.push('Bitte Portionen eintragen. Die automatische Umrechnung ist aus.')
+  if(!r.portionen)hint.push('Bitte Einheit wählen und Anzahl eintragen. Die automatische Umrechnung ist aus.')
   if(r.notes.length)hint.push('Weitere Zeilen stehen in der Zubereitung. Ergänze fehlende Zutaten von Hand, damit sie auf die Einkaufsliste kommen.')
   if(!r.zutaten.length){r.zutaten.push(['','','Stück']);hint.push('Keine Mengen erkannt. Bitte Zutaten ergänzen.')}
   dlg.close();openRecipe(r);$('scanNote').textContent=hint.join(' ');$('scanNote').hidden=false
