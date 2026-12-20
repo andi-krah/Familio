@@ -1,6 +1,6 @@
 <!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#392D8B"><meta name="apple-mobile-web-app-title" content="Familio"><link rel="apple-touch-icon" sizes="180x180" href="familio-180.png"><title>Familio · Familienplaner</title>
-<link rel="manifest" href="manifest.webmanifest?v=familio1"><link rel="icon" href="familio-192.png"><link rel="stylesheet" href="style.css?v=0704"><script type="module" src="app.js?v=0704"></script></head>
+<link rel="manifest" href="manifest.webmanifest?v=familio1"><link rel="icon" href="familio-192.png"><link rel="stylesheet" href="style.css?v=0705"><script type="module" src="app.js?v=0705"></script></head>
 <body><main><header><img src="familio-192.png" width="44" alt=""><b>Familio</b><button hidden id="settings">Einstellungen</button></header>
 <section id="login"><small>FAMILIENKALENDER</small><h1>Schön, dass du da bist.</h1><p>Termine, Aufgaben und Einkäufe für die ganze Familie.</p>
 <form id="auth"><label>E-Mail<input type="email" id="email" autocomplete="username" required></label><label>Passwort<input type="password" id="pass" autocomplete="current-password" required></label><button class="primary">Anmelden</button></form>
@@ -41,10 +41,29 @@
 <div id="book" hidden>
 <div class="row weekday"><input type="search" placeholder="Rezept suchen" aria-label="Rezept suchen" id="findFood"><button id="addRecipe" class="primary">+ Rezept</button></div>
 <button id="scanStart" hidden><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3Z" stroke-linejoin="round"/><circle cx="12" cy="13" r="4"/></svg>Rezept scannen</button>
+<details id="ideas"><summary>✦ KI-Rezeptideen</summary>
+<p>Starte „Familio Rezeptideen“ und nenne deine Zutaten oder Wünsche. Komm nach dem Kopieren zurück.</p>
+<a class="aiStart" href="shortcuts://run-shortcut?name=Familio%20Rezeptideen">Kurzbefehl starten ↗</a>
+<button id="readIdea">Vorschläge einfügen</button>
+<p id="ideaStatus" role="status"></p><div id="ideaChoices"></div>
+<details id="manualIdea"><summary>Antwort von Hand einfügen</summary>
+<label>Rezeptantwort<textarea rows="6" id="pasteIdea" maxlength="40000"></textarea></label><button id="importIdea">Vorschläge prüfen</button><button id="clearIdea">Feld leeren</button></details>
+<details><summary>Einrichtung &amp; ChatGPT-Auftrag</summary>
+<p>Erstelle einmalig „Familio Rezeptideen“ in Kurzbefehle. Frage nach Text, verwende das Modell ChatGPT mit diesem Auftrag und der Antwort als Rezeptwunsch und kopiere das Ergebnis in die Zwischenablage.</p>
+<p>Du kannst den Auftrag auch direkt in ChatGPT einfügen und deinen Wunsch ergänzen. ChatGPT erhält deinen eingegebenen Wunsch.</p>
+<textarea id="ideaText" aria-label="Auftrag" rows="5" readonly>Erstelle drei verschiedene alltagstaugliche Rezepte auf Deutsch passend zum Wunsch am Ende. Beachte die gewünschten Zutaten, Ausschlüsse, Zeit und Menge. Ohne Mengenwunsch für 4 Personen kochen. Verwende Stück als Ausbeute nur bei ausdrücklich gewünschter Stückzahl. Schreibe nur Klartext. Trenne die drei Rezepte durch jeweils eine eigene Zeile mit genau ===. Keine Einleitung, keine Aufzählungszeichen und keine Markdown-Formatierung.
+
+Jedes Rezept hat diesen Aufbau
+Erste Zeile nur der Name, maximal 90 Zeichen.
+Zweite Zeile Anzahl|Einheit|Minuten, zum Beispiel 4|Portionen|25 oder 36|Stück|45. Nur ganze Zahlen, 1 bis 24 Portionen oder 1 bis 9999 Stück.
+Dann je Zutat eine Zeile mit Menge|Einheit|Produkt, zum Beispiel 250|g|Kartoffeln. Nur positive Dezimalzahlen mit maximal drei Nachkommastellen, keine Brüche. Erlaubte Einheiten sind g, kg, ml, Liter, Stück, Packung, Dose, Flasche, Becher, Bund und Tüte. Maximal 40 Zutaten. Gewürze ohne genaue Menge in der Anleitung nennen.
+Zum Schluss eine Zeile beginnend mit # und der vollständigen Zubereitung mit nummerierten Schritten. Kein weiteres #. Keine senkrechten Striche im Namen, Produkt oder Anleitungstext.
+
+Mein Rezeptwunsch
+</textarea><button id="copyIdea">Auftrag kopieren</button></details></details>
 <div id="myRecipes"></div>
 <details id="templates"><summary>Rezeptideen zum Ausprobieren</summary><p>Öffne eine Vorlage und speichere sie in deiner Sammlung.</p><div id="samples"></div></details>
-<details id="ideas"><summary>Rezept mit Apple Intelligence</summary><p>Kopiere diesen Auftrag in den Kurzbefehl „Familio Rezept“. Du kannst auch eine eigene Idee ergänzen.</p><textarea id="ideaText" rows="5" readonly>Erstelle ein einfaches Familiengericht für 4 Personen. Gib nur Text zurück. Erste Zeile nur der Titel. Dann pro Zutat eine Zeile wie 250|g|Nudeln mit Zahl, Einheit und Name. Erlaubt sind Stück, g, kg, ml, Liter, Packung, Dose, Flasche, Becher, Bund und Tüte. Letzte Zeile beginnt mit # gefolgt von der vollständigen Zubereitung.</textarea><button id="copyIdea">Auftrag kopieren</button>
-<label>Rezept einfügen<textarea rows="5" id="pasteIdea"></textarea></label><button id="importIdea">Entwurf prüfen</button></details>
+
 </div></section>
 <dialog id="recipeDlg"><div class="row"><h2 id="recipeHead"></h2><button class="close">Schließen</button></div>
 <form id="recipeForm">

@@ -1,4 +1,4 @@
-import {setup as setupScan} from "./scan.js?v=0704"
+import {setup as setupScan} from "./scan.js?v=0705"
 import {createClient} from './sdk.js'
 import {url,key} from './config.js'
 const $=id=>document.getElementById(id)
@@ -330,15 +330,60 @@ function initFood(){
   if(!$('saveRecipe').disabled)perform(()=>save(true,currentR,{titel:$('rTitle').value.trim(),einheit:unit.value,portionen:+$('rCount').value,zutaten,anleitung:$('rSteps').value,bild:photo}))
  }
  $('eraseRecipe').onclick=()=>{if(confirm('Rezept löschen?'))perform(()=>save(true,currentR,null))}
- $('copyIdea').onclick=async()=>{try{await navigator.clipboard.writeText($('ideaText').value);$('copyIdea').textContent='Kopiert ✓'}catch{$('ideaText').select()}}
- $('importIdea').onclick=()=>{
-  const rows=$('pasteIdea').value.trim().split(/\r?\n/).map(x=>x.trim()).filter(Boolean)
-  const titel=rows.shift(), steps=rows.findIndex(x=>x.startsWith('#'))
-  const anleitung=steps<0?'':rows.splice(steps).join('\n').slice(1).trim()
-  const zutaten=rows.map(x=>{const [n,u,p]=x.split('|').map(v=>v.trim());return [p,Number(n.replace(',','.')),u]})
-  if(!titel||!zutaten.length||zutaten.length>40||zutaten.some(([p,n,u])=>!p||!(n>0)||!units.includes(u)))return alert('Format prüfen. Nach dem Titel je eine Zeile wie 250|g|Nudeln, danach # und die Zubereitung.')
-  recipe({titel,zutaten,anleitung,portionen:4})
+ const prompt=$('ideaText'),rawIdea=$('pasteIdea'),status=$('ideaStatus'),choices=$('ideaChoices')
+ $('copyIdea').onclick=async()=>{
+  try{await navigator.clipboard.writeText(prompt.value);status.textContent='Auftrag kopiert. Ergänze deinen Wunsch in ChatGPT.'}
+  catch{prompt.focus();prompt.select();status.textContent='Bitte den markierten Auftrag kopieren.'}
  }
+ function parseIdea(block){
+  const rows=block.split('\n').map(x=>x.trim()).filter(Boolean)
+  const titel=rows.shift()||''
+  const header=rows[0]?.match(/^(\d+)\s*\|\s*(Portionen?|Personen?|Stück)\s*\|\s*(\d+)\s*(?:min\.?)?$/i)
+  const pcs=header?.[2].toLowerCase()==='stück'
+  const portionen=header?Number(header[1]):4
+  if(header)rows.shift()
+  const idx=rows.findIndex(x=>x.startsWith('#'))
+  const steps=idx<0?'':rows.splice(idx).join('\n').slice(1).trim()
+  if(!titel||titel.length>90||titel.includes('|')||!steps||!rows.length||rows.length>40||portionen<1||portionen>(pcs?9999:24)||header&&+header[3]<1)throw Error('Titel, Menge, Minuten und Anleitung ab # prüfen.')
+  const zutaten=rows.map(x=>{
+   const [n,u,p,extra]=x.split('|').map(v=>v.trim())
+   const unit=units.find(v=>v.toLowerCase()===u?.toLowerCase())
+   const qty=Number(n.replace(',','.'))
+   if(extra!==undefined||!p||p.length>90||!unit||!/^\d+(?:[.,]\d{1,3})?$/.test(n)||qty<=0||qty>100000)throw Error('Zutatenzeile prüfen – '+x.slice(0,80))
+   return [p,qty,unit]
+  })
+  const time=header?header[3]+' Min.':''
+  const anleitung=time?time+'\n\n'+steps:steps
+  if(anleitung.length>5000)throw Error('Bitte die Anleitung kürzen.')
+  return {titel,zutaten,anleitung,portionen,einheit:pcs?'stueck':'portionen',time}
+ }
+ function showIdeas(){
+  choices.replaceChildren()
+  const text=rawIdea.value.replace(/\r/g,'').replace(/^```[^\n]*$/gm,'').trim()
+  if(!text){status.textContent='Bitte eine Rezeptantwort einfügen.';return}
+  const blocks=text.split(/^\s*(?:={3,}|-{3,})\s*$/m).filter(x=>x.trim())
+  if(blocks.length>3){status.textContent='Bitte höchstens drei Rezepte einfügen.';return}
+  const errors=[]
+  for(const [i,block] of blocks.entries()){
+   try{
+    const r=parseIdea(block)
+    const desc=[r.time,r.portionen+(pieces(r)?' Stück':r.portionen===1?' Portion':' Portionen'),r.zutaten.length+' Zutaten'].filter(Boolean).join(' · ')
+    choices.append(card(r.titel,desc,icon(r.titel),'›',()=>recipe(r)))
+   }catch(e){errors.push('Rezept '+(i+1)+' – '+e.message)}
+  }
+  status.textContent=[choices.children.length?'Wähle ein Rezept und prüfe die Zutaten.':'',...errors].filter(Boolean).join(' ')
+  status.scrollIntoView({block:'nearest'})
+ }
+ rawIdea.oninput=()=>{choices.replaceChildren();status.textContent=''}
+ $('importIdea').onclick=showIdeas
+ $('readIdea').onclick=async()=>{
+  try{
+   const value=await navigator.clipboard.readText()
+   if(!value.includes('|')||!value.includes('#'))throw Error()
+   rawIdea.value=value;showIdeas()
+  }catch{ $('manualIdea').open=true;rawIdea.focus();status.textContent='Rezeptantwort bitte unten von Hand einfügen.' }
+ }
+ $('clearIdea').onclick=()=>{rawIdea.value='';rawIdea.oninput()}
  for(const s of slots)$('mSlot').add(new Option(s,s))
  function previewMeal(){
   const r=recipes.find(x=>x.id===$('mRecipe').value),box=$('mealInfo')
