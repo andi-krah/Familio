@@ -1,4 +1,4 @@
-import {setup as setupScan, measures} from "./scan.js?v=0706"
+import {setup as setupScan, measures} from "./scan.js?v=0709"
 import {createClient} from './sdk.js'
 import {url,key} from './config.js'
 const $=id=>document.getElementById(id)
@@ -361,34 +361,121 @@ function initFood(){
   if(anleitung.length>5000)throw Error('Bitte die Anleitung kürzen.')
   return {notes,titel,zutaten,anleitung,portionen,einheit:pcs?'stueck':'portionen',time}
  }
- function showIdeas(){
+ const must=$('ideaMust'),target=$('ideaServings')
+ const norm=s=>s.toLowerCase().replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss').replace(/[^a-z0-9]+/g,' ').trim()
+ function matchesIngredient(term,name){
+  const key=norm(term),product=norm(name)
+  if(!key)return false
+  if(/^(haehnchen|huhn|huehnchen|huehnerfleisch|chicken)$/.test(key))
+   return /\b(haehnchen|huhn|huehnchen|huehner|chicken)(brust|filet|fleisch|schenkel|keule|fluegel|innenfilet|geschnetzeltes|oberkeule|unterkeule|streifen|brustfilet)?s?\b/.test(product)&&!/(bruehe|fond|gewuerz|aroma|bouillon)/.test(product)
+  if(/^kartoffeln?$/.test(key))return /\bkartoffeln?\b/.test(product)&&!/(staerke|mehl|chips)/.test(product)
+  return (' '+product+' ').includes(' '+key+' ')||product.split(' ').some(w=>w===key+'n'||w===key+'en'||w+'n'===key||w+'en'===key)
+ }
+ const strict=$('ideaStrict'),optional=$('ideaOptional')
+ const splitFood=s=>s.split(/[,;&+]|\s+(?:mit|und)\s+/i).map(x=>x.trim()).filter(Boolean)
+ function allowedFood(term,name){
+  const key=norm(term),food=norm(name)
+  if(!key||!food)return false
+  if(food===key)return true
+  if(/^(haehnchen|huhn|huehnchen|huehnerfleisch|chicken)$/.test(key))
+   return /^[a-z]+$/.test(food)&&matchesIngredient(term,name)
+  if(/^kartoffeln?$/.test(key))return /^(?:(?:vorwiegend )?(?:festkochende|mehligkochende) )?kartoffeln?$/.test(food)
+  return [key+'n',key+'en',key+'s'].includes(food)||[food+'n',food+'en',food+'s'].includes(key)
+ }
+ const basics=$('ideaBasics'), storageKey='familio.recipe.basics.v1'
+ try{basics.value=localStorage.getItem(storageKey)??basics.defaultValue}catch{}
+ function basicMatches(name){
+  const food=norm(name)
+  return splitFood(basics.value).some(t=>{
+   const key=norm(t)
+   if(key==='oel')return /^(?:(?:neutrales|pflanzliches) )?(?:oel|pflanzenoel|speiseoel|bratoel|rapsoel|olivenoel|sonnenblumenoel)$/.test(food)
+   if(key==='pfeffer')return /^(?:(?:schwarzer|weisser|gemahlener|frisch gemahlener) )?pfeffer$/.test(food)
+   if(key==='salz')return /^(?:salz|meersalz|speisesalz|kochsalz)$/.test(food)
+   return allowedFood(t,name)
+  })
+ }
+ function pantryErrors(r,allowed){
+  const ok=name=>basicMatches(name)||allowed.some(t=>allowedFood(t,name))
+  const extra=r.zutaten.map(z=>z[0]).filter(name=>!ok(name))
+  // Check common unlisted additions in instructions as well as structured rows.
+  const text=norm(r.anleitung)
+  const common='Salz,Pfeffer,Öl,Olivenöl,Rapsöl,Sonnenblumenöl,Wasser,Butter,Milch,Sahne,Zucker,Mehl,Brühe,Gemüsebrühe,Hühnerbrühe,Knoblauch,Lauch,Zwiebeln,Zwiebel,Senf,Honig,Essig,Käse,Zitrone,Zitronensaft,Rosmarin,Petersilie,Thymian,Paprikapulver,Curry,Currypulver,Kokosmilch,Sojasauce,Chili'.split(',')
+  for(const name of common){
+   if(!(' '+text+' ').includes(' '+norm(name)+' ')||ok(name)||extra.includes(name))continue
+   if((name==='Öl'||name==='Brühe')&&r.zutaten.some(z=>norm(z[0]).endsWith(norm(name))&&ok(z[0])))continue
+   extra.push(name)
+  }
+  return [...new Set([...extra,...r.notes.filter(line=>!ok(line.split(" ").slice(2).join(" ")))])]
+ }
+ function receiveIdeas(value){
+  const m=value.match(/^\s*Wunsch\s*\|\s*([^\r\n]+)\r?\n/i)
+  if(m){
+   const words=['null','ein','zwei','drei','vier','fünf','sechs','sieben','acht','neun','zehn','elf','zwölf']
+   const wish=m[1].trim().replace(/[.!?]+$/,'')
+   const n=wish.match(/\bfür\s+(\d+|eine?|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|elf|zwölf)\s+(?:personen?|portionen?)\b/i)
+   if(!target.value)target.value=n?Number(n[1])||words.indexOf(n[1].toLowerCase().replace(/^eine$/,'ein')):''
+   const ingredients=wish.replace(n?.[0]||'','').trim().replace(/^(?:bitte\s+)?(?:rezepte?\s+mit|ich habe(?: noch)?)\s+/i,'')
+   if(!strict.checked&&!must.value)must.value=/\b(ohne|oder|kein\w*|minuten|schnell|vegetarisch|vegan|wenig|maximal)\b/i.test(ingredients)?'':ingredients.split(/\s+(?:mit|und)\s+|[,;&+]/i).map(x=>x.trim()).filter(Boolean).join(', ')
+   $('ideaWish').textContent='Dein Wunsch – '+wish+'. Bitte die Filter prüfen.'
+   value=value.slice(m[0].length)
+  }else $('ideaWish').textContent=''
+  rawIdea.value=value;refreshPantry();if(!value.trim())showIdeas()
+ }
+ const basePrompt=prompt.value
+ function refreshPantry(){
+  $('extraFood').hidden=!strict.checked
+  const names=splitFood(basics.value).join(', ')
+  $('basicNames').textContent=names||'Keine'
+  const custom=basePrompt.replace('Salz, Pfeffer, Öl und Wasser sind immer da und optional.',()=>names?'Optional immer da – '+names+'.':'')
+  prompt.value=(strict.checked?custom:'Erstelle passende Rezepte. '+basePrompt.slice(basePrompt.indexOf('Alle Pflichtzutaten')))+
+   [must.value.trim()&&'Pflichtzutaten – '+must.value.trim(),strict.checked&&optional.value.trim()&&'Optional – '+optional.value.trim(),target.value&&target.value+' Personen'].filter(Boolean).join('\n')
+  if(rawIdea.value.trim())showIdeas(false)
+ }
+ for(const field of [must,target,optional,strict])field.oninput=refreshPantry
+ basics.oninput=()=>{
+  try{localStorage.setItem(storageKey,basics.value)}catch{$('basicInfo').textContent='Speichern nicht möglich. Die Änderung gilt nur bis zum Neuladen.'}
+  refreshPantry()
+ }
+ $('resetBasics').onclick=()=>{basics.value=basics.defaultValue;basics.oninput()}
+ refreshPantry()
+ function showIdeas(scroll=true){
   choices.replaceChildren()
   const text=rawIdea.value.replace(/\r/g,'').replace(/^```[^\n]*$/gm,'').trim()
   if(!text){status.textContent='Bitte eine Rezeptantwort einfügen.';return}
   const blocks=text.split(/^\s*(?:={3,}|-{3,})\s*$/m).filter(x=>x.trim())
   if(blocks.length>3){status.textContent='Bitte höchstens drei Rezepte einfügen.';return}
   const errors=[]
+  const wanted=splitFood(must.value),allowed=[...wanted,...splitFood(optional.value)]
+  if(strict.checked&&!allowed.length){status.textContent='Antwort erhalten. Trage oben deine vorhandenen Zutaten ein. Die Prüfung startet automatisch.';return}
+  if(!target.validity.valid){status.textContent='Bitte 1 bis 24 Personen eingeben oder das Feld leeren.';return}
   for(const [i,block] of blocks.entries()){
    try{
     const r=parseIdea(block)
+    const missing=wanted.filter(t=>!r.zutaten.some(z=>matchesIngredient(t,z[0])))
+    if(target.value&&(pieces(r)||!r.time||r.portionen!==Number(target.value)))missing.push(target.value+' Portionen')
+    if(missing.length){errors.push(r.titel+' – nicht gefunden: '+missing.join(', ')+'.');continue}
+    if(strict.checked){
+     const extra=pantryErrors(r,allowed)
+     if(extra.length){errors.push(r.titel+' – außerhalb der Liste: '+extra.join(', ')+'.');continue}
+    }
     if(r.notes.length)errors.push(r.titel+' – nur in der Anleitung, bitte separat einkaufen und anpassen: '+r.notes.join(', ')+'.')
     const desc=[r.time,r.portionen+(pieces(r)?' Stück':r.portionen===1?' Portion':' Portionen'),r.zutaten.length+' Zutaten'].filter(Boolean).join(' · ')
     choices.append(card(r.titel,desc,icon(r.titel),'›',()=>recipe(r)))
    }catch(e){errors.push('Rezept '+(i+1)+' – '+e.message)}
   }
-  status.textContent=[choices.children.length?'Wähle ein Rezept und prüfe die Zutaten.':'',...errors].filter(Boolean).join(' ')
-  status.scrollIntoView({block:'nearest'})
+  status.textContent=[choices.children.length?'Wähle ein Rezept und prüfe die Zutaten.':'Kein passender Vorschlag.',...errors].filter(Boolean).join(' ')
+  if(scroll)status.scrollIntoView({block:'nearest'})
  }
  rawIdea.oninput=()=>{choices.replaceChildren();status.textContent=''}
- $('importIdea').onclick=showIdeas
+ $('importIdea').onclick=()=>receiveIdeas(rawIdea.value)
  $('readIdea').onclick=async()=>{
   try{
    const value=await navigator.clipboard.readText()
    if(!value.includes('|')||!value.includes('#'))throw Error()
-   rawIdea.value=value;showIdeas()
+   receiveIdeas(value)
   }catch{ $('manualIdea').open=true;rawIdea.focus();status.textContent='Rezeptantwort bitte unten von Hand einfügen.' }
  }
- $('clearIdea').onclick=()=>{rawIdea.value='';rawIdea.oninput()}
+ $('clearIdea').onclick=()=>{rawIdea.value='';must.value='';target.value='';optional.value='';$('ideaWish').textContent='';rawIdea.oninput();refreshPantry()}
  for(const s of slots)$('mSlot').add(new Option(s,s))
  function previewMeal(){
   const r=recipes.find(x=>x.id===$('mRecipe').value),box=$('mealInfo')

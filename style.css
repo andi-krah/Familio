@@ -251,3 +251,5 @@ button.basket{justify-content:center}button.basket:disabled{background:var(--sof
 #ideas p{font-size:15px;line-height:1.45;margin:0 0 14px;overflow-wrap:anywhere}
 #ideas p:empty{display:none}
 #ideas .dish span{min-width:0;overflow-wrap:anywhere}
+#pantryToggle{display:flex;align-items:center;gap:10px;min-height:44px}
+#ideaStrict{width:22px;height:22px;flex:none;margin:0}
