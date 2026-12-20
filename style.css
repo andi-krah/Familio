@@ -173,11 +173,11 @@ progress::-webkit-progress-value{background:#21bd98;border-radius:8px}
 @media(max-width:355px){.taskSummary{padding:12px}#taskAdd{font-size:12px}#taskModes button{padding-inline:6px}}
 #newItem{color:var(--brand)}
 
-#foodLink,.basket{display:flex;width:100%;text-align:left;align-items:center;gap:12px;background:var(--mint);color:var(--deep);margin:14px 0;padding:13px 16px;border-radius:19px}
+#foodLink,button.basket{display:flex;width:100%;text-align:left;align-items:center;gap:12px;background:var(--mint);color:var(--deep);margin:14px 0;padding:13px 16px;border-radius:19px}
 #foodLink span{flex:1;min-width:0}#foodLink em{font-size:23px;font-style:normal}#foodLink small{display:block;color:inherit;text-transform:none;letter-spacing:0;font-weight:450;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .foodTabs{display:grid;grid-template-columns:1fr 1fr;padding:4px;background:var(--soft);border-radius:18px}
 .weekday{margin:18px 0 12px;gap:5px}.weekday button{padding:7px 11px}.weekday strong{font-size:15px}.weekday input{min-width:0;width:40%}
-.basket{justify-content:center}.basket:disabled{background:var(--soft);color:var(--sub)}
+button.basket{justify-content:center}button.basket:disabled{background:var(--soft);color:var(--sub)}
 .foodDay{margin-bottom:13px;padding:13px 15px;box-shadow:var(--shadow)}
 .foodDay h2{margin:0 0 7px;font-size:17px}.foodDay h2 span{float:right;font-size:13px;color:var(--sub);font-weight:500;letter-spacing:0}
 .foodDay.current{border:2px solid var(--brand)}
