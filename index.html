@@ -1,6 +1,6 @@
 <!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#392D8B"><meta name="apple-mobile-web-app-title" content="Familio"><link rel="apple-touch-icon" sizes="180x180" href="familio-180.png"><title>Familio · Familienplaner</title>
-<link rel="manifest" href="manifest.webmanifest?v=familio1"><link rel="icon" href="familio-192.png"><link rel="stylesheet" href="style.css?v=0501"><script type="module" src="app.js?v=0501"></script></head>
+<link rel="manifest" href="manifest.webmanifest?v=familio1"><link rel="icon" href="familio-192.png"><link rel="stylesheet" href="style.css?v=0502"><script type="module" src="app.js?v=0501"></script></head>
 <body><main><header><img src="familio-192.png" width="44" alt=""><b>Familio</b><button hidden id="settings">Einstellungen</button></header>
 <section id="login"><small>FAMILIENKALENDER</small><h1>Schön, dass du da bist.</h1><p>Termine, Aufgaben und Einkäufe für die ganze Familie.</p>
 <form id="auth"><label>E-Mail<input type="email" id="email" autocomplete="username" required></label><label>Passwort<input type="password" id="pass" autocomplete="current-password" required></label><button class="primary">Anmelden</button></form>
@@ -113,20 +113,27 @@
 <button class="primary" id="savePerson">Person hinzufügen</button><button type="button" id="resetPerson" hidden>Neue Person</button><button type="button" id="deletePerson" hidden>Profil entfernen</button></form></dialog>
 <dialog id="profile"><div class="row"><h2>Einstellungen</h2><button class="close">Schließen</button></div><p id="who"></p>
 <section id="push"><h3>Erinnerungen</h3><p id="pushStatus" role="status"></p><button id="enable" class="primary" hidden>Auf diesem Gerät aktivieren</button><button id="disable" hidden>Deaktivieren</button></section>
-<details id="cookSiri"><summary>Siri · Familio Küche</summary><label>URL<input readonly id="cookUrl"></label><label>API-Key<input readonly id="cookKey"></label><button type="button" id="cookNew">Küchen-Code erstellen</button><label>Einmalig sichtbarer Code<input id="cookCode" readonly></label><button type="button" id="cookOff">Code deaktivieren</button></details><details id="taskSiri"><summary>Siri · Familienaufgabe</summary>
+<details id="cookSiri"><summary>Siri · Familio Küche</summary>
+<p>Mit dem Küchen-Code kann Siri Mahlzeiten eintragen. Kopiere den Code, bevor du die Einstellungen schließt.</p>
+<label>URL für den Essensplan<input readonly id="cookUrl"></label>
+<label>Öffentlicher API-Key<input readonly id="cookKey"></label>
+<button type="button" class="primary" id="cookNew">Küchen-Code erstellen</button>
+<label id="cookCodeBox">Privater Code · jetzt kopieren<textarea id="cookCode" readonly rows="4" placeholder=" "></textarea></label>
+<button type="button" id="cookOff">Küchen-Code widerrufen</button></details>
+<details id="taskSiri"><summary>Siri · Familienaufgabe</summary>
 <p>Der persönliche Code erlaubt das Erstellen von Aufgaben. Nur einmal sichtbar.</p>
-<label>URL für Aufgaben<input readonly id="taskUrl"></label><label>Öffentlicher apikey<input readonly id="taskKey"></label>
-<button class="primary" id="taskGenerate">Aufgaben-Code erzeugen</button>
+<label>URL für Aufgaben<input readonly id="taskUrl"></label><label>Öffentlicher API-Key<input readonly id="taskKey"></label>
+<button class="primary" id="taskGenerate">Aufgaben-Code erstellen</button>
 <label id="taskCodeBox" hidden>Privater Code · jetzt kopieren<textarea id="taskCode" readonly rows="4"></textarea></label>
 <button id="taskRevoke">Aufgaben-Code widerrufen</button></details>
 <details id="shopSiri"><summary>Siri · Familieneinkauf</summary>
 <p>Der Einkaufs-Code erlaubt nur das Hinzufügen von Produkten. Der Kalendercode bleibt gültig.</p>
 <label>URL für den Einkauf<input id="shoppingUrl" readonly></label>
-<label>Öffentlicher apikey<input id="shoppingApi" readonly></label>
-<button id="newCode" class="primary">Einkaufs-Code erzeugen</button>
+<label>Öffentlicher API-Key<input id="shoppingApi" readonly></label>
+<button id="newCode" class="primary">Einkaufs-Code erstellen</button>
 <label id="codeBox" hidden>Privater Code · jetzt kopieren<textarea id="shoppingCode" rows="4" readonly></textarea></label>
 <button id="removeCode">Einkaufs-Code widerrufen</button></details>
-<div id="siri"><h3>Siri · Familientermin</h3><p id="state"></p><label>URL für den Kurzbefehl<input readonly id="endpoint"></label><label>Öffentlicher apikey<input readonly id="api"></label>
-<button id="generate" class="primary">Siri-Zugang erzeugen</button><div hidden id="secret"><label>Privater Code · jetzt kopieren<textarea readonly rows="4" id="token"></textarea></label>Nur einmal sichtbar. Nicht weitergeben.</div><button id="revoke">Siri-Zugang widerrufen</button></div>
+<details id="siri"><summary>Siri · Familientermin</summary><p id="state"></p><label>URL für den Kurzbefehl<input readonly id="endpoint"></label><label>Öffentlicher API-Key<input readonly id="api"></label>
+<button id="generate" class="primary">Termin-Code erstellen</button><div hidden id="secret"><label>Privater Code · jetzt kopieren<textarea readonly rows="4" id="token"></textarea></label>Nur einmal sichtbar. Nicht weitergeben.</div><button id="revoke">Termin-Code widerrufen</button></details>
 <button id="logout">Abmelden</button></dialog>
 <noscript>Bitte JavaScript aktivieren.</noscript></main></body></html>

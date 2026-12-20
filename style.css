@@ -141,9 +141,6 @@ progress::-webkit-progress-value{background:#21bd98;border-radius:8px}
 #quick button{margin:0;width:50px;height:50px;flex:none;padding:0;font-size:23px}
 #shoppingState{margin:0 0 14px}
 #checked{padding-top:4px}
-#shopSiri{border-bottom:1px solid var(--line);padding-bottom:16px}
-#shopSiri summary{cursor:pointer;font-size:18px;font-weight:700;color:var(--brand)}
-#shopSiri button,#newMenu>button{margin-top:12px;width:100%}
 #newMenu>button{min-height:56px;font-size:16px}
 #newItem{background:var(--mint);color:var(--deep)}
 #dropItem,#removeCode{background:#ffe5df;color:#922e24}
@@ -167,9 +164,6 @@ progress::-webkit-progress-value{background:#21bd98;border-radius:8px}
 @media(prefers-color-scheme:dark){.late h3{color:#ffa093}}
 .done .taskBody b{text-decoration:line-through;color:var(--sub)}
 #taskRemove,#taskRevoke{background:#ffe5df;color:#922e24}
-#taskSiri{border-bottom:1px solid var(--line);margin:14px 0;padding-bottom:14px}
-#taskSiri summary{font-size:18px;font-weight:700;color:var(--brand);cursor:pointer}
-#taskSiri button{width:100%;margin-top:10px}
 #taskDialog input[type=date],#taskDialog input[type=time]{min-width:0;appearance:none}
 #taskDialog :disabled{opacity:.55}
 #taskHome{padding-block:5px}
@@ -216,3 +210,20 @@ progress::-webkit-progress-value{background:#21bd98;border-radius:8px}
 #scaleLabel{display:flex;align-items:center;gap:9px;margin:10px 0 0;font-weight:600;color:var(--ink)}
 #scaleLabel input{flex:0 0 20px;width:20px;height:20px;min-height:20px;margin:0;accent-color:var(--accent)}
 #scaleStatus{font-size:13px;margin:7px 0 13px;color:var(--sub)}
+#newMenu>button{margin-top:12px;width:100%}
+#profile #push{margin-bottom:0}
+#profile details{border-bottom:1px solid var(--line);margin:0;padding:0}
+#profile details[open]{padding-bottom:16px}
+#profile summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;min-height:58px;padding:12px 1px;color:var(--brand);font-weight:700;font-size:clamp(16px,4.5vw,18px);letter-spacing:-.35px}
+#profile summary::-webkit-details-marker{display:none}
+#profile summary::after{content:"";flex:none;width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);margin-right:7px}
+#profile details[open] summary::after{transform:rotate(45deg)}
+#profile details>p{margin:0 0 12px}
+#profile details button{width:100%;margin:0}
+#profile details button:not(.primary){margin-top:10px}
+#profile details textarea{overflow-wrap:anywhere;resize:vertical}
+#profile details label{font-weight:550}
+#profile details input,#profile details textarea{font-weight:400;color:var(--ink)}
+#profile #logout{margin-top:18px}
+#cookCodeBox:has(textarea:placeholder-shown){display:none}
+@media(max-width:360px){#profile{padding:14px}#profile .row h2{font-size:17px}#profile .close{padding:8px}}
