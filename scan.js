@@ -23,9 +23,13 @@ function ingredient(line){
 export function parse(text){
  let titel='',portionen=0,mode='head',zutaten=[],notes=[],steps=[]
  for(let line of text.split(/\r?\n/)){
+  if(mode!=='steps'&&/\s+(?:&|und)\s+(?=[0-9½¼¾⅓⅔⅛])/i.test(line)){
+   const pairs=line.split(/\s+(?:&|und)\s+(?=[0-9½¼¾⅓⅔⅛])/i).map(x=>ingredient(x.trim()))
+   if(pairs.every(Boolean)&&zutaten.length+pairs.length<=40){zutaten.push(...pairs);mode='ingredients';continue}
+  }
   line=line.trim().replace(/^[•·▪*–-]\s*/,'').trim()
   if(!line)continue
-  if(/^zutate[nm]\b/i.test(line))mode='ingredients'
+  if(mode!=='steps'&&/^zutate[nm]\b/i.test(line))mode='ingredients'
   if(/^(zubereitung|anleitung|so geht.s|zubereitungsschritte|zubereiten|schritte|so wird.s gemacht)\b/i.test(line)){
    mode='steps';line=line.replace(/^[^:]*?:\s*|^(zubereitung|anleitung|schritte|so geht.s)\s*$/i,'')
   }
@@ -48,14 +52,29 @@ export function parse(text){
 export function setup(openRecipe){
  const dlg=$('scanDlg'),raw=$('scanRaw'),info=$('scanStatus'),preview=$('scanImage')
  let seq=0,worker
+ const detail=$('amountPreview'),panel=$('amountReview'),keys=$('fractionKeys')
+ const missing=/^\[\?\] (.+)$/m
+ function update(){
+  const m=raw.value.match(missing)
+  panel.hidden=!m&&detail.hidden
+  keys.hidden=!m
+  $('amountPrompt').textContent=m?'Welche Menge für „'+m[1]+'“? Wähle den Bruch oder ersetze [?] im Text.':'Bitte gleiche die Zutaten mit dem Foto ab.'
+ }
+ raw.oninput=update
+ for(const button of keys.children)button.onclick=()=>{
+  raw.value=raw.value.replace(missing,button.textContent+' $1')
+  update()
+ }
+ function resetDetail(){detail.hidden=true;detail.removeAttribute('src');update()}
  function busy(b){
   for(const id of ['scanCamera','scanAlbum','scanNext','scanRaw'])$(id).disabled=b
+  for(const key of keys.children)key.disabled=b
  }
  $('scanStart').onclick=()=>{
-  raw.value='';preview.hidden=true;preview.removeAttribute('src');info.textContent='';busy(false)
+  raw.value='';resetDetail();preview.hidden=true;preview.removeAttribute('src');info.textContent='';busy(false)
   dlg.showModal();dlg.scrollTop=0
  }
- dlg.onclose=()=>{seq++;worker?.terminate();worker=null;preview.removeAttribute('src');raw.value=''}
+ dlg.onclose=()=>{seq++;worker?.terminate();worker=null;preview.removeAttribute('src');raw.value='';resetDetail()}
  for(const id of ['Camera','Album']){
   const input=$('scanFile'+id)
   $('scan'+id).onclick=()=>input.click()
@@ -88,11 +107,14 @@ export function setup(openRecipe){
     const local=await Promise.race([task,failed])
     if(seq!==run){local.terminate();return}
     worker=local
-    const result=await Promise.race([worker.recognize(canvas,{tessedit_pageseg_mode:'6'}),failed])
+    const result=await Promise.race([readPage(canvas,worker),failed])
     if(seq!==run)return
-    const text=result.data.text.trim()
+    const {text,detailURL}=result
+    if(detailURL){detail.src=detailURL;detail.hidden=false;preview.hidden=true}
+    if(text&&!detailURL)resetDetail()
     if(text)raw.value=[raw.value.trim(),text].filter(Boolean).join('\n')
-    info.textContent=text?'Text erkannt. Prüfe ihn oder füge eine weitere Seite hinzu.':'Kein Text erkannt. Fotografiere den Text näher und bei gutem Licht.'
+    update()
+    info.textContent=detailURL?'Zwei Spalten erkannt. Prüfe die Mengen und die Schreibweise.':text?'Text erkannt. Prüfe ihn oder füge eine weitere Seite hinzu.':'Kein Text erkannt. Fotografiere den Text näher und bei gutem Licht.'
    }catch{if(seq===run)info.textContent='Foto konnte nicht gelesen werden. Prüfe die Verbindung, versuche ein JPG oder füge Text ein.'}
    finally{
     clearTimeout(timer);URL.revokeObjectURL(url);if(canvas)canvas.width=0
@@ -103,13 +125,133 @@ export function setup(openRecipe){
  }
  $('scanNext').onclick=()=>{
   if(!raw.value.trim()){info.textContent='Wähle ein Foto oder füge Rezepttext ein.';return}
+  if(missing.test(raw.value)){update();$('amountPrompt').scrollIntoView({block:'center'});return}
   const r=parse(raw.value)
   if(r.anleitung.length>5000){info.textContent='Bitte kürze die zusätzlichen Angaben und Zubereitung auf 5.000 Zeichen.';return}
   const hint=['Prüfe Titel, Mengen und Einheiten vor dem Speichern.']
-  if(!r.portionen)hint.push('Portionen unbekannt. 4 ist voreingestellt. Die automatische Umrechnung ist aus.')
+  if(!r.portionen&&/\d+ Stück\b/i.test(raw.value))hint.push('Die Stückzahl ist keine Personenangabe. Lege die Portionen selbst fest.')
+  if(!r.portionen)hint.push('Bitte Portionen eintragen. Die automatische Umrechnung ist aus.')
   if(r.notes.length)hint.push('Weitere Zeilen stehen in der Zubereitung. Ergänze fehlende Zutaten von Hand, damit sie auf die Einkaufsliste kommen.')
   if(!r.zutaten.length){r.zutaten.push(['','','Stück']);hint.push('Keine Mengen erkannt. Bitte Zutaten ergänzen.')}
   dlg.close();openRecipe(r);$('scanNote').textContent=hint.join(' ');$('scanNote').hidden=false
-  if(!r.portionen){$('scaleRecipe').checked=false;$('scaleRecipe').onchange()}
+  if(!r.portionen){$('rCount').value='';$('scaleRecipe').checked=false;$('scaleRecipe').onchange()}
  }
+}
+// Look for long printed rules at small angles. Only switch layouts for
+// a framed header and a tall two-column body separated by a divider.
+function framedPage(src){
+ if(src.width>1250){
+  const small=document.createElement('canvas'),ratio=1250/src.width
+  small.width=1250;small.height=Math.round(src.height*ratio)
+  small.getContext('2d').drawImage(src,0,0,small.width,small.height)
+  return framedPage(small)?.map(r=>r.map((v,i)=>i===4?v:v/ratio))
+ }
+ const w=src.width,h=src.height
+ const data=src.getContext('2d').getImageData(0,0,w,h).data
+ function lines(vertical,lo,hi){
+  const n=vertical?w:h,mid=(lo+hi)/2,pts=[],hits=new Float32Array(n)
+  for(let i=lo;i<hi;i+=2)for(let j=0;j<n;j++){
+   const k=4*(vertical?i*w+j:j*w+i)
+   if(data[k]<150&&(data[k+2]-data[k]>17))pts.push(i-mid,j)
+  }
+  const scores=new Uint32Array(n),slopes=new Float32Array(n)
+  for(let a=-.06;a<=.061;a+=.0025){
+   scores.fill(0)
+   for(let p=0;p<pts.length;p+=2)scores[Math.round(pts[p+1]-a*pts[p])]++
+   for(let j=1;j<n-1;j++){
+    const v=scores[j]+0.35*(scores[j-1]+scores[j+1])
+    if(v>hits[j]){hits[j]=v;slopes[j]=a}
+   }
+  }
+  const list=[]
+  for(let i=1;i<n-1;i++){
+   if(hits[i]<(hi-lo)*(vertical?.33:.25))continue
+   const prev=list.at(-1)
+   if(prev&&i-prev.pos<n*.025&&prev.score>=hits[i])continue
+   if(prev&&i-prev.pos<n*.025)list.pop()
+   list.push({pos:i,score:hits[i],slope:slopes[i],at:t=>i+(t-mid)*slopes[i]})
+  }
+  return list
+ }
+ const rows=lines(false,0,w)
+ if(rows.length<4)return
+ const bottom=rows.at(-1),top=rows.at(-2),first=rows[0],second=rows[1]
+ if(bottom.pos-top.pos<h*.18||second.pos-first.pos<h*.03)return
+ const cols=lines(true,Math.ceil(top.pos+h*.015),Math.floor(bottom.pos-h*.02))
+ const left=cols.filter(c=>c.pos<w*.2).at(-1),right=cols.find(c=>c.pos>w*.8)
+ if(!left||!right||cols.length<3||right.pos-left.pos<w*.55)return
+ const split=cols.find(c=>Math.abs(c.pos-(left.pos+right.pos)/2)>w*.08&&Math.min(c.pos-left.pos,right.pos-c.pos)>w*.16)
+ if(!split)return
+ const heads=lines(true,Math.ceil(first.pos+h*.012),Math.floor(second.pos-h*.012))
+ const x1=left.at(first.pos),x2=right.at(first.pos)
+ const end=heads.find(c=>c.pos>x1+(x2-x1)*.5&&c.pos<x2-w*.12)?.pos||x2
+ const box=(x,y,r,b,tilt)=>[x,y,r-x,b-y,tilt]
+ const body=(l,r)=>box(l.pos+w*.011,top.pos+h*.011,r.pos-w*.011,bottom.pos-h*.039,0)
+ const narrow=split.pos>(left.pos+right.pos)/2
+ return [
+  box(x1+w*.02,first.pos+h*.012,end-w*.018,second.pos-h*.012,first.slope),
+  box(left.pos+w*.025,rows.at(-3).pos+(top.pos-rows.at(-3).pos)*.55,right.pos-w*.025,top.pos-h*.006,top.slope),
+  narrow?body(split,right):body(left,split),
+  narrow?body(left,split):body(split,right)
+ ]
+}
+function crop(src,[x,y,w,h,tilt],zoom=2){
+ const c=document.createElement('canvas'),s=Math.min(zoom,1900/Math.max(w,h))
+ c.width=Math.round(w*s);c.height=Math.round(h*s)
+ const ctx=c.getContext('2d')
+ ctx.translate(c.width/2,c.height/2);ctx.scale(s,s);ctx.rotate(-Math.atan(tilt))
+ ctx.drawImage(src,-x-w/2,-y-h/2)
+ const pix=ctx.getImageData(0,0,c.width,c.height),d=pix.data,W=c.width,H=c.height,ii=new Uint32Array((W+1)*(H+1))
+ for(let j=0;j<H;j++){let v=0;for(let i=0;i<W;i++){v+=d[4*(j*W+i)];ii[(j+1)*(W+1)+i+1]=ii[j*(W+1)+i+1]+v}}
+ for(let j=0;j<H;j++)for(let i=0;i<W;i++){const a=Math.max(0,i-24),b=Math.min(W,i+25),u=Math.max(0,j-24),v=Math.min(H,j+25),m=(ii[v*(W+1)+b]-ii[u*(W+1)+b]-ii[v*(W+1)+a]+ii[u*(W+1)+a])/((v-u)*(b-a)),k=4*(j*W+i);d[k]=d[k+1]=d[k+2]=255+(d[k]-m+9)*4}
+ ctx.putImageData(pix,0,0)
+ return c
+}
+async function readPage(src,worker){
+ const regions=framedPage(src)
+ await worker.setParameters({tessedit_pageseg_mode:'6'})
+ const read=async c=>(await worker.recognize(c,{tessedit_pageseg_mode:'6'})).data.text.trim()
+ if(!regions||regions.some(r=>r[2]<30||r[3]<15))return {text:await read(src)}
+ const out=[]
+ let detailURL
+ for(const region of regions){
+  const c=crop(src,region)
+  if(out.length===3){const ctx=c.getContext('2d');ctx.resetTransform();ctx.fillStyle='white';ctx.fillRect(0,0,c.width*.018,c.height)}
+  if(out.length===2)detailURL=c.toDataURL('image/jpeg',.91)
+  if(out.length===3){
+   const parts=[],lines=strips(c)
+   if(lines.length>0&&lines.length<=24){
+    for(const line of lines){
+     const result=await worker.recognize(line,{tessedit_pageseg_mode:'7'})
+     parts.push(result.data.text.trim().replace(/^(?:[IilH|\]E+]{1,3})\s+(?=[A-ZÄÖÜ])/,''))
+     line.width=0
+    }
+   }
+   out.push(parts.length?parts.join('\n'):await read(c))
+  }else out.push(await read(c))
+  c.width=0
+ }
+ const [title,meta,items,steps]=out
+ const cleaned=items.replace(/\bLimelte\b/gi,'Limette').replace(/\s*\(S\.\s*\d+\)/g,'').split('\n').flatMap(line=>
+  line.split(/\s+&\s+(?=[Yy%¼½¾⅓⅔\d])/).map(s=>s.trim().replace(/^(?:[Yy][%ı1234₂₃₄]?|[½¼¾⅓⅔⅛%])\s+/,'[?] '))
+ ).filter(Boolean).join('\n')
+ return {text:[title,meta,'Zutaten',cleaned,'Zubereitung',steps.replace(/-\n(?=[a-zäöü])/g,'').replace(/törmig\b/g,'förmig')].join('\n'),detailURL}
+}
+function strips(canvas){
+ const {width:w,height:h}=canvas,d=canvas.getContext('2d').getImageData(0,0,w,h).data
+ const rows=[]
+ for(let y=0;y<h;y++){
+  let n=0
+  for(let x=Math.round(w*.03);x<w*.97;x++)if(d[4*(y*w+x)]<140)n++
+  if(n<Math.max(4,w*.006))continue
+  if(!rows.length||y-rows.at(-1)[1]>6)rows.push([y,y])
+  else rows.at(-1)[1]=y
+ }
+ return rows.filter(([a,b])=>b-a>9).map(([a,b])=>{
+  const c=document.createElement('canvas'),ctx=c.getContext('2d')
+  c.width=w+20;c.height=b-a+21
+  ctx.fillStyle='white';ctx.fillRect(0,0,c.width,c.height)
+  ctx.drawImage(canvas,0,a,w,b-a+1,10,10,w,b-a+1)
+  return c
+ })
 }

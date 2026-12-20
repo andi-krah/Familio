@@ -235,3 +235,9 @@ button.basket{justify-content:center}button.basket:disabled{background:var(--sof
 #scanStatus,#scanNote{background:var(--mint);color:var(--deep);padding:12px;border-radius:12px}
 #scanStatus:empty{display:none}
 #scanDlg button:disabled{opacity:.55}
+
+#amountReview{padding:12px;border:1px solid var(--line);border-radius:16px;margin:12px 0}
+#amountPreview{display:block;width:100%;margin-top:8px;border-radius:8px}
+#fractionKeys{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+#fractionKeys button{padding:5px;font-size:20px}
+#amountPrompt{color:var(--ink);font-weight:600}

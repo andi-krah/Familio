@@ -1,4 +1,4 @@
-import {setup as setupScan} from "./scan.js?v=070"
+import {setup as setupScan} from "./scan.js?v=0702"
 import {createClient} from './sdk.js'
 import {url,key} from './config.js'
 const $=id=>document.getElementById(id)
