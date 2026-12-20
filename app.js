@@ -1,4 +1,4 @@
-import {setup as setupScan} from "./scan.js?v=0705"
+import {setup as setupScan, measures} from "./scan.js?v=0706"
 import {createClient} from './sdk.js'
 import {url,key} from './config.js'
 const $=id=>document.getElementById(id)
@@ -123,7 +123,7 @@ for(const name of ['Automatisch',...categories.map(c=>c[0])])$('group').add(new 
 let loadFood=async()=>{}
 function initFood(){
  const slots=['Frühstück','Mittagessen','Abendessen'], icons=['☕','☀️','🌙']
- const units=['Stück','g','kg','ml','Liter','Packung','Dose','Flasche','Becher','Bund','Tüte']
+ const units=['Stück','g','kg','ml','Liter','Packung','Dose','Flasche','Becher','Bund','Tüte','EL','TL','Prise']
  const examples=[
  ['Beeren-Porridge',[['Haferflocken',200,'g'],['Milch',600,'ml'],['Beeren',250,'g']],'Haferflocken in der Milch unter Rühren fünf Minuten köcheln. Mit frischen Beeren servieren.'],
  ['Spaghetti Napoli',[['Spaghetti',400,'g'],['Passierte Tomaten',500,'g'],['Zwiebel',1,'Stück'],['Olivenöl',20,'ml']],'Die Zwiebel würfeln und in Öl anschwitzen. Tomaten zugeben und 15 Minuten köcheln lassen. Spaghetti nach Packungsangabe garen und mit der Sauce mischen.'],
@@ -344,18 +344,22 @@ function initFood(){
   if(header)rows.shift()
   const idx=rows.findIndex(x=>x.startsWith('#'))
   const steps=idx<0?'':rows.splice(idx).join('\n').slice(1).trim()
-  if(!titel||titel.length>90||titel.includes('|')||!steps||!rows.length||rows.length>40||portionen<1||portionen>(pcs?9999:24)||header&&+header[3]<1)throw Error('Titel, Menge, Minuten und Anleitung ab # prüfen.')
+  if(!titel||titel.length>90||titel.includes('|')||!steps||steps.includes('|')||!rows.length||rows.length>40||portionen<1||portionen>(pcs?9999:24)||header&&+header[3]<1)throw Error('Titel, Menge, Minuten und Anleitung ab # prüfen.')
+  const notes=[]
   const zutaten=rows.map(x=>{
    const [n,u,p,extra]=x.split('|').map(v=>v.trim())
-   const unit=units.find(v=>v.toLowerCase()===u?.toLowerCase())
+   const key=u?.toLowerCase().replace(/\.$/,'')
+   const unit=units.find(v=>measures[v].split(' ').includes(key))
+   if(p&&u&&n&&extra===undefined&&!unit){notes.push([n,u,p].join(' '));return null}
    const qty=Number(n.replace(',','.'))
    if(extra!==undefined||!p||p.length>90||!unit||!/^\d+(?:[.,]\d{1,3})?$/.test(n)||qty<=0||qty>100000)throw Error('Zutatenzeile prüfen – '+x.slice(0,80))
    return [p,qty,unit]
-  })
+  }).filter(Boolean)
+  if(!zutaten.length)throw Error('Keine bekannte Einheit. Bitte die Zutaten von Hand prüfen.')
   const time=header?header[3]+' Min.':''
-  const anleitung=time?time+'\n\n'+steps:steps
+  const anleitung=[time,notes.length?'Zusätzlich (Mengen bleiben fest, separat einkaufen)\n'+notes.join('\n'):'',steps].filter(Boolean).join('\n\n')
   if(anleitung.length>5000)throw Error('Bitte die Anleitung kürzen.')
-  return {titel,zutaten,anleitung,portionen,einheit:pcs?'stueck':'portionen',time}
+  return {notes,titel,zutaten,anleitung,portionen,einheit:pcs?'stueck':'portionen',time}
  }
  function showIdeas(){
   choices.replaceChildren()
@@ -367,6 +371,7 @@ function initFood(){
   for(const [i,block] of blocks.entries()){
    try{
     const r=parseIdea(block)
+    if(r.notes.length)errors.push(r.titel+' – nur in der Anleitung, bitte separat einkaufen und anpassen: '+r.notes.join(', ')+'.')
     const desc=[r.time,r.portionen+(pieces(r)?' Stück':r.portionen===1?' Portion':' Portionen'),r.zutaten.length+' Zutaten'].filter(Boolean).join(' · ')
     choices.append(card(r.titel,desc,icon(r.titel),'›',()=>recipe(r)))
    }catch(e){errors.push('Rezept '+(i+1)+' – '+e.message)}

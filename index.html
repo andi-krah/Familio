@@ -1,6 +1,6 @@
 <!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#392D8B"><meta name="apple-mobile-web-app-title" content="Familio"><link rel="apple-touch-icon" sizes="180x180" href="familio-180.png"><title>Familio · Familienplaner</title>
-<link rel="manifest" href="manifest.webmanifest?v=familio1"><link rel="icon" href="familio-192.png"><link rel="stylesheet" href="style.css?v=0705"><script type="module" src="app.js?v=0705"></script></head>
+<link rel="manifest" href="manifest.webmanifest?v=familio1"><link rel="icon" href="familio-192.png"><link rel="stylesheet" href="style.css?v=0706"><script type="module" src="app.js?v=0706"></script></head>
 <body><main><header><img src="familio-192.png" width="44" alt=""><b>Familio</b><button hidden id="settings">Einstellungen</button></header>
 <section id="login"><small>FAMILIENKALENDER</small><h1>Schön, dass du da bist.</h1><p>Termine, Aufgaben und Einkäufe für die ganze Familie.</p>
 <form id="auth"><label>E-Mail<input type="email" id="email" autocomplete="username" required></label><label>Passwort<input type="password" id="pass" autocomplete="current-password" required></label><button class="primary">Anmelden</button></form>
@@ -51,15 +51,14 @@
 <details><summary>Einrichtung &amp; ChatGPT-Auftrag</summary>
 <p>Erstelle einmalig „Familio Rezeptideen“ in Kurzbefehle. Frage nach Text, verwende das Modell ChatGPT mit diesem Auftrag und der Antwort als Rezeptwunsch und kopiere das Ergebnis in die Zwischenablage.</p>
 <p>Du kannst den Auftrag auch direkt in ChatGPT einfügen und deinen Wunsch ergänzen. ChatGPT erhält deinen eingegebenen Wunsch.</p>
-<textarea id="ideaText" aria-label="Auftrag" rows="5" readonly>Erstelle drei verschiedene alltagstaugliche Rezepte auf Deutsch passend zum Wunsch am Ende. Beachte die gewünschten Zutaten, Ausschlüsse, Zeit und Menge. Ohne Mengenwunsch für 4 Personen kochen. Verwende Stück als Ausbeute nur bei ausdrücklich gewünschter Stückzahl. Schreibe nur Klartext. Trenne die drei Rezepte durch jeweils eine eigene Zeile mit genau ===. Keine Einleitung, keine Aufzählungszeichen und keine Markdown-Formatierung.
-
-Jedes Rezept hat diesen Aufbau
-Erste Zeile nur der Name, maximal 90 Zeichen.
-Zweite Zeile Anzahl|Einheit|Minuten, zum Beispiel 4|Portionen|25 oder 36|Stück|45. Nur ganze Zahlen, 1 bis 24 Portionen oder 1 bis 9999 Stück.
-Dann je Zutat eine Zeile mit Menge|Einheit|Produkt, zum Beispiel 250|g|Kartoffeln. Nur positive Dezimalzahlen mit maximal drei Nachkommastellen, keine Brüche. Erlaubte Einheiten sind g, kg, ml, Liter, Stück, Packung, Dose, Flasche, Becher, Bund und Tüte. Maximal 40 Zutaten. Gewürze ohne genaue Menge in der Anleitung nennen.
-Zum Schluss eine Zeile beginnend mit # und der vollständigen Zubereitung mit nummerierten Schritten. Kein weiteres #. Keine senkrechten Striche im Namen, Produkt oder Anleitungstext.
-
-Mein Rezeptwunsch
+<textarea id="ideaText" aria-label="Auftrag" rows="5" readonly>3 Rezepte als Klartext, getrennt durch === auf eigener Zeile. Je Rezept
+Titel
+4|Portionen|25
+250|g|Kartoffeln
+1|Prise|Salz
+#Vollständige Zubereitung
+Zeile 2 ist Anzahl|Portionen oder Stück|Minuten. Pro Zutat Dezimalzahl|Einheit|Produkt. Nur g, kg, ml, Liter, Stück, EL, TL, Prise, Packung, Dose, Flasche, Becher, Bund, Tüte.
+Wunsch
 </textarea><button id="copyIdea">Auftrag kopieren</button></details></details>
 <div id="myRecipes"></div>
 <details id="templates"><summary>Rezeptideen zum Ausprobieren</summary><p>Öffne eine Vorlage und speichere sie in deiner Sammlung.</p><div id="samples"></div></details>

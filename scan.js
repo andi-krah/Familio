@@ -1,5 +1,6 @@
 const $=id=>document.getElementById(id)
-const measures={
+export const measures={
+ EL:'el esslöffel essloeffel eßlöffel',TL:'tl teelöffel teeloeffel',Prise:'prise prisen',
  g:'g gr gramm',kg:'kg kilogramm',ml:'ml milliliter',Liter:'l liter',
  Stück:'stk stück st',Packung:'packung packungen päckchen pck pkg päck',
  Dose:'dose dosen',Flasche:'flasche flaschen',Becher:'becher',Bund:'bund',Tüte:'tüte tüten'
