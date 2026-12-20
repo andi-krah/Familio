@@ -165,7 +165,7 @@ function framedPage(src){
   }
   const list=[]
   for(let i=1;i<n-1;i++){
-   if(hits[i]<(hi-lo)*(vertical?.33:.25))continue
+   if(hits[i]<(hi-lo)*(vertical?.14:.25))continue
    const prev=list.at(-1)
    if(prev&&i-prev.pos<n*.025&&prev.score>=hits[i])continue
    if(prev&&i-prev.pos<n*.025)list.pop()
@@ -178,15 +178,15 @@ function framedPage(src){
  const bottom=rows.at(-1),top=rows.at(-2),first=rows[0],second=rows[1]
  if(bottom.pos-top.pos<h*.18||second.pos-first.pos<h*.03)return
  const cols=lines(true,Math.ceil(top.pos+h*.015),Math.floor(bottom.pos-h*.02))
- const left=cols.filter(c=>c.pos<w*.2).at(-1),right=cols.find(c=>c.pos>w*.8)
+ const left=cols.filter(c=>c.pos<w*.2&&c.score>(bottom.pos-top.pos)*.37).at(-1),right=cols.find(c=>c.pos>w*.8&&c.score>(bottom.pos-top.pos)*.37)
  if(!left||!right||cols.length<3||right.pos-left.pos<w*.55)return
- const split=cols.find(c=>Math.abs(c.pos-(left.pos+right.pos)/2)>w*.08&&Math.min(c.pos-left.pos,right.pos-c.pos)>w*.16)
+ const split=cols.slice().sort((a,b)=>b.score-a.score).find(c=>Math.abs(c.pos-(left.pos+right.pos)/2)>w*.08&&Math.min(c.pos-left.pos,right.pos-c.pos)>w*.16)
  if(!split)return
  const heads=lines(true,Math.ceil(first.pos+h*.012),Math.floor(second.pos-h*.012))
  const x1=left.at(first.pos),x2=right.at(first.pos)
  const end=heads.find(c=>c.pos>x1+(x2-x1)*.5&&c.pos<x2-w*.12)?.pos||x2
  const box=(x,y,r,b,tilt)=>[x,y,r-x,b-y,tilt]
- const body=(l,r)=>box(l.pos+w*.011,top.pos+h*.011,r.pos-w*.011,bottom.pos-h*.039,0)
+ const body=(l,r)=>box(l.pos+w*.011,top.pos+h*.011,r.pos-w*.011+(r===right&&l===split?w*.018:0),bottom.pos-h*.039,0)
  const narrow=split.pos>(left.pos+right.pos)/2
  return [
   box(x1+w*.02,first.pos+h*.012,end-w*.018,second.pos-h*.012,first.slope),
@@ -213,17 +213,17 @@ async function readPage(src,worker){
  const read=async c=>(await worker.recognize(c,{tessedit_pageseg_mode:'6'})).data.text.trim()
  if(!regions||regions.some(r=>r[2]<30||r[3]<15))return {text:await read(src)}
  const out=[]
- let detailURL
+ let detailURL,marks=[]
  for(const region of regions){
-  const c=crop(src,region)
-  if(out.length===3){const ctx=c.getContext('2d');ctx.resetTransform();ctx.fillStyle='white';ctx.fillRect(0,0,c.width*.018,c.height)}
-  if(out.length===2)detailURL=c.toDataURL('image/jpeg',.91)
+  const c=crop(src,region);
+  if(out.length===3){const ctx=c.getContext('2d');ctx.resetTransform();ctx.fillStyle='white';ctx.fillRect(0,0,c.width*.012,c.height);ctx.fillRect(c.width*.99,0,c.width*.01,c.height)}
+  if(out.length===2){detailURL=c.toDataURL('image/jpeg',.91);marks=fractionMarks(c)}
   if(out.length===3){
-   const parts=[],lines=strips(c)
+   const parts=[],lines=flatten(c)
    if(lines.length>0&&lines.length<=24){
     for(const line of lines){
      const result=await worker.recognize(line,{tessedit_pageseg_mode:'7'})
-     parts.push(result.data.text.trim().replace(/^(?:[IilH|\]E+]{1,3})\s+(?=[A-ZÄÖÜ])/,''))
+     parts.push(result.data.text.trim().replace(/\s+[I|]$/,'').replace(/^\S\s+(?=TIPP:)/,'').replace(/^(?:[IilH|\]E+]{1,3})\s+(?=[A-ZÄÖÜ])/,''))
      line.width=0
     }
    }
@@ -232,26 +232,110 @@ async function readPage(src,worker){
   c.width=0
  }
  const [title,meta,items,steps]=out
- const cleaned=items.replace(/\bLimelte\b/gi,'Limette').replace(/\s*\(S\.\s*\d+\)/g,'').split('\n').flatMap(line=>
-  line.split(/\s+&\s+(?=[Yy%¼½¾⅓⅔\d])/).map(s=>s.trim().replace(/^(?:[Yy][%ı1234₂₃₄]?|[½¼¾⅓⅔⅛%])\s+/,'[?] '))
- ).filter(Boolean).join('\n')
- return {text:[title,meta,'Zutaten',cleaned,'Zubereitung',steps.replace(/-\n(?=[a-zäöü])/g,'').replace(/törmig\b/g,'förmig')].join('\n'),detailURL}
+ const uncertain=/^(?:[VYy][%ı1234₂₃₄]?|[%½¼¾⅓⅔⅛])\s+/
+ const rows=items.replace(/\bLimelte\b/gi,'Limette').replace(/\s*\(S\.\s*\d+\)/g,'').split('\n').flatMap(line=>
+  line.split(/\s+&\s+(?=[VYy%¼½¾⅓⅔\d])/).map(s=>s.trim())
+ ).filter(s=>/\p{L}/u.test(s))
+ const reliable=rows.filter(s=>uncertain.test(s)).length===marks.length
+ const cleaned=rows.map(s=>s.replace(uncertain,m=>{const guess=reliable&&marks.shift()?.glyph;return (m.trim() in fractions?m.trim():guess||'[?]')+' '})).join('\n')
+ return {text:[title,meta.replace(/\s*©$/,''),'Zutaten',cleaned,'Zubereitung',steps.replace(/-\n(?=[a-zäöü])/g,'').replace(/törmig\b/g,'förmig')].join('\n'),detailURL}
 }
-function strips(canvas){
- const {width:w,height:h}=canvas,d=canvas.getContext('2d').getImageData(0,0,w,h).data
- const rows=[]
- for(let y=0;y<h;y++){
+// Follow the baselines across a curved page. Estimate the local vertical
+// offset from overlapping windows, then interpolate between windows.
+function flatten(c){
+ const W=c.width,H=c.height,ctx=c.getContext('2d',{willReadFrequently:true})
+ const pixels=ctx.getImageData(0,0,W,H),d=pixels.data
+ // Remove vertical frame remnants before estimating the baseline.
+ for(let x=Math.floor(W*.93);x<W;x++){
   let n=0
-  for(let x=Math.round(w*.03);x<w*.97;x++)if(d[4*(y*w+x)]<140)n++
-  if(n<Math.max(4,w*.006))continue
-  if(!rows.length||y-rows.at(-1)[1]>6)rows.push([y,y])
-  else rows.at(-1)[1]=y
+  for(let y=0;y<H;y++)if(d[4*(y*W+x)]<120)n++
+  if(n>H*.46)for(let y=0;y<H;y++)d.fill(255,4*(y*W+x),4*(y*W+W))
  }
- return rows.filter(([a,b])=>b-a>9).map(([a,b])=>{
-  const c=document.createElement('canvas'),ctx=c.getContext('2d')
-  c.width=w+20;c.height=b-a+21
-  ctx.fillStyle='white';ctx.fillRect(0,0,c.width,c.height)
-  ctx.drawImage(canvas,0,a,w,b-a+1,10,10,w,b-a+1)
-  return c
+ const win=Math.round(W/7),step=Math.round(win/7)
+ function profile(x){
+  const v=new Float32Array(H),span=x>W*.88?win*.42:win
+  for(let y=0;y<H;y++)for(let i=Math.max(0,x-span/2|0);i<Math.min(W,x+span/2);i++)
+   if(d[4*(y*W+i)]<135)v[y]++
+  return v
+ }
+ const ref=profile(win),bands=[]
+ for(let y=0;y<H;y++){
+  if(ref[y]<win*.035)continue
+  if(!bands.length||y-bands.at(-1)[1]>6)bands.push([y,y])
+  else bands.at(-1)[1]=y
+ }
+ const rows=bands.filter(([a,b])=>b-a>W*.012).map(([a,b])=>({y:(a+b)/2,h:b-a+1}))
+ if(rows.length<2||rows.length>30)return []
+ const lines=rows.map((r,j)=>{
+  const gap=Math.min(r.y-(rows[j-1]?.y??-H),(rows[j+1]?.y??2*H)-r.y)
+  return {...r,radius:Math.round(Math.min(gap*.47,r.h*.86)),track:[]}
  })
+ for(let x=0;x<W+step;x+=step){
+  const hist=profile(Math.max(win/2|0,x))
+  for(const row of lines){
+   const {y,h,radius,track}=row,last=track.at(-1)??0
+   let mass=0,sum=0
+   for(let i=Math.max(0,Math.round(y+last-radius));i<=Math.min(H-1,y+last+radius);i++){
+    sum+=i*hist[i];mass+=hist[i]
+   }
+   const shift=mass>win*h*.022?Math.max(-h,Math.min(h,sum/mass-y)):last
+   track.push(shift)
+  }
+ }
+ return lines.map(({radius,y,track})=>{
+  const line=document.createElement('canvas')
+  line.width=W+24;line.height=radius*2+20
+  const g=line.getContext('2d'),im=g.createImageData(line.width,line.height)
+  im.data.fill(255)
+  for(let x=0;x<W;x++){
+   const k=Math.floor(x/step),off=track[k]+(track[k+1]-track[k])*(x/step-k)
+   for(let z=0;z<2*radius;z++){
+    const yy=Math.round(y+off-radius+z)
+    if(yy<0||yy>=H)continue
+    const a=4*((z+10)*line.width+x+12)
+    im.data[a]=im.data[a+1]=im.data[a+2]=d[4*(yy*W+x)]
+   }
+  }
+  g.putImageData(im,0,0)
+  return line
+ })
+}
+// Isolated small 1, diagonal stroke and lowered digit. Reject uncertain
+// shapes instead of interpreting e.g. OCR's "Y3" as a quantity of 3.
+function fractionMarks(c){
+ const W=c.width,H=c.height,p=c.getContext('2d').getImageData(0,0,W,H).data
+ const mask=new Uint8Array(W*H),parts=[]
+ for(let i=0;i<mask.length;i++)mask[i]=p[4*i]<130?1:0
+ for(let k=0;k<mask.length;k++){
+  if(!mask[k])continue
+  const queue=[k];mask[k]=0
+  let l=W,r=0,t=H,b=0
+  for(let n=0;n<queue.length;n++){
+   const j=queue[n],x=j%W,y=j/W|0
+   l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,y);b=Math.max(b,y)
+   for(const a of [j-W-1,j-W,j-W+1,j-1,j+1,j+W-1,j+W,j+W+1]){
+    if(mask[a]&&Math.abs(a%W-x)<=1){mask[a]=0;queue.push(a)}
+   }
+  }
+  if(b-t>=7&&b-t<110)parts.push({l,r,t,b,w:r-l+1,h:b-t+1,ink:queue})
+ }
+ const found=[]
+ for(const s of parts){
+  if(s.h<15||s.w/s.h<.28||s.w/s.h>.83||s.ink.length>s.w*s.h*.52)continue
+  if(s.ink.filter(i=>Math.abs((i%W-s.l)/s.w+(Math.floor(i/W)-s.t)/s.h-1)<.25).length<s.ink.length*.87)continue
+  const one=parts.find(a=>a.r<s.l+s.w*.52&&a.r>s.l-s.w*.42&&Math.abs(a.t-s.t)<s.h*.15&&a.h>s.h*.42&&a.h<s.h*.8&&a.w/a.h<.48)
+  const d=parts.find(a=>a.l>s.l+s.w*.42&&a.l<s.r+s.w*.42&&Math.abs(a.b-s.b)<s.h*.18&&a.h>s.h*.45&&a.h<s.h*.82&&a.w/a.h>.35&&a.w/a.h<.95)
+  if(!one||!d)continue
+  const density=(x,y,r,b)=>d.ink.filter(i=>{
+   const u=(i%W-d.l+.5)/d.w,v=(Math.floor(i/W)-d.t+.5)/d.h
+   return u>=x&&u<r&&v>=y&&v<b
+  }).length/((r-x)*(b-y)*d.w*d.h)
+  const right=density(.69,.58,1,.78),left=density(0,.63,.36,.83)
+  let glyph=''
+  if(density(0,.59,1,.78)>.79&&density(.49,.83,.94,1)>.38)glyph='¼'
+  else if(right<.24&&left>.27)glyph='½'
+  else if(right>.60&&left<.52)glyph='⅓'
+  found.push({glyph,y:s.t,x:s.l})
+ }
+ return found.sort((a,b)=>Math.abs(a.y-b.y)<12?a.x-b.x:a.y-b.y)
 }
