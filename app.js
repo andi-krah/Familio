@@ -119,7 +119,250 @@ const categories=[
 ]
 const category=x=>x.gruppe&&x.gruppe!=='Automatisch'?x.gruppe:categories.find(([,r])=>r.test(x.produkt))[0]
 for(const name of ['Automatisch',...categories.map(c=>c[0])])$('group').add(new Option(name,name))
+let loadFood=async()=>{}
+function initFood(){
+ const slots=['Frühstück','Mittagessen','Abendessen'], icons=['☕','☀️','🌙']
+ const units=['Stück','g','kg','ml','Liter','Packung','Dose','Flasche','Becher','Bund','Tüte']
+ const examples=[
+ ['Beeren-Porridge',[['Haferflocken',200,'g'],['Milch',600,'ml'],['Beeren',250,'g']],'Haferflocken in der Milch unter Rühren fünf Minuten köcheln. Mit frischen Beeren servieren.'],
+ ['Spaghetti Napoli',[['Spaghetti',400,'g'],['Passierte Tomaten',500,'g'],['Zwiebel',1,'Stück'],['Olivenöl',20,'ml']],'Die Zwiebel würfeln und in Öl anschwitzen. Tomaten zugeben und 15 Minuten köcheln lassen. Spaghetti nach Packungsangabe garen und mit der Sauce mischen.'],
+ ['Ofengemüse mit Feta',[['Kartoffeln',600,'g'],['Paprika',2,'Stück'],['Feta',200,'g'],['Olivenöl',30,'ml']],'Kartoffeln klein schneiden, mit Öl mischen und bei 200 °C 20 Minuten backen. Paprika und Feta zugeben und weitere 20 Minuten garen.'],
+ ['Tomatenbrot',[['Tomaten',4,'Stück'],['Brot',400,'g'],['Olivenöl',20,'ml']],'Brot rösten, Tomaten würfeln, darauf verteilen und mit Öl beträufeln.']
+ ].map(([titel,zutaten,anleitung])=>({titel,zutaten,anleitung,portionen:4}))
+ const monday=d=>shift(d,-((new Date(d).getUTCDay()+6)%7))
+ const short=d=>fmt(new Date(d),{day:'numeric',month:'short'})
+ const icon=t=>/porridge|beeren/i.test(t)?'🫐':/spaghetti|pasta/i.test(t)?'🍝':/gemüse/i.test(t)?'🥕':/brot/i.test(t)?'🍅':'🍽️'
+ let start=monday(today()), recipes=[], meals=[], ticket=0, currentR,currentM,photo,photoTicket=0,pending=false,ready=demo,book=false
+ const dish=m=>recipes.find(r=>r.id===m?.rezept)
+ const qty=(z,m,r)=>Math.max(.001,Math.round(z[1]*1000*m.portionen/r.portionen)/1000)
+ const line=(z,m,r)=>qty(z,m,r).toLocaleString('de-DE')+' '+z[2]+' '+z[0]
+ const card=(title,desc,face,end,fn,pic)=>{
+  const b=element('button','','dish'), label=element('span','')
+  label.append(element('small',desc),title)
+  const thumb=element(pic?'img':'i',pic?'':face)
+  if(pic){thumb.src=pic;thumb.alt='';thumb.loading='lazy'}
+  b.append(thumb,label,element('b',end));b.onclick=fn;return b
+ }
+ function draw(){
+  const these=meals.filter(m=>m.tag>=start&&m.tag<=shift(start,6))
+  const now=meals.filter(m=>m.tag===today()).sort((a,b)=>slots.indexOf(a.mahlzeit)-slots.indexOf(b.mahlzeit))
+  $('menuToday').textContent=now.map(m=>dish(m)?.titel||m.titel).join(' · ')||'Was gibt es heute?'
+  $('weekView').hidden=book;$('book').hidden=!book
+  $('recipeTab').className=book?'chosen':'';$('weekTab').className=book?'':'chosen'
+  $('spanWeek').textContent=short(start)+' – '+short(shift(start,6))
+  const todo=these.filter(m=>m.rezept&&!m.uebertragen&&dish(m))
+  $('toShop').hidden=!writer;$('toShop').disabled=!ready||!todo.length
+  $('toShop').textContent=todo.length?'Zutaten übernehmen · '+todo.length+(todo.length===1?' Rezept':' Rezepte'):'Keine offenen Rezeptzutaten'
+  $('toShop').onclick=()=>basket(todo)
+  $('daysFood').replaceChildren()
+  for(let i=0;i<7;i++){
+   const day=shift(start,i), box=element('div','','foodDay panel'+(day===today()?' current':''))
+   const h=element('h2',(day===today()?'Heute · ':'')+fmt(new Date(day),{weekday:'long'}))
+   h.append(element('span',short(day)));box.append(h)
+   slots.forEach((s,j)=>{
+    const m=these.find(x=>x.tag===day&&x.mahlzeit===s),r=dish(m)
+    const b=card(m?r?.titel||m.titel:s,m?s+' · '+m.portionen+' Pers.'+(m.uebertragen?' · übertragen':''):'',icons[j],m?'›':writer?'＋':'',()=>meal(m,day,s),r?.bild)
+    if(!m)b.classList.add('emptyMeal')
+    b.disabled=!ready||(!m&&!writer);box.append(b)
+   });$('daysFood').append(box)
+  }
+  $('myRecipes').replaceChildren()
+  const q=$('findFood').value.trim().toLowerCase()
+  for(const r of recipes.filter(r=>r.titel.toLowerCase().includes(q)))$('myRecipes').append(card(r.titel,r.portionen+' Pers. · '+r.zutaten.length+' Zutaten',icon(r.titel),'›',()=>recipe(r),r.bild))
+  if(!$('myRecipes').childElementCount)$('myRecipes').append(element('p',q?'Kein Treffer.':'Hier ist Platz für eure Lieblingsgerichte.'))
+ }
+ loadFood=async()=>{
+  if(demo)return draw()
+  const t=++ticket, from=start
+  try{
+   const ids=[],cache=new Map(recipes.map(r=>[r.revision,r]))
+   for(let i=0;;i+=500){
+    const chunk=check(await db.from('rezepte').select('id,revision').order('id').range(i,i+499))
+    ids.push(...chunk);if(chunk.length<500)break
+   }
+   const missing=ids.filter(x=>!cache.has(x.revision))
+   for(let i=0;i<missing.length;i+=15){
+    for(const r of check(await db.from('rezepte').select('*').in('id',missing.slice(i,i+15).map(x=>x.id))))cache.set(r.revision,r)
+   }
+   const rows=check(await db.from('essensplan').select('*').or('and(tag.gte.'+from+',tag.lte.'+shift(from,6)+'),tag.eq.'+today()))
+   if(ticket!==t)return
+   meals=rows;recipes=ids.map(x=>cache.get(x.revision)).filter(Boolean).sort((a,b)=>a.titel.localeCompare(b.titel,'de'))
+   ready=true;$('foodErr').textContent=''
+  }catch(e){if(ticket!==t)return;ready=false;$('foodErr').textContent='Küche nicht erreichbar. Verbindung und SQL-Update 06 prüfen.'}
+  draw()
+ }
+ function changeWeek(d){
+  start=monday(d);book=false
+  if(!demo){ready=false;meals=meals.filter(m=>m.tag===today())}
+  draw();loadFood()
+ }
+ $('foodLink').onclick=()=>{navigate('food');changeWeek(today())}
+ $('newMeal').onclick=()=>{$('newMenu').close();navigate('food');changeWeek(today());if(writer)meal(null,today(),'Abendessen')}
+ $('thisWeek').onclick=()=>changeWeek(today());$('lastWeek').onclick=()=>changeWeek(shift(start,-7));$('nextWeek').onclick=()=>changeWeek(shift(start,7))
+ $('weekTab').onclick=()=>{book=false;draw()};$('recipeTab').onclick=()=>{book=true;draw()};$('findFood').oninput=draw
+ async function perform(fn){
+  if(pending||!writer)return
+  pending=true
+  try{await fn()}catch(e){alert(e.code==='23505'?'Diese Mahlzeit ist schon geplant.':e.code==='23503'?'Das Rezept ist noch im Essensplan verknüpft.':e.message||'Verbindung prüfen.');await loadFood()}
+  finally{pending=false}
+ }
+ async function save(isRecipe,prev,data){
+  const table=isRecipe?'rezepte':'essensplan'
+  if(demo){
+   const all=isRecipe?recipes:meals
+   if(!data&&isRecipe&&meals.some(m=>m.rezept===prev.id))throw {code:'23503'}
+   if(data&&!isRecipe&&meals.some(m=>m.id!==prev?.id&&m.tag===data.tag&&m.mahlzeit===data.mahlzeit))throw {code:'23505'}
+   if(!data)all.splice(all.indexOf(prev),1)
+   else if(prev)Object.assign(prev,data)
+   else all.push({...data,id:crypto.randomUUID()})
+  }else{
+   const t=db.from(table)
+   const op=prev?(data?t.update(data):t.delete()).eq('id',prev.id).eq('revision',prev.revision):t.insert(data)
+   if(!check(await op.select('id')).length)throw Error('Eintrag geändert. Bitte neu öffnen.')
+  }
+  $(isRecipe?'recipeDlg':'mealDlg').close()
+  if(!isRecipe&&data)start=monday(data.tag)
+  await loadFood()
+ }
+ function ingredient(z=['',1,'Stück']){
+  const box=element('div',''),label=element('label',''),a=element('input',''),b=element('input',''),u=element('select',''),del=element('button','×')
+  a.placeholder='Zutat';a.value=z[0];a.maxLength=90;a.required=true;a.pattern='.*\\S.*'
+  b.type='number';b.min='.001';b.max='100000';b.step='.001';b.required=true;b.value=z[1];b.inputMode='decimal'
+  for(const unit of units)u.add(new Option(unit,unit))
+  u.value=z[2];del.type='button';del.onclick=()=>box.remove()
+  ;[a,b,u,del].forEach((el,i)=>{el.disabled=!writer;el.setAttribute('aria-label',['Produkt','Menge','Einheit','Zutat entfernen'][i])})
+  label.append(a,b,u);box.append(label,del);$('ingredientRows').append(box)
+ }
+ function showPhoto(data){
+  photo=data;$('rPhoto').hidden=!photo;$('noPhoto').hidden=!photo||!writer
+  if(photo)$('rPhoto').src=photo;else $('rPhoto').removeAttribute('src')
+ }
+ function recipe(r){
+  currentR=r?.id?r:null;photoTicket++;$('saveRecipe').disabled=false
+  $('recipeHead').textContent=currentR?'Rezept':'Neues Rezept'
+  $('rTitle').value=r?.titel||'';$('rCount').value=r?.portionen||4;$('rSteps').value=r?.anleitung||''
+  $('ingredientRows').replaceChildren();if(r)r.zutaten.forEach(ingredient);else ingredient()
+  $('pickPhoto').value='';showPhoto(r?.bild||null)
+  $('eraseRecipe').hidden=!currentR||!writer;$('recipeDlg').showModal();$('recipeDlg').scrollTop=0
+ }
+ $('noPhoto').onclick=()=>{showPhoto(null);$('pickPhoto').value=''}
+ $('pickPhoto').onchange=async e=>{
+  const file=e.target.files[0];if(!file)return
+  const t=++photoTicket,src=URL.createObjectURL(file)
+  $('saveRecipe').disabled=true
+  try{
+   const im=new Image();im.src=src;await im.decode();if(photoTicket!==t)return
+   const c=document.createElement('canvas')
+   for(const size of [720,480,320,220]){
+    const f=Math.min(1,size/Math.max(im.width,im.height))
+    c.width=Math.max(1,Math.round(im.width*f));c.height=Math.max(1,Math.round(im.height*f))
+    c.getContext('2d').drawImage(im,0,0,c.width,c.height)
+    const jpg=c.toDataURL('image/jpeg',.76)
+    if(jpg.length<140000&&jpg.startsWith('data:image/jpeg'))return showPhoto(jpg)
+   }throw Error()
+  }catch{alert('Bitte ein anderes Foto wählen.')}finally{URL.revokeObjectURL(src);if(t===photoTicket)$('saveRecipe').disabled=false}
+ }
+ $('moreFood').onclick=()=>ingredient()
+ $('addRecipe').onclick=()=>recipe()
+ $('recipeForm').onsubmit=e=>{
+  e.preventDefault()
+  const zutaten=[...$('ingredientRows').children].map(row=>{const [a,b,u]=row.querySelectorAll('input,select');return [a.value.trim(),Number(b.value),u.value]})
+  if(!zutaten.length||zutaten.length>40||!$('rTitle').value.trim())return alert('Titel und 1 bis 40 Zutaten eintragen.')
+  if(!$('saveRecipe').disabled)perform(()=>save(true,currentR,{titel:$('rTitle').value.trim(),portionen:+$('rCount').value,zutaten,anleitung:$('rSteps').value,bild:photo}))
+ }
+ $('eraseRecipe').onclick=()=>{if(confirm('Rezept löschen?'))perform(()=>save(true,currentR,null))}
+ $('copyIdea').onclick=async()=>{try{await navigator.clipboard.writeText($('ideaText').value);$('copyIdea').textContent='Kopiert ✓'}catch{$('ideaText').select()}}
+ $('importIdea').onclick=()=>{
+  const rows=$('pasteIdea').value.trim().split(/\r?\n/).map(x=>x.trim()).filter(Boolean)
+  const titel=rows.shift(), steps=rows.findIndex(x=>x.startsWith('#'))
+  const anleitung=steps<0?'':rows.splice(steps).join('\n').slice(1).trim()
+  const zutaten=rows.map(x=>{const [n,u,p]=x.split('|').map(v=>v.trim());return [p,Number(n.replace(',','.')),u]})
+  if(!titel||!zutaten.length||zutaten.length>40||zutaten.some(([p,n,u])=>!p||!(n>0)||!units.includes(u)))return alert('Format prüfen. Nach dem Titel je eine Zeile wie 250|g|Nudeln, danach # und die Zubereitung.')
+  recipe({titel,zutaten,anleitung,portionen:4})
+ }
+ for(const s of slots)$('mSlot').add(new Option(s,s))
+ function previewMeal(){
+  const r=recipes.find(x=>x.id===$('mRecipe').value),box=$('mealInfo')
+  $('ownMeal').hidden=!!r;$('mTitle').required=!r;box.replaceChildren()
+  if(!r)return
+  if(r.bild){const img=element('img','');img.alt='';img.src=r.bild;box.append(img)}
+  if($('mCount').validity.valid)box.append(element('p',r.zutaten.map(z=>line(z,{portionen:+$('mCount').value},r)).join('\n')))
+  box.append(r.anleitung)
+ }
+ function meal(m,d,s){
+  currentM=m;$('mDay').value=d;$('mSlot').value=s;$('mTitle').value=m?.titel||''
+  $('mRecipe').replaceChildren(new Option('Eigenes Gericht',''))
+  for(const r of recipes)$('mRecipe').add(new Option(r.titel,r.id))
+  $('mRecipe').value=m?.rezept||'';$('mCount').value=m?.portionen||4
+  $('eraseMeal').hidden=!m||!writer;$('mNote').textContent=m?.uebertragen?'Bereits übertragen. Änderungen lassen die Einkaufsliste unverändert.':''
+  previewMeal();$('mealDlg').showModal();$('mealDlg').scrollTop=0
+ }
+ $('mCount').oninput=previewMeal;$('mRecipe').onchange=previewMeal
+ $('mealForm').onsubmit=e=>{
+  e.preventDefault()
+  const rezept=$('mRecipe').value||null,titel=rezept?recipes.find(r=>r.id===rezept)?.titel:$('mTitle').value.trim()
+  if(!titel)return alert('Bitte Gericht wählen oder eintragen.')
+  perform(()=>save(false,currentM,{tag:$('mDay').value,mahlzeit:$('mSlot').value,titel,portionen:+$('mCount').value,rezept}))
+ }
+ $('eraseMeal').onclick=()=>{if(confirm('Mahlzeit entfernen? Die Einkaufsliste bleibt unverändert.'))perform(()=>save(false,currentM,null))}
+ function basket(todo){
+  for(const on of [true,false])$(on?'allFood':'noneFood').onclick=()=>$('checks').querySelectorAll('input').forEach(c=>c.checked=on)
+  $('checks').replaceChildren()
+  const groups=todo.sort((a,b)=>a.tag.localeCompare(b.tag)||slots.indexOf(a.mahlzeit)-slots.indexOf(b.mahlzeit)).map(m=>{
+   const r=dish(m)
+   $('checks').append(element('h2',short(m.tag)+' · '+r.titel))
+   const inputs=r.zutaten.map(z=>{
+    const l=element('label',''),c=element('input','');c.type='checkbox';c.checked=true;l.append(c,line(z,m,r));$('checks').append(l);return c
+   })
+   return {m,r,inputs}
+  })
+  $('basketDlg').showModal();$('basketDlg').scrollTop=0
+  $('transfer').onclick=()=>perform(async()=>{
+   const auswahl=groups.map(({m,r,inputs})=>({id:m.id,plan:m.revision,rezept:r.revision,wahl:inputs.flatMap((c,i)=>c.checked?[i]:[])})).filter(x=>x.wahl.length)
+   if(!auswahl.length)return alert('Bitte mindestens eine Zutat auswählen.')
+   if(demo){
+    const copy=items.map(x=>({...x}))
+    for(const a of auswahl){
+     const m=meals.find(x=>x.id===a.id),r=dish(m)
+     for(const i of a.wahl){
+      const z=r.zutaten[i],produkt=z[0],unit=z[2],amount=qty(z,m,r)
+      let item=copy.find(x=>!x.erledigt&&x.produkt.toLowerCase()===produkt.toLowerCase())
+      if(!item){item={produkt,id:crypto.randomUUID(),erledigt:false,gruppe:'Automatisch'};copy.push(item)}
+      const match=(item.menge||'0 '+unit).replace(',','.').match(/^([\d.]+)\s*(.*)$/)
+      const base=u=>u==='Liter'?'ml':u==='kg'?'g':u||'Stück'
+      const factor=u=>['Liter','kg'].includes(u)?1000:1
+      if(!match||base(match[2])!==base(unit))throw Error('Einheiten bei '+produkt+' prüfen.')
+      item.menge=(+match[1]*factor(match[2])+amount*factor(unit)).toLocaleString('de-DE',{useGrouping:false})+' '+base(unit)
+     }
+    }
+    items=copy;for(const a of auswahl)meals.find(m=>m.id===a.id).uebertragen=true
+   }else check(await db.rpc('plan_einkauf',{auswahl}))
+   $('basketDlg').close();await Promise.all([loadItems(),loadFood()]);navigate('shop')
+  })
+ }
+ for(const id of ['newMeal','addRecipe','templates','ideas','saveMeal','saveRecipe','moreFood'])$(id).hidden=!writer
+ if(!writer)document.querySelectorAll('#mealForm input,#mealForm select,#recipeForm input,#recipeForm textarea').forEach(el=>el.disabled=true)
+ $('cookSiri').hidden=demo||!writer
+ $('cookUrl').value=url+'/rest/v1/rpc/siri_kueche';$('cookKey').value=key
+ for(const flag of [true,false])$(flag?'cookNew':'cookOff').onclick=()=>perform(async()=>{
+  if(!confirm('Der bisherige Küchen-Code wird ungültig. Fortfahren?'))return
+  const code=check(await db.rpc('kueche_zugang',{aktivieren:flag}))
+  $('cookCode').value=code||'';if(!flag)alert('Küchen-Code deaktiviert.')
+ })
+ for(const r of examples)$('samples').append(card(r.titel,'Vorlage',icon(r.titel),'＋',()=>recipe(r)))
+ if(demo){
+  recipes=examples.map((r,i)=>({...r,id:String(i)}))
+  for(let i=0;i<7;i++)for(let j=0;j<3;j++){
+   if((i+j)%4===3)continue
+   const r=recipes[[i%2?3:0,i%2?2:1,i%2?1:2][j]]
+   meals.push({id:crypto.randomUUID(),tag:shift(start,i),mahlzeit:slots[j],titel:r.titel,rezept:r.id,portionen:4})
+  }
+ }
+}
+
 function navigate(page){
+ $('food').hidden=page!=='food'
+
  view=page
  for(const [id,btn] of [['start','goStart'],['home','goCal'],['tasks','goTasks'],['shop','goShop']]){
   $(id).hidden=id!==page
@@ -515,12 +758,12 @@ async function start(){
   events=['Gemeinsam frühstücken','Training','Abholen','Spieleabend'].map((titel,i)=>({titel,person:[null,'1','3','2'][i],vorlauf:30,tag:shift(today(),[0,0,2,4][i]),zeit:['09:30','16:00','13:00','18:30'][i],art:['Familie','Freizeit','Betreuung','Familie'][i],id:String(i),ort:''}))
   $('sync').textContent='Demo · Änderungen verfallen beim Neuladen.'
  }else{
-  preparePush().catch(()=>{});db.channel('kalender').on('postgres_changes',{event:'*',schema:'public',table:'termine'},refresh).on('postgres_changes',{event:'*',schema:'public',table:'kalenderpersonen'},refresh).on('postgres_changes',{event:'*',schema:'public',table:'einkauf'},loadItems).on('postgres_changes',{event:'*',schema:'public',table:'aufgaben'},loadTasks).subscribe()
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden){refresh();loadItems();loadTasks()}})
-  setInterval(()=>{if(!document.hidden){refresh();loadItems();loadTasks()}},60000)
+  preparePush().catch(()=>{});db.channel('kalender').on('postgres_changes',{event:'*',schema:'public',table:'termine'},refresh).on('postgres_changes',{event:'*',schema:'public',table:'kalenderpersonen'},refresh).on('postgres_changes',{event:'*',schema:'public',table:'einkauf'},loadItems).on('postgres_changes',{event:'*',schema:'public',table:'aufgaben'},loadTasks).on('postgres_changes',{event:'*',schema:'public',table:'rezepte'},loadFood).on('postgres_changes',{event:'*',schema:'public',table:'essensplan'},loadFood).subscribe()
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){refresh();loadItems();loadTasks();loadFood()}})
+  setInterval(()=>{if(!document.hidden){refresh();loadItems();loadTasks();loadFood()}},60000)
   db.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT')location.reload()})
  }
- initTasks();openStart();render();await Promise.all([refresh(),loadItems(),loadTasks()]);$('note').textContent=$('sync').textContent
+ initFood();initTasks();openStart();render();await Promise.all([refresh(),loadItems(),loadTasks(),loadFood()]);$('note').textContent=$('sync').textContent
 }
 $('demo').onclick=()=>{demo=true;start()}
 $('auth').onsubmit=async e=>{
@@ -538,7 +781,7 @@ $('settings').onclick=()=>{
  $('state').textContent=user.aktiv?'Siri-Zugang aktiv.':'Noch kein Siri-Zugang.'
  $('profile').showModal();if(!demo)pushState()
 }
-$('profile').onclose=()=>{clearTaskCode();forgetCode();$('token').value='';$('secret').hidden=true}
+$('profile').onclose=()=>{$('cookCode').value='';clearTaskCode();forgetCode();$('token').value='';$('secret').hidden=true}
 for(const id of ['generate','revoke'])$(id).onclick=async()=>{
  if(!confirm('Der bisherige Siri-Code verliert seine Gültigkeit. Fortfahren?'))return
  try{

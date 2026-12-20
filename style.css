@@ -178,3 +178,33 @@ progress::-webkit-progress-value{background:#21bd98;border-radius:8px}
 #taskHome>.urgent{margin-left:7px}
 @media(max-width:355px){.taskSummary{padding:12px}#taskAdd{font-size:12px}#taskModes button{padding-inline:6px}}
 #newItem{color:var(--brand)}
+
+#foodLink,.basket{display:flex;width:100%;text-align:left;align-items:center;gap:12px;background:var(--mint);color:var(--deep);margin:14px 0;padding:13px 16px;border-radius:19px}
+#foodLink span{flex:1;min-width:0}#foodLink em{font-size:23px;font-style:normal}#foodLink small{display:block;color:inherit;text-transform:none;letter-spacing:0;font-weight:450;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.foodTabs{display:grid;grid-template-columns:1fr 1fr;padding:4px;background:var(--soft);border-radius:18px}
+.weekday{margin:18px 0 12px;gap:5px}.weekday button{padding:7px 11px}.weekday strong{font-size:15px}.weekday input{min-width:0;width:40%}
+.basket{justify-content:center}.basket:disabled{background:var(--soft);color:var(--sub)}
+.foodDay{margin-bottom:13px;padding:13px 15px;box-shadow:var(--shadow)}
+.foodDay h2{margin:0 0 7px;font-size:17px}.foodDay h2 span{float:right;font-size:13px;color:var(--sub);font-weight:500;letter-spacing:0}
+.foodDay.current{border:2px solid var(--brand)}
+.dish{background:transparent;display:flex;align-items:center;text-align:left;width:100%;border-radius:0;gap:11px;padding:9px 0;line-height:1.35;overflow-wrap:anywhere}
+.dish+.dish{border-top:1px solid var(--line)}.dish>span{flex:1}.dish small{display:block;letter-spacing:0;text-transform:none;font-weight:500;margin-bottom:1px}
+.dish i,.dish img{font-size:22px;border-radius:13px;background:var(--soft);width:43px;height:43px;object-fit:cover;font-style:normal;display:grid;place-items:center}
+.dish b{font-size:18px;color:var(--brand)}.dish.emptyMeal{color:var(--sub);font-weight:450}
+#myRecipes .dish,#samples .dish{padding:13px;background:var(--paper);border:1px solid var(--line);border-radius:18px;margin-bottom:9px}
+#myRecipes i,#myRecipes img{width:62px;height:62px;font-size:32px}
+#book details{margin:18px 0}#book summary{cursor:pointer;font-weight:650;font-size:15px}
+#ingredientRows>div{display:grid;grid-template-columns:1fr 42px;gap:6px;margin-bottom:12px}
+#ingredientRows label{display:grid;grid-template-columns:1fr 1.2fr;gap:5px;margin:0}
+#ingredientRows input:first-child{grid-column:span 2}#ingredientRows :is(input,select){min-width:0;margin:0;padding:9px}
+#rPhoto,#mealInfo img{width:100%;max-height:210px;object-fit:cover;border-radius:16px}
+#mealInfo{white-space:pre-line;overflow-wrap:anywhere;font-size:15px}
+#checks label{display:flex;align-items:center;gap:12px;overflow-wrap:anywhere;margin:0;border-bottom:1px solid var(--line);min-height:44px}
+#checks input{width:20px;min-height:20px;margin:0;accent-color:var(--accent)}
+#transfer,#recipeForm button.primary,#mealForm button.primary{width:100%;margin:16px 0 8px}#eraseMeal,#eraseRecipe{width:100%;color:var(--ink)}
+#basketDlg{overflow:hidden}#basketDlg[open]{display:flex;flex-direction:column}#checks{overflow-y:auto;min-height:0;overscroll-behavior:contain}
+#basketDlg>.row button{flex:1}#basketDlg>.row:first-child button{flex:none}
+#basketDlg>p{margin:8px 0 12px;font-size:13px}
+#basketDlg #transfer{flex-shrink:0;margin:10px 0 0}
+#checks h2{margin:17px 0 6px;font-size:16px;overflow-wrap:anywhere}
+@media(max-height:520px){#basketDlg[open]{display:block;overflow:auto}}
