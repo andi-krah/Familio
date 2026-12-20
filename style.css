@@ -208,3 +208,11 @@ progress::-webkit-progress-value{background:#21bd98;border-radius:8px}
 #basketDlg #transfer{flex-shrink:0;margin:10px 0 0}
 #checks h2{margin:17px 0 6px;font-size:16px;overflow-wrap:anywhere}
 @media(max-height:520px){#basketDlg[open]{display:block;overflow:auto}}
+
+.recipeSize{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;align-items:center;gap:8px;margin:6px 0}
+.recipeSize input{margin:0;text-align:center;font-weight:700;min-width:0;height:48px}
+.recipeSize button{font-size:21px;padding:4px;height:48px;color:var(--brand)}
+.recipeSize button:disabled{opacity:.42}
+#scaleLabel{display:flex;align-items:center;gap:9px;margin:10px 0 0;font-weight:600;color:var(--ink)}
+#scaleLabel input{flex:0 0 20px;width:20px;height:20px;min-height:20px;margin:0;accent-color:var(--accent)}
+#scaleStatus{font-size:13px;margin:7px 0 13px;color:var(--sub)}

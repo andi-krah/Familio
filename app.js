@@ -224,10 +224,46 @@ function initFood(){
   if(!isRecipe&&data)start=monday(data.tag)
   await loadFood()
  }
+ // Keep an unrounded basis for each ingredient until that amount is edited.
+ const bases=new WeakMap(),count=$('rCount'),scale=$('scaleRecipe')
+ let servings=4
+ const amounts=()=>$('ingredientRows').querySelectorAll('input[type=number]')
+ function anchor(el){
+  if(el.valueAsNumber>0)bases.set(el,{n:el.valueAsNumber,portions:servings})
+  else bases.delete(el)
+ }
+ function rescale(){
+  if(!count.validity.valid){
+   $('scaleStatus').textContent='Bitte 1 bis 24 ganze Portionen eingeben.'
+   return
+  }
+  const next=count.valueAsNumber
+  if(next!==servings){
+   servings=next
+   for(const el of amounts()){
+    const ref=bases.get(el)
+    if(scale.checked&&ref){
+     const n=Math.max(.001,Math.round(ref.n*1000*next/ref.portions)/1000)
+     el.value=String(n)
+    }else anchor(el)
+   }
+  }
+  $('rMinus').disabled=servings<=1||!writer
+  $('rPlus').disabled=servings>=24||!writer
+  $('scaleStatus').textContent=scale.checked?
+   'Mengen für '+servings+(servings===1?' Portion.':' Portionen.')+' Speichern ändert das Grundrezept.':
+   'Nur die Portionszahl ändern. Die Mengen bleiben gleich.'
+ }
+ count.oninput=count.onchange=rescale
+ scale.onchange=()=>{amounts().forEach(anchor);rescale()}
+ for(const step of [-1,1])$(step<0?'rMinus':'rPlus').onclick=()=>{
+  count.value=Math.max(1,Math.min(24,servings+step));rescale()
+ }
  function ingredient(z=['',1,'Stück']){
   const box=element('div',''),label=element('label',''),a=element('input',''),b=element('input',''),u=element('select',''),del=element('button','×')
   a.placeholder='Zutat';a.value=z[0];a.maxLength=90;a.required=true;a.pattern='.*\\S.*'
   b.type='number';b.min='.001';b.max='100000';b.step='.001';b.required=true;b.value=z[1];b.inputMode='decimal'
+  anchor(b);b.oninput=()=>anchor(b)
   for(const unit of units)u.add(new Option(unit,unit))
   u.value=z[2];del.type='button';del.onclick=()=>box.remove()
   ;[a,b,u,del].forEach((el,i)=>{el.disabled=!writer;el.setAttribute('aria-label',['Produkt','Menge','Einheit','Zutat entfernen'][i])})
@@ -241,6 +277,7 @@ function initFood(){
   currentR=r?.id?r:null;photoTicket++;$('saveRecipe').disabled=false
   $('recipeHead').textContent=currentR?'Rezept':'Neues Rezept'
   $('rTitle').value=r?.titel||'';$('rCount').value=r?.portionen||4;$('rSteps').value=r?.anleitung||''
+  servings=count.valueAsNumber;scale.checked=true;rescale()
   $('ingredientRows').replaceChildren();if(r)r.zutaten.forEach(ingredient);else ingredient()
   $('pickPhoto').value='';showPhoto(r?.bild||null)
   $('eraseRecipe').hidden=!currentR||!writer;$('recipeDlg').showModal();$('recipeDlg').scrollTop=0
@@ -266,6 +303,7 @@ function initFood(){
  $('addRecipe').onclick=()=>recipe()
  $('recipeForm').onsubmit=e=>{
   e.preventDefault()
+  rescale()
   const zutaten=[...$('ingredientRows').children].map(row=>{const [a,b,u]=row.querySelectorAll('input,select');return [a.value.trim(),Number(b.value),u.value]})
   if(!zutaten.length||zutaten.length>40||!$('rTitle').value.trim())return alert('Titel und 1 bis 40 Zutaten eintragen.')
   if(!$('saveRecipe').disabled)perform(()=>save(true,currentR,{titel:$('rTitle').value.trim(),portionen:+$('rCount').value,zutaten,anleitung:$('rSteps').value,bild:photo}))
