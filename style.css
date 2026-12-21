@@ -241,3 +241,8 @@ button.basket{justify-content:center}button.basket:disabled{background:var(--sof
 #fractionKeys{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
 #fractionKeys button{padding:5px;font-size:20px}
 #amountPrompt{color:var(--ink);font-weight:600}
+#scanMode,#chooseCut,#cutView,#cancelCut,#removeCut{width:100%;margin:6px 0}
+#cutView{touch-action:manipulation;cursor:crosshair}
+#cutPhoto{max-width:100%;max-height:180px;border-radius:12px}
+#scanHelp,#cutBox p{font-size:15px;line-height:1.45}
+#scanStatus.review{color:inherit;background:transparent;border:2px solid #d59d3b}

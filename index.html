@@ -1,6 +1,6 @@
 <!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#392D8B"><meta name="apple-mobile-web-app-title" content="Familio"><link rel="apple-touch-icon" sizes="180x180" href="familio-180.png"><title>Familio · Familienplaner</title>
-<link rel="manifest" href="manifest.webmanifest?v=familio1"><link rel="icon" href="familio-192.png"><link rel="stylesheet" href="style.css?v=0711"><script type="module" src="app.js?v=0711"></script></head>
+<link rel="manifest" href="manifest.webmanifest?v=familio1"><link rel="icon" href="familio-192.png"><link rel="stylesheet" href="style.css?v=080"><script type="module" src="app.js?v=080"></script></head>
 <body><main><header><img src="familio-192.png" width="44" alt=""><b>Familio</b><button hidden id="settings">Einstellungen</button></header>
 <section id="login"><small>FAMILIENKALENDER</small><h1>Schön, dass du da bist.</h1><p>Termine, Aufgaben und Einkäufe für die ganze Familie.</p>
 <form id="auth"><label>E-Mail<input type="email" id="email" autocomplete="username" required></label><label>Passwort<input type="password" id="pass" autocomplete="current-password" required></label><button class="primary">Anmelden</button></form>
@@ -25,17 +25,18 @@
 </div>
 <dialog id="scanDlg" aria-labelledby="scanHead">
 <div class="row"><h2 id="scanHead">Rezept scannen</h2><button class="close">Schließen</button></div>
-<p>Fotografiere eine gut beleuchtete Seite möglichst gerade. Bei einem gerahmten Rezept die ganze Seite aufnehmen. Bei vermischten Spalten jede einzeln fotografieren.</p>
+<label>Texterkennung<select id="scanMode"><option value="paddle">PaddleOCR · lokal</option><option value="classic">Klassisch · Tesseract</option></select></label><p id="scanHelp"></p>
 <div class="scanButtons"><button id="scanCamera" class="primary">Kamera</button><button id="scanAlbum">Foto wählen</button></div>
 <input hidden id="scanFileCamera" type="file" accept="image/*" capture="environment"><input hidden id="scanFileAlbum" type="file" accept="image/*">
 <p id="scanStatus" role="status"></p><img hidden id="scanImage" alt="Letzte Rezeptseite">
+<button hidden id="chooseCut" type="button">Rezeptbild ausschneiden</button><div hidden id="cutBox"><p>Tippe auf zwei gegenüberliegende Ecken des gewünschten Bildes.</p><canvas id="cutView"></canvas><button type="button" id="cancelCut">Abbrechen</button></div><img id="cutPhoto" hidden alt="Ausschnitt zum Speichern"><button type="button" id="removeCut" hidden>Ausschnitt entfernen</button>
 <div id="amountReview" hidden>
 <strong>Zutaten im Original</strong><img alt="Zutatenspalte" id="amountPreview" hidden>
 <p id="amountPrompt" role="status"></p>
 <div id="fractionKeys"><button>¼</button><button>⅓</button><button>½</button><button>⅔</button><button>¾</button></div>
 </div>
 <label>Rezepttext<textarea id="scanRaw" rows="6" placeholder="Hier erscheint der Text. Du kannst ihn auch einfügen.&#10;&#10;Titel, Portionen, Zutaten und Zubereitung je in eigenen Zeilen."></textarea></label>
-<p>Weitere Fotos ergänzen den Text. Das Bild bleibt auf deinem Gerät. Erst beim Speichern wird das Rezept geteilt.</p>
+<p>Weitere Fotos ergänzen den Text. Die Seite wird lokal gelesen. Nur ein selbst gewählter Bildausschnitt wird mit dem Rezept gespeichert.</p>
 <button class="primary" id="scanNext">Entwurf prüfen</button>
 </dialog>
 <div id="book" hidden>
