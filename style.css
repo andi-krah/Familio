@@ -241,15 +241,3 @@ button.basket{justify-content:center}button.basket:disabled{background:var(--sof
 #fractionKeys{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
 #fractionKeys button{padding:5px;font-size:20px}
 #amountPrompt{color:var(--ink);font-weight:600}
-
-#ideas{margin:0 0 16px;padding:0 14px;border:1px solid var(--line);border-radius:18px}
-#ideas summary{cursor:pointer;padding:14px 0;color:var(--brand);font-weight:650}
-#ideas details{border-top:1px solid var(--line);margin:8px 0 0;padding:0}
-#ideas details summary{font-size:15px}
-#ideas button,#ideas textarea{width:100%;margin-bottom:8px}
-#ideas .aiStart{display:block;text-align:center;background:var(--mint);color:var(--deep);padding:13px 8px;border-radius:14px;font-weight:700;text-decoration:none;margin-bottom:8px}
-#ideas p{font-size:15px;line-height:1.45;margin:0 0 14px;overflow-wrap:anywhere}
-#ideas p:empty{display:none}
-#ideas .dish span{min-width:0;overflow-wrap:anywhere}
-#pantryToggle{display:flex;align-items:center;gap:10px;min-height:44px}
-#ideaStrict{width:22px;height:22px;flex:none;margin:0}

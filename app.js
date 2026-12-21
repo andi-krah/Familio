@@ -1,4 +1,4 @@
-import {setup as setupScan, measures} from "./scan.js?v=0710"
+import {setup as setupScan} from "./scan.js?v=0710"
 import {createClient} from './sdk.js'
 import {url,key} from './config.js'
 const $=id=>document.getElementById(id)
@@ -330,170 +330,6 @@ function initFood(){
   if(!$('saveRecipe').disabled)perform(()=>save(true,currentR,{titel:$('rTitle').value.trim(),einheit:unit.value,portionen:+$('rCount').value,zutaten,anleitung:$('rSteps').value,bild:photo}))
  }
  $('eraseRecipe').onclick=()=>{if(confirm('Rezept löschen?'))perform(()=>save(true,currentR,null))}
- const prompt=$('ideaText'),rawIdea=$('pasteIdea'),status=$('ideaStatus'),choices=$('ideaChoices')
- $('copyIdea').onclick=async()=>{
-  try{await navigator.clipboard.writeText(prompt.value);status.textContent='Auftrag kopiert. Ergänze deinen Wunsch in ChatGPT.'}
-  catch{prompt.focus();prompt.select();status.textContent='Bitte den markierten Auftrag kopieren.'}
- }
- function parseIdea(block){
-  const rows=block.split('\n').map(x=>x.trim()).filter(Boolean)
-  const titel=rows.shift()||''
-  const header=rows[0]?.match(/^(\d+)\s*\|\s*(Portionen?|Personen?|Stück)\s*\|\s*(\d+)\s*(?:min\.?)?$/i)
-  const pcs=header?.[2].toLowerCase()==='stück'
-  const portionen=header?Number(header[1]):4
-  if(header)rows.shift()
-  const idx=rows.findIndex(x=>x.startsWith('#'))
-  const steps=idx<0?'':rows.splice(idx).join('\n').slice(1).trim()
-  if(!titel||titel.length>90||titel.includes('|')||!steps||steps.includes('|')||!rows.length||rows.length>40||portionen<1||portionen>(pcs?9999:24)||header&&+header[3]<1)throw Error('Titel, Menge, Minuten und Anleitung ab # prüfen.')
-  const notes=[]
-  const zutaten=rows.map(x=>{
-   const [n,u,p,extra]=x.split('|').map(v=>v.trim())
-   const key=u?.toLowerCase().replace(/\.$/,'')
-   const unit=units.find(v=>measures[v].split(' ').includes(key))
-   if(p&&u&&n&&extra===undefined&&!unit){notes.push([n,u,p].join(' '));return null}
-   const qty=Number(n.replace(',','.'))
-   if(extra!==undefined||!p||p.length>90||!unit||!/^\d+(?:[.,]\d{1,3})?$/.test(n)||qty<=0||qty>100000)throw Error('Zutatenzeile prüfen – '+x.slice(0,80))
-   return [p,qty,unit]
-  }).filter(Boolean)
-  if(!zutaten.length)throw Error('Keine bekannte Einheit. Bitte die Zutaten von Hand prüfen.')
-  const time=header?header[3]+' Min.':''
-  const anleitung=[time,notes.length?'Zusätzlich (Mengen bleiben fest, separat einkaufen)\n'+notes.join('\n'):'',steps].filter(Boolean).join('\n\n')
-  if(anleitung.length>5000)throw Error('Bitte die Anleitung kürzen.')
-  return {notes,titel,zutaten,anleitung,portionen,einheit:pcs?'stueck':'portionen',time}
- }
- const must=$('ideaMust'),target=$('ideaServings')
- const norm=s=>s.toLowerCase().replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss').replace(/[^a-z0-9]+/g,' ').trim()
- function matchesIngredient(term,name){
-  const key=norm(term),product=norm(name)
-  if(!key)return false
-  if(/^(haehnchen|huhn|huehnchen|huehnerfleisch|chicken)$/.test(key))
-   return /\b(haehnchen|huhn|huehnchen|huehner|chicken)(brust|filet|fleisch|schenkel|keule|fluegel|innenfilet|geschnetzeltes|oberkeule|unterkeule|streifen|brustfilet)?s?\b/.test(product)&&!/(bruehe|fond|gewuerz|aroma|bouillon)/.test(product)
-  if(/^kartoffeln?$/.test(key))return /\bkartoffeln?\b/.test(product)&&!/(staerke|mehl|chips)/.test(product)
-  return (' '+product+' ').includes(' '+key+' ')||product.split(' ').some(w=>w===key+'n'||w===key+'en'||w+'n'===key||w+'en'===key)
- }
- const strict=$('ideaStrict'),optional=$('ideaOptional')
- const splitFood=s=>s.split(/[,;&+]|\s+(?:mit|und)\s+/i).map(x=>x.trim()).filter(Boolean)
- function allowedFood(term,name){
-  const key=norm(term),food=norm(name)
-  if(!key||!food)return false
-  if(food===key)return true
-  if(/^(haehnchen|huhn|huehnchen|huehnerfleisch|chicken)$/.test(key))
-   return /^[a-z]+$/.test(food)&&matchesIngredient(term,name)
-  if(/^kartoffeln?$/.test(key))return /^(?:(?:vorwiegend )?(?:festkochende|mehligkochende) )?kartoffeln?$/.test(food)
-  return [key+'n',key+'en',key+'s'].includes(food)||[food+'n',food+'en',food+'s'].includes(key)
- }
- const basics=$('ideaBasics'), storageKey='familio.recipe.basics.v1'
- try{basics.value=localStorage.getItem(storageKey)??basics.defaultValue}catch{}
- function basicMatches(name){
-  const food=norm(name)
-  return splitFood(basics.value).some(t=>{
-   const key=norm(t)
-   if(key==='oel')return /^(?:(?:neutrales|pflanzliches) )?(?:oel|pflanzenoel|speiseoel|bratoel|rapsoel|olivenoel|sonnenblumenoel)$/.test(food)
-   if(key==='pfeffer')return /^(?:(?:schwarzer|weisser|gemahlener|frisch gemahlener) )?pfeffer$/.test(food)
-   if(key==='salz')return /^(?:salz|meersalz|speisesalz|kochsalz)$/.test(food)
-   return allowedFood(t,name)
-  })
- }
- function pantryErrors(r,allowed){
-  const ok=name=>basicMatches(name)||allowed.some(t=>allowedFood(t,name))
-  const extra=r.zutaten.map(z=>z[0]).filter(name=>!ok(name))
-  // Check common unlisted additions in instructions as well as structured rows.
-  const text=norm(r.anleitung)
-  const common='Salz,Pfeffer,Öl,Olivenöl,Rapsöl,Sonnenblumenöl,Wasser,Butter,Milch,Sahne,Zucker,Mehl,Brühe,Gemüsebrühe,Hühnerbrühe,Knoblauch,Lauch,Zwiebeln,Zwiebel,Senf,Honig,Essig,Käse,Zitrone,Zitronensaft,Rosmarin,Petersilie,Thymian,Paprikapulver,Curry,Currypulver,Kokosmilch,Sojasauce,Chili'.split(',')
-  for(const name of common){
-   if(!(' '+text+' ').includes(' '+norm(name)+' ')||ok(name)||extra.includes(name))continue
-   if((name==='Öl'||name==='Brühe')&&r.zutaten.some(z=>norm(z[0]).endsWith(norm(name))&&ok(z[0])))continue
-   extra.push(name)
-  }
-  return [...new Set([...extra,...r.notes.filter(line=>!ok(line.split(" ").slice(2).join(" ")))])]
- }
- function receiveIdeas(value){
-  const m=value.match(/^\s*Wunsch\s*\|\s*([^\r\n]+)\r?\n/i)
-  if(m){
-   const words=['null','ein','zwei','drei','vier','fünf','sechs','sieben','acht','neun','zehn','elf','zwölf']
-   const wish=m[1].trim().replace(/[.!?]+$/,'')
-   const n=wish.match(/\bfür\s+(\d+|eine?|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|elf|zwölf)\s+(?:personen?|portionen?)\b/i)
-   if(!target.value)target.value=n?Number(n[1])||words.indexOf(n[1].toLowerCase().replace(/^eine$/,'ein')):''
-   const ingredients=wish.replace(n?.[0]||'','').trim().replace(/^(?:bitte\s+)?(?:rezepte?\s+mit|ich habe(?: noch)?)\s+/i,'')
-   if(!strict.checked&&!must.value)must.value=/\b(ohne|oder|kein\w*|minuten|schnell|vegetarisch|vegan|wenig|maximal)\b/i.test(ingredients)?'':ingredients.split(/\s+(?:mit|und)\s+|[,;&+]/i).map(x=>x.trim()).filter(Boolean).join(', ')
-   $('ideaWish').textContent='Dein Wunsch – '+wish+'. Bitte die Filter prüfen.'
-   value=value.slice(m[0].length)
-  }else $('ideaWish').textContent=''
-  rawIdea.value=value;refreshPantry();if(!value.trim())showIdeas()
- }
- const basePrompt=prompt.value
- function refreshPantry(){
-  $('extraFood').hidden=!strict.checked
-  const names=splitFood(basics.value).join(', ')
-  $('basicNames').textContent=names||'Keine'
-  const required=must.value.trim(),extras=optional.value.trim()
-  const request=[
-   strict.checked?'Nur Genanntes verwenden.':'Freie Auswahl, Extras erlaubt.',
-   required&&'Pflichtzutaten – '+required,
-   strict.checked&&names&&'Immer da, optional – '+names,
-   strict.checked&&extras&&'Heute optional – '+extras,
-   target.value&&target.value+' Personen'
-  ].filter(Boolean).join('\n')
-  prompt.value=basePrompt.slice(basePrompt.indexOf('Alle Pflichtzutaten'))+request
-  const link=$('startIdeas')
-  const hasFood=!!(required||(strict.checked&&extras))
-  link.href='shortcuts://run-shortcut?name=Familio%20Rezeptideen'+(hasFood?'&input=text&text='+encodeURIComponent(request):'')
-  $('sendInfo').textContent=hasFood?'Der Kurzbefehl sendet diese Angaben an ChatGPT. Danach hier die Vorschläge einfügen.':'Ohne Zutaten fragt der Kurzbefehl nach deinem Wunsch. Dann gelten die Siri-Standardzutaten.'
-  if(rawIdea.value.trim())showIdeas(false)
- }
- $('startIdeas').onclick=e=>{
-  refreshPantry()
-  if(!target.reportValidity()){e.preventDefault();return}
-  if($('startIdeas').href.length>1950){
-   e.preventDefault()
-   status.textContent='Die Liste ist sehr lang. Bitte kürze sie oder kopiere den Auftrag unten direkt in ChatGPT.'
-  }
- }
- for(const field of [must,target,optional,strict])field.oninput=refreshPantry
- basics.oninput=()=>{
-  try{localStorage.setItem(storageKey,basics.value)}catch{$('basicInfo').textContent='Speichern nicht möglich. Die Änderung gilt nur bis zum Neuladen.'}
-  refreshPantry()
- }
- $('resetBasics').onclick=()=>{basics.value=basics.defaultValue;basics.oninput()}
- refreshPantry()
- function showIdeas(scroll=true){
-  choices.replaceChildren()
-  const text=rawIdea.value.replace(/\r/g,'').replace(/^```[^\n]*$/gm,'').trim()
-  if(!text){status.textContent='Bitte eine Rezeptantwort einfügen.';return}
-  const blocks=text.split(/^\s*(?:={3,}|-{3,})\s*$/m).filter(x=>x.trim())
-  if(blocks.length>3){status.textContent='Bitte höchstens drei Rezepte einfügen.';return}
-  const errors=[]
-  const wanted=splitFood(must.value),allowed=[...wanted,...splitFood(optional.value)]
-  if(strict.checked&&!allowed.length){status.textContent='Antwort erhalten. Trage oben deine vorhandenen Zutaten ein. Die Prüfung startet automatisch.';return}
-  if(!target.validity.valid){status.textContent='Bitte 1 bis 24 Personen eingeben oder das Feld leeren.';return}
-  for(const [i,block] of blocks.entries()){
-   try{
-    const r=parseIdea(block)
-    const missing=wanted.filter(t=>!r.zutaten.some(z=>matchesIngredient(t,z[0])))
-    if(target.value&&(pieces(r)||!r.time||r.portionen!==Number(target.value)))missing.push(target.value+' Portionen')
-    if(missing.length){errors.push(r.titel+' – nicht gefunden: '+missing.join(', ')+'.');continue}
-    if(strict.checked){
-     const extra=pantryErrors(r,allowed)
-     if(extra.length){errors.push(r.titel+' – außerhalb der Liste: '+extra.join(', ')+'.');continue}
-    }
-    if(r.notes.length)errors.push(r.titel+' – nur in der Anleitung, bitte separat einkaufen und anpassen: '+r.notes.join(', ')+'.')
-    const desc=[r.time,r.portionen+(pieces(r)?' Stück':r.portionen===1?' Portion':' Portionen'),r.zutaten.length+' Zutaten'].filter(Boolean).join(' · ')
-    choices.append(card(r.titel,desc,icon(r.titel),'›',()=>recipe(r)))
-   }catch(e){errors.push('Rezept '+(i+1)+' – '+e.message)}
-  }
-  status.textContent=[choices.children.length?'Wähle ein Rezept und prüfe die Zutaten.':'Kein passender Vorschlag.',...errors].filter(Boolean).join(' ')
-  if(scroll)status.scrollIntoView({block:'nearest'})
- }
- rawIdea.oninput=()=>{choices.replaceChildren();status.textContent=''}
- $('importIdea').onclick=()=>receiveIdeas(rawIdea.value)
- $('readIdea').onclick=async()=>{
-  try{
-   const value=await navigator.clipboard.readText()
-   if(!value.includes('|')||!value.includes('#'))throw Error()
-   receiveIdeas(value)
-  }catch{ $('manualIdea').open=true;rawIdea.focus();status.textContent='Rezeptantwort bitte unten von Hand einfügen.' }
- }
- $('clearIdea').onclick=()=>{rawIdea.value='';must.value='';target.value='';optional.value='';$('ideaWish').textContent='';rawIdea.oninput();refreshPantry()}
  for(const s of slots)$('mSlot').add(new Option(s,s))
  function previewMeal(){
   const r=recipes.find(x=>x.id===$('mRecipe').value),box=$('mealInfo')
@@ -560,7 +396,7 @@ function initFood(){
    $('basketDlg').close();await Promise.all([loadItems(),loadFood()]);navigate('shop')
   })
  }
- for(const id of ['newMeal','addRecipe','templates','ideas','saveMeal','saveRecipe','moreFood'])$(id).hidden=!writer
+ for(const id of ['newMeal','addRecipe','templates','saveMeal','saveRecipe','moreFood'])$(id).hidden=!writer
  if(!writer)document.querySelectorAll('#mealForm input,#mealForm select,#recipeForm input,#recipeForm select,#recipeForm textarea').forEach(el=>el.disabled=true)
  $('cookSiri').hidden=demo||!writer
  $('cookUrl').value=url+'/rest/v1/rpc/siri_kueche';$('cookKey').value=key

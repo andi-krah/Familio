@@ -1,6 +1,6 @@
 <!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#392D8B"><meta name="apple-mobile-web-app-title" content="Familio"><link rel="apple-touch-icon" sizes="180x180" href="familio-180.png"><title>Familio · Familienplaner</title>
-<link rel="manifest" href="manifest.webmanifest?v=familio1"><link rel="icon" href="familio-192.png"><link rel="stylesheet" href="style.css?v=0710"><script type="module" src="app.js?v=0710"></script></head>
+<link rel="manifest" href="manifest.webmanifest?v=familio1"><link rel="icon" href="familio-192.png"><link rel="stylesheet" href="style.css?v=0711"><script type="module" src="app.js?v=0711"></script></head>
 <body><main><header><img src="familio-192.png" width="44" alt=""><b>Familio</b><button hidden id="settings">Einstellungen</button></header>
 <section id="login"><small>FAMILIENKALENDER</small><h1>Schön, dass du da bist.</h1><p>Termine, Aufgaben und Einkäufe für die ganze Familie.</p>
 <form id="auth"><label>E-Mail<input type="email" id="email" autocomplete="username" required></label><label>Passwort<input type="password" id="pass" autocomplete="current-password" required></label><button class="primary">Anmelden</button></form>
@@ -41,36 +41,8 @@
 <div id="book" hidden>
 <div class="row weekday"><input type="search" placeholder="Rezept suchen" aria-label="Rezept suchen" id="findFood"><button id="addRecipe" class="primary">+ Rezept</button></div>
 <button id="scanStart" hidden><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3Z" stroke-linejoin="round"/><circle cx="12" cy="13" r="4"/></svg>Rezept scannen</button>
-<details id="ideas"><summary>✦ KI-Rezeptideen</summary>
-<p>Trage deine Zutaten und die gewünschte Personenzahl ein. Familio übergibt die Angaben beim Start an „Familio Rezeptideen“.</p>
-<p id="ideaWish"></p><label>Pflichtzutaten je Rezept<input id="ideaMust" placeholder="Hähnchen, Kartoffeln" maxlength="250"></label>
-<label id="pantryToggle"><input type="checkbox" id="ideaStrict" checked>Nur vorhandene Zutaten</label>
-<details id="basicsBox"><summary>Immer da · <span id="basicNames"></span></summary>
-<label>Grundzutaten mit Komma trennen<input id="ideaBasics" value="Salz, Pfeffer, Öl, Wasser" maxlength="300"></label>
-<p id="basicInfo">Auf diesem Gerät gespeichert. Öl umfasst auch Raps-, Sonnenblumen- und Olivenöl. Eigene Grundzutaten werden beim Start aus Familio übergeben.</p>
-<button type="button" id="resetBasics">Standard wiederherstellen</button></details>
-<label id="extraFood">Heute zusätzlich vorhanden<input id="ideaOptional" maxlength="400" placeholder="z. B. Sahne, Lauch"></label>
-<label>Personen (optional)<input type="number" id="ideaServings" inputmode="numeric" min="1" max="24" placeholder="Alle Mengen"></label>
-<p>Geprüft werden die Zutatenlisten und häufige Extras im Text. Mengen und Anleitung selbst kontrollieren.</p>
-<a class="aiStart" id="startIdeas" href="shortcuts://run-shortcut?name=Familio%20Rezeptideen">Kurzbefehl starten ↗</a>
-<p id="sendInfo"></p>
-<button id="readIdea">Vorschläge einfügen</button>
-<p id="ideaStatus" role="status"></p><div id="ideaChoices"></div>
-<details id="manualIdea"><summary>Antwort von Hand einfügen</summary>
-<label>Rezeptantwort<textarea rows="6" id="pasteIdea" maxlength="40000"></textarea></label><button id="importIdea">Vorschläge prüfen</button><button id="clearIdea">Feld leeren</button></details>
-<details><summary>Einrichtung &amp; ChatGPT-Auftrag</summary>
-<p>Der angepasste Kurzbefehl übernimmt die Vorgaben aus „Kurzbefehlseingabe“. Beim direkten Start über Siri fragt er nach deinem Wunsch und verwendet die dort hinterlegten Grundzutaten.</p>
-<p>Alternativ kannst du den vollständigen Auftrag direkt in ChatGPT einfügen.</p>
-<textarea id="ideaText" aria-label="Auftrag" rows="5" readonly>Nur genannte Zutaten nutzen. Salz, Pfeffer, Öl und Wasser sind immer da und optional. Keine weiteren Extras, auch nicht in der Anleitung. Alle Pflichtzutaten in jedes Rezept. Personenzahl beachten. 1 bis 3 Varianten, getrennt durch === auf eigener Zeile. Nur Klartext je Rezept
-Titel
-Anzahl|Portionen|Minuten
-Menge|Einheit|Zutat
-#Zubereitung
-Je Zutat eine Zeile, Zahlen in Ziffern. Einheiten g, kg, ml, Liter, Stück, EL, TL, Prise.
-Vorrat und Wunsch
-</textarea><button id="copyIdea">Auftrag kopieren</button></details></details>
 <div id="myRecipes"></div>
-<details id="templates"><summary>Rezeptideen zum Ausprobieren</summary><p>Öffne eine Vorlage und speichere sie in deiner Sammlung.</p><div id="samples"></div></details>
+<details id="templates"><summary>Rezeptvorlagen</summary><p>Öffne eine Vorlage und speichere sie in deiner Sammlung.</p><div id="samples"></div></details>
 
 </div></section>
 <dialog id="recipeDlg"><div class="row"><h2 id="recipeHead"></h2><button class="close">Schließen</button></div>
