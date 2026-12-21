@@ -1,0 +1,15 @@
+import cv from "@techstark/opencv-js"
+import {PaddleOCR} from '@paddleocr/paddleocr-js'
+self.onmessage=async({data})=>{
+ try{
+ const url=name=>new URL(name,import.meta.url).href
+ const ocr=await PaddleOCR.create({
+  textDetectionModelName:'PP-OCRv6_small_det',textDetectionModelAsset:{url:url('small_det.tar')},
+  textRecognitionModelName:'PP-OCRv6_small_rec',textRecognitionModelAsset:{url:url('small_rec.tar')},
+  textRecognitionBatchSize:2,ortOptions:{backend:'wasm',numThreads:1,wasmPaths:url('./')}
+ })
+ self.postMessage({ready:true})
+ const [r]=await ocr.predict(cv.matFromImageData(data),{textDetLimitSideLen:1280,textDetLimitType:'max',textRecScoreThresh:.35})
+ self.postMessage({items:r.items})
+ }catch(e){self.postMessage({error:String(e)+' '+e.stack})}
+}
