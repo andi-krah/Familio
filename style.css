@@ -308,3 +308,13 @@ button.moneyLine{width:100%;background:var(--paper);padding:14px;text-align:left
 #pauseBox{padding:14px;border:1px solid var(--line);border-radius:18px;margin:16px 0}
 #pauseBox button,#newSeries{width:100%;margin-top:8px;font-size:15px}
 .pauseRow button:first-of-type{background:var(--mint);color:var(--deep)}
+#forecast{margin:16px 0;overflow-wrap:anywhere}
+#forecast h2{margin:0 0 14px;font-size:19px}
+#forecast p{font-size:14px;line-height:1.45;margin:10px 0;color:var(--sub)}
+#forecast .planWarning{border-left:4px solid var(--dot);background:var(--bg);color:var(--ink);border-radius:8px;padding:10px;font-weight:650}
+.planHero{border-radius:16px;background:var(--soft);color:var(--brand);padding:14px;margin-bottom:8px;font-size:14px}
+.planHero strong{font-size:26px;display:block;font-variant-numeric:tabular-nums}
+#forecast .moneyLine{font-size:15px}
+#forecast details{border-top:1px solid var(--line);margin:12px 0 0;padding-top:12px}
+#forecast summary{color:var(--brand);font-weight:700;cursor:pointer}
+#forecast input{width:100%;min-width:0;background:var(--bg);font-size:16px}

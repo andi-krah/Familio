@@ -1129,6 +1129,69 @@ function initFinance(){
   }
   return totals
  }
+ function drawForecast(list,remaining,totals){
+  const box=$('forecast')
+  const now=today()
+  const past=month<monthOf(now)
+  const current=month===monthOf(now)
+  const days=new Date(Date.UTC(+month.slice(0,4),+month.slice(5),0)).getUTCDate()
+  const left=past?0:days-(current?Number(now.slice(8))-1:0)
+  const future=list.filter(r=>r.date>now&&r.art!=='Budget')
+  const upcoming=type=>future.reduce((sum,r)=>sum+(r.art===type?r.cent:0),0)
+  const fixed=upcoming('Fixkosten'),income=upcoming('Einnahme')
+  const out=upcoming('Ausgabe'),saved=upcoming('Rücklage')
+  box.replaceChildren(element('h2',past?'Monatsrückblick':'Finanzprognose'))
+  const warn=message=>box.append(element('p',message,'planWarning'))
+  if(remaining<0)warn((past?'Fehlbetrag im Monat':'Geplanter Fehlbetrag zum Monatsende')+' · '+euro(-remaining))
+  for(const r of list.filter(r=>r.art==='Budget')){
+   const over=(totals.get(group(r))||0)-r.cent
+   if(over>0)warn(r.kategorie+' · '+euro(over)+' über Budget')
+  }
+  if(past){
+   box.append(line('Monatsergebnis',euro(remaining),monthName(month)))
+   return
+  }
+  const daily=Math.floor(Math.max(0,remaining)/left)
+  const hero=element('div','','planHero')
+  hero.append(element('div','Tagesbudget'),element('strong',euro(daily)),
+   element('div',(left===1?'1 Tag':left+' Tage')+(current?' inkl. heute':' im Monat')))
+  box.append(hero)
+  if(current)box.append(line('Saldo bis heute',euro(remaining-income+fixed+out+saved)))
+  box.append(line('Geplante Einnahmen',euro(income)),line('Anstehende Fixkosten',euro(-fixed)))
+  if(out)box.append(line('Weitere Ausgaben',euro(-out)))
+  if(saved)box.append(line('Rücklagen',euro(-saved)))
+  box.append(line('Zum Monatsende',euro(remaining)))
+  box.append(element('p','Der positive Monatssaldo wird auf die verbleibenden Tage verteilt. Grundlage sind alle erfassten Buchungen nach Datum, ohne Kontostand oder Übertrag.'))
+  if(future.length){
+   const details=element('details','')
+   details.append(element('summary',(current?'Ab morgen':'Im Monat')+' geplant ('+future.length+')'))
+   for(const r of future)details.append(line(r.titel,euro(r.art==='Einnahme'?r.cent:-r.cent),shortDate(r.date)+' · '+r.art,r))
+   box.append(details)
+  }
+  const scenario=element('details','')
+  const label=element('label','Zusätzlich pro Tag in €')
+  const input=document.createElement('input')
+  input.inputMode='decimal'
+  input.placeholder='0,00'
+  input.maxLength=10
+  const output=element('div','','scenarioResult')
+  output.setAttribute('aria-live','polite')
+  input.oninput=()=>{
+   const value=input.value.trim()||'0'
+   if(!/^\d{1,7}([.,]\d{0,2})?$/.test(value)){
+    output.replaceChildren(element('p','Bitte einen Betrag wie 12,50 eingeben.'))
+    return
+   }
+   const extra=Math.round(Number(value.replace(',','.'))*100)*left
+   const result=remaining-extra
+   output.replaceChildren(line('Zusätzliche Ausgaben',euro(extra)),line('Neuer Monatssaldo',euro(result)))
+   if(result<0)output.append(element('p','Es fehlen '+euro(-result)+'.','planWarning'))
+  }
+  input.oninput()
+  label.append(input)
+  scenario.append(element('summary','Was bleibt, wenn …?'),element('p','Teste weitere Ausgaben für die verbleibenden Tage. Die Rechnung wird nicht gespeichert.'),label,output)
+  box.append(scenario)
+ }
  function draw(){
   const list=forMonth(month)
   drawSeries(list)
@@ -1139,6 +1202,7 @@ function initFinance(){
    line('Einnahmen',euro(income)),line('Fixkosten',euro(fixed)),line('Ausgaben',euro(variable)),
    line('Rücklagen',euro(saved)),element('p','Inklusive geplanter Buchungen bis Monatsende.'))
   const totals=expenses(list)
+  drawForecast(list,remaining,totals)
   const limits=$('limits')
   limits.replaceChildren()
   const goals=rows.filter(r=>r.art==='Sparziel'&&monthOf(r.tag)<=month)
