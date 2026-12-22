@@ -1007,13 +1007,13 @@ function initFinance(){
  const currency=new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR'})
  const euro=cent=>currency.format(cent/100)
  const group=row=>row.kategorie.trim().toLowerCase()
- const intervals={1:'monatlich',3:'vierteljährlich',12:'jährlich'}
+ const intervals={7:'wöchentlich',1:'monatlich',3:'vierteljährlich',12:'jährlich'}
  let month=monthOf(today()),rows=[],editing=null,busy=false,request=0,draftId
  const samples=[]
  const dialog=$('moneyDlg')
  const kind=$('kind')
  const repeat=$('repeatMoney')
- const columns='id,gemeinsam,art,titel,kategorie,cent,tag,intervall,ende,revision'
+ const columns='id,gemeinsam,art,titel,kategorie,cent,tag,intervall,ende,revision,pausen'
  function occurrence(row,target){
   const delta=monthIndex(target)-monthIndex(row.tag)
   if(delta<0||delta>0&&(!row.intervall||delta%row.intervall))return null
@@ -1021,11 +1021,26 @@ function initFinance(){
   const day=target+'-'+String(Math.min(last,+row.tag.slice(8))).padStart(2,'0')
   return row.ende&&day>row.ende?null:day
  }
+ const paused=(row,date)=>row.pausen?.some(p=>p.von<=date&&(!p.bis||date<=p.bis))
+ function dates(row,target){
+  const first=target+'-01'
+  if(monthOf(row.tag)>target||row.ende&&row.ende<first)return []
+  if(row.intervall!==7){
+   const date=occurrence(row,target)
+   return date&&!paused(row,date)?[date]:[]
+  }
+  const offset=Math.max(0,Math.ceil((Date.parse(first)-Date.parse(row.tag))/604800000))
+  const result=[]
+  for(let d=shift(row.tag,7*offset);monthOf(d)===target&&(!row.ende||d<=row.ende);d=shift(d,7)){
+   if(!paused(row,d))result.push(d)
+  }
+  return result
+ }
  function forMonth(target){
   const list=[]
   for(const row of rows){
-   const date=occurrence(row,target)
-   if(date&&row.art!=='Sparziel')list.push({...row,date})
+   if(row.art==='Sparziel')continue
+   for(const date of dates(row,target))list.push({...row,date})
   }
   return list.sort((a,b)=>a.date.localeCompare(b.date))
  }
@@ -1033,18 +1048,71 @@ function initFinance(){
   let total=0
   for(const row of rows){
    if(row.art!=='Rücklage'||group(row)!==group(goal))continue
-   const first=monthIndex(row.tag)
-   const end=monthIndex(month)
-   for(let i=first;i<=end;i+=row.intervall||1){
+   const end=Math.min(monthIndex(month),monthIndex(row.ende||month))
+   for(let i=monthIndex(row.tag);i<=end;i+=row.intervall===7?1:row.intervall||1){
     const target=new Date(Date.UTC(Math.floor(i/12),i%12,1)).toISOString().slice(0,7)
-    const day=occurrence(row,target)
-    if(!day)break
-    if(day>=goal.tag)total+=row.cent
+    for(const day of dates(row,target))if(day>=goal.tag)total+=row.cent
     if(!row.intervall)break
    }
   }
   return total
  }
+ const shortDate=d=>fmt(new Date(d),{dateStyle:'short'})
+ function drawSeries(list){
+  const current=today()
+  const active=$('seriesList'),past=$('pastSeries')
+  active.replaceChildren()
+  past.replaceChildren()
+  const sums=$('seriesTotals')
+  sums.replaceChildren(element('p',monthName(month)))
+  for(const label of ['Einnahme','Fixkosten','Ausgabe','Rücklage']){
+   const total=list.filter(r=>r.intervall&&r.art===label).reduce((n,r)=>n+r.cent,0)
+   if(total)sums.append(line(({Einnahme:'Einnahmen',Ausgabe:'Ausgaben',Rücklage:'Rücklagen'})[label]||label,euro(total)))
+  }
+  if(sums.childElementCount===1)sums.append(element('p','Keine wiederkehrenden Zahlungen in diesem Monat.'))
+  for(const row of rows.filter(r=>r.intervall).sort((a,b)=>a.titel.localeCompare(b.titel,'de'))){
+   const ended=row.ende&&row.ende<current
+   const status=ended?'Beendet':paused(row,current)?'Pausiert':row.tag>current?'Geplant':'Aktiv'
+   const note=[status,row.art,intervals[row.intervall],'ab '+shortDate(row.tag),row.ende?'bis '+shortDate(row.ende):'',dates(row,month).length+' × im '+monthName(month)]
+   const target=ended?past:active
+   target.append(line(row.titel,euro(row.cent),note.filter(Boolean).join(' · '),row))
+  }
+  $('seriesArchive').hidden=!past.childElementCount
+ }
+ function addPause(von=today(),bis=''){
+  const box=element('div','','pauseRow')
+  for(const [text,value] of [['Ab',von],['Bis einschließlich (optional)',bis]]){
+   const label=element('label',text),input=document.createElement('input')
+   input.type='date'
+   input.min='2000-01-01'
+   input.max='2100-12-31'
+   input.required=text==='Ab'
+   input.value=value||''
+   label.append(input)
+   box.append(label)
+  }
+  const remove=element('button','Pause entfernen')
+  remove.type='button'
+  remove.onclick=()=>box.remove()
+  const resume=element('button','Heute fortsetzen')
+  resume.type='button'
+  const [start,end]=box.querySelectorAll('input')
+  const sync=()=>{
+   end.min=start.value||'2000-01-01'
+   resume.hidden=!start.value||start.value>today()||!!end.value&&end.value<today()
+  }
+  start.onchange=end.onchange=sync
+  resume.onclick=()=>{
+   if(start.value===today())box.remove()
+   else{end.value=shift(today(),-1);sync()}
+  }
+  sync()
+  box.append(resume,remove)
+  $('pauseRows').append(box)
+ }
+ $('pauseAdd').onclick=()=>addPause()
+ $('endSeries').onclick=()=>{$('moneyEnd').value=today();options()}
+ $('newSeries').onclick=()=>{open();kind.value='Fixkosten';kind.onchange()}
  function line(title,amount,note='',row=null){
   const el=element(row?'button':'div','','moneyLine')
   const label=element('span',title)
@@ -1063,6 +1131,7 @@ function initFinance(){
  }
  function draw(){
   const list=forMonth(month)
+  drawSeries(list)
   const sum=type=>list.reduce((n,r)=>n+(r.art===type?r.cent:0),0)
   const income=sum('Einnahme'),fixed=sum('Fixkosten'),variable=sum('Ausgabe'),saved=sum('Rücklage')
   const remaining=income-fixed-variable-saved
@@ -1177,19 +1246,24 @@ function initFinance(){
     }
    }
    if(ticket!==request)return
-   rows=data
+   rows=[...new Map(data.map(r=>[r.id,r])).values()]
    showMonth(month)
    $('moneyError').textContent=''
    $('moneyContent').hidden=false
   }catch{
-   if(ticket===request)$('moneyError').textContent='Finanzen konnten nicht geladen werden. Verbindung und Einrichtung von Finanzen.sql prüfen. Öffne die Haushaltskasse erneut.'
+   if(ticket===request)$('moneyError').textContent='Finanzen konnten nicht geladen werden. Verbindung und SQL-Update für Serien (0.9.7) prüfen. Öffne die Haushaltskasse erneut.'
   }
  }
  function options(){
+  repeat.querySelector('[value="7"]').disabled=kind.value==='Budget'
+  if(kind.value==='Budget'&&repeat.value==='7')repeat.value='1'
   $('repeatLabel').hidden=kind.value==='Sparziel'
   if(kind.value==='Sparziel')repeat.value='0'
   $('endLabel').hidden=repeat.value==='0'
   $('moneyEnd').disabled=$('endLabel').hidden
+  $('pauseBox').hidden=repeat.value==='0'
+  $('pauseRows').querySelectorAll('input').forEach(el=>el.disabled=$('pauseBox').hidden)
+  $('endSeries').hidden=!editing?.intervall||$('moneyDay').value>today()||!!$('moneyEnd').value&&$('moneyEnd').value<=today()
   $('moneyEnd').min=$('moneyDay').value
   $('kindHint').textContent=({
    Budget:'Vergleicht das Limit mit allen Ausgaben und Fixkosten dieser Kategorie im jeweiligen Monat.',
@@ -1215,6 +1289,8 @@ function initFinance(){
   $('moneyDay').value=row?.tag||(month===monthOf(today())?today():month+'-01')
   repeat.value=row?.intervall||0
   $('moneyEnd').value=row?.ende||''
+  $('pauseRows').replaceChildren()
+  for(const pause of row?.pausen||[])addPause(pause.von,pause.bis)
   $('deleteMoney').hidden=!row
   options()
   dialog.showModal()
@@ -1227,6 +1303,11 @@ function initFinance(){
   const data={art:kind.value,titel:$('moneyTitle').value.trim(),kategorie:$('category').value.trim(),
    cent:Math.round(Number(amount.replace(',','.'))*100),tag:$('moneyDay').value,
    intervall:+repeat.value,ende:repeat.value==='0'?null:$('moneyEnd').value||null}
+  data.pausen=data.intervall?Array.from($('pauseRows').children,box=>{
+   const [start,end]=box.querySelectorAll('input')
+   return {von:start.value,bis:end.value||null}
+  }):[]
+  if(!remove&&data.intervall&&rows.some(r=>r.id!==draftId&&['art','tag','cent','intervall'].every(k=>r[k]===data[k])&&group(r)===group(data)&&r.titel.trim().toLowerCase()===data.titel.toLowerCase()))return alert('Diese Serie existiert bereits.')
   if(remove){
    if(!row||!confirm(row.intervall?'Die gesamte Serie löschen?':'Eintrag löschen?'))return
   }else{
@@ -1250,7 +1331,7 @@ function initFinance(){
    if(!remove&&data.tag!==row?.tag)month=monthOf(data.tag)
    await load()
   }catch(e){
-   alert(e.message==='changed'?'Eintrag wurde geändert. Bitte erneut öffnen.':'Speicherung unklar. Bitte Einträge aktualisieren und prüfen.')
+   alert(e.code==='23505'?'Eintrag bereits vorhanden. Bitte die Übersicht prüfen.':e.message==='changed'?'Eintrag wurde geändert. Bitte erneut öffnen.':'Speicherung unklar. Bitte Einträge aktualisieren und prüfen.')
    await load()
   }finally{
    busy=false
@@ -1260,7 +1341,7 @@ function initFinance(){
  dialog.oncancel=e=>{if(busy)e.preventDefault()}
  $('moneyForm').onsubmit=e=>{e.preventDefault();save(false)}
  $('deleteMoney').onclick=()=>save(true)
- repeat.onchange=$('moneyDay').onchange=options
+ repeat.onchange=$('moneyDay').onchange=$('moneyEnd').onchange=options
  kind.onchange=()=>{
   if(!editing)repeat.value=['Fixkosten','Budget'].includes(kind.value)?'1':'0'
   options()

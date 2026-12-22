@@ -298,3 +298,13 @@ button.moneyLine{width:100%;background:var(--paper);padding:14px;text-align:left
 #profile #voiceForm input{background:var(--paper);margin-top:8px}
 #profile #voiceForm button{background:var(--mint);color:var(--deep)}
 #profile #voiceUrl{font-size:16px}
+#moneySeries summary{cursor:pointer;color:var(--brand);font-weight:700}
+#moneySeries p,#pauseBox p{font-size:14px;color:var(--sub)}
+#seriesTotals,.pauseRow{background:var(--bg);padding:12px 14px;border-radius:16px;margin:12px 0}
+#seriesTotals p{margin:4px 0;font-weight:600}
+#moneySeries .moneyLine{font-size:15px}
+#moneySeries button.moneyLine{background:var(--bg)}
+#moneySeries #seriesArchive{margin-bottom:0}
+#pauseBox{padding:14px;border:1px solid var(--line);border-radius:18px;margin:16px 0}
+#pauseBox button,#newSeries{width:100%;margin-top:8px;font-size:15px}
+.pauseRow button:first-of-type{background:var(--mint);color:var(--deep)}

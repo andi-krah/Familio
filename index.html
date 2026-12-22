@@ -1,6 +1,6 @@
 <!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#392D8B"><meta name="apple-mobile-web-app-title" content="Familio"><link rel="apple-touch-icon" sizes="180x180" href="familio-180.png"><title>Familio · Familienplaner</title>
-<link rel="manifest" href="manifest.webmanifest?v=familio1"><link rel="icon" href="familio-192.png"><link rel="stylesheet" href="style.css?v=096"><script type="module" src="app.js?v=096"></script></head>
+<link rel="manifest" href="manifest.webmanifest?v=familio1"><link rel="icon" href="familio-192.png"><link rel="stylesheet" href="style.css?v=097"><script type="module" src="app.js?v=097"></script></head>
 <body><main><header><img src="familio-192.png" width="44" alt=""><b>Familio</b><button hidden id="settings">Einstellungen</button></header>
 <section id="login"><small>FAMILIENKALENDER</small><h1>Schön, dass du da bist.</h1><p>Termine, Aufgaben und Einkäufe für die ganze Familie.</p>
 <form id="auth"><label>E-Mail<input type="email" id="email" autocomplete="username" required></label><label>Passwort<input type="password" id="pass" autocomplete="current-password" required></label><button class="primary">Anmelden</button></form>
@@ -23,6 +23,14 @@
 <div class="panel" id="balance"></div>
 <button class="primary" id="addMoney">+ Eintrag hinzufügen</button>
 <button id="receiptStart" class="basket">Kassenbon scannen</button>
+<details class="panel" id="moneySeries">
+<summary>Wiederkehrende Buchungen</summary>
+<div id="seriesTotals"></div>
+<button type="button" class="basket" id="newSeries">+ Serie anlegen</button>
+<p>Alle Serien, auch wenn sie diesen Monat aussetzen. Antippen zum Bearbeiten.</p>
+<div id="seriesList"></div>
+<details id="seriesArchive"><summary>Beendete Serien</summary><div id="pastSeries"></div></details>
+</details>
 <details class="panel" id="stats"><summary>Ausgaben &amp; Monatsvergleich</summary><div id="breakdown"></div></details>
 <div id="limits"></div>
 <div class="bar"><h2>Buchungen</h2><button id="reloadMoney">Aktualisieren</button></div>
@@ -51,9 +59,16 @@
 <label>Betrag in €<input id="amount" inputmode="decimal" required placeholder="0,00" maxlength="10"></label>
 <label>Kategorie<input id="category" list="categories" required maxlength="40" placeholder="z. B. Lebensmittel"></label><datalist id="categories"></datalist>
 <label>Datum<input type="date" id="moneyDay" min="2000-01-01" max="2100-12-31" required></label>
-<label id="repeatLabel">Wiederholung<select id="repeatMoney"><option value="0">Einmalig</option><option value="1">Monatlich</option><option value="3">Vierteljährlich</option><option value="12">Jährlich</option></select></label>
+<label id="repeatLabel">Wiederholung<select id="repeatMoney"><option value="0">Einmalig</option><option value="7">Wöchentlich</option><option value="1">Monatlich</option><option value="3">Vierteljährlich</option><option value="12">Jährlich</option></select></label>
 <label id="endLabel">Bis einschließlich (optional)<input type="date" id="moneyEnd" max="2100-12-31"></label>
 <p id="seriesNote"></p>
+<div id="pauseBox" hidden>
+<strong>Pausen</strong>
+<p>Termine im gewählten Zeitraum entfallen. Ohne Enddatum bleibt die Serie pausiert. Änderungen gelten nach dem Speichern.</p>
+<div id="pauseRows"></div>
+<button type="button" id="pauseAdd">+ Pause hinzufügen</button>
+<button type="button" id="endSeries">Serie mit heutigem Tag beenden</button>
+</div>
 <button class="primary" id="saveMoney">Speichern</button>
 <button type="button" id="deleteMoney">Löschen</button>
 </form></dialog>
