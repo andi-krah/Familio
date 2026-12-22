@@ -967,12 +967,10 @@ function initFinance(){
  const currency=new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR'})
  const euro=cent=>currency.format(cent/100)
  const group=row=>row.kategorie.trim().toLowerCase()
- const audience=shared=>shared?'Gemeinsam für alle mit der Rolle „Planen“.':'Privat für dein angemeldetes Konto.'
  const intervals={1:'monatlich',3:'vierteljährlich',12:'jährlich'}
- let month=monthOf(today()),shared=false,rows=[],editing=null,busy=false,request=0,draftId
+ let month=monthOf(today()),rows=[],editing=null,busy=false,request=0,draftId
  const samples=[]
  const dialog=$('moneyDlg')
- const account=$('account')
  const kind=$('kind')
  const repeat=$('repeatMoney')
  const columns='id,gemeinsam,art,titel,kategorie,cent,tag,intervall,ende,revision'
@@ -1125,18 +1123,14 @@ function initFinance(){
  }
  async function load(){
   const ticket=++request
-  const scope=shared
-  $('privateTab').className=scope?'':'chosen'
-  $('sharedTab').className=scope?'chosen':''
-  $('visibility').textContent=audience(scope)
   $('moneyError').textContent='Buchungen werden geladen …'
   $('moneyContent').hidden=true
   try{
    const data=[]
-   if(demo)data.push(...samples.filter(r=>r.gemeinsam===scope))
+   if(demo)data.push(...samples)
    else{
     for(let offset=0;;offset+=500){
-     const result=check(await db.from('finanzen').select(columns).eq('gemeinsam',scope).order('id').range(offset,offset+499))
+     const result=check(await db.from('finanzen').select(columns).eq('gemeinsam',true).order('id').range(offset,offset+499))
      if(ticket!==request)return
      data.push(...result)
      if(result.length<500)break
@@ -1148,11 +1142,10 @@ function initFinance(){
    $('moneyError').textContent=''
    $('moneyContent').hidden=false
   }catch{
-   if(ticket===request)$('moneyError').textContent='Finanzen konnten nicht geladen werden. Verbindung und Einrichtung von Finanzen.sql prüfen. Tippe zum erneuten Laden auf den Bereich.'
+   if(ticket===request)$('moneyError').textContent='Finanzen konnten nicht geladen werden. Verbindung und Einrichtung von Finanzen.sql prüfen. Öffne die Haushaltskasse erneut.'
   }
  }
  function options(){
-  $('accessNote').textContent=audience(account.value==='shared')
   $('repeatLabel').hidden=kind.value==='Sparziel'
   if(kind.value==='Sparziel')repeat.value='0'
   $('endLabel').hidden=repeat.value==='0'
@@ -1169,8 +1162,6 @@ function initFinance(){
   editing=row
   draftId=row?.id||crypto.randomUUID()
   $('moneyHeading').textContent=row?'Eintrag ändern':'Neuer Eintrag'
-  account.value=shared?'shared':'private'
-  account.disabled=!!row
   kind.value=row?.art||'Ausgabe'
   $('moneyTitle').value=row?.titel||''
   $('amount').value=row?(row.cent/100).toFixed(2).replace('.',','):''
@@ -1187,7 +1178,6 @@ function initFinance(){
  async function save(remove){
   if(busy)return
   const row=editing
-  const target=account.value==='shared'
   const amount=$('amount').value.trim()
   const data={art:kind.value,titel:$('moneyTitle').value.trim(),kategorie:$('category').value.trim(),
    cent:Math.round(Number(amount.replace(',','.'))*100),tag:$('moneyDay').value,
@@ -1201,18 +1191,17 @@ function initFinance(){
   busy=true
   $('saveMoney').disabled=$('deleteMoney').disabled=dialog.querySelector('.close').disabled=true
   try{
-   const entry={...data,id:draftId,gemeinsam:target}
+   const entry={...data,id:draftId,gemeinsam:true}
    if(demo){
     if(remove)samples.splice(samples.findIndex(r=>r.id===row.id),1)
     else if(row)Object.assign(samples.find(r=>r.id===row.id),data)
     else samples.push(entry)
    }else{
     const table=db.from('finanzen')
-    const action=row?(remove?table.delete():table.update(data)).eq('id',row.id).eq('revision',row.revision):table.insert(entry)
+    const action=row?(remove?table.delete():table.update(data)).eq('gemeinsam',true).eq('id',row.id).eq('revision',row.revision):table.insert(entry)
     if(!check(await action.select('id')).length)throw Error('changed')
    }
    dialog.close()
-   shared=target
    if(!remove&&data.tag!==row?.tag)month=monthOf(data.tag)
    await load()
   }catch(e){
@@ -1226,7 +1215,7 @@ function initFinance(){
  dialog.oncancel=e=>{if(busy)e.preventDefault()}
  $('moneyForm').onsubmit=e=>{e.preventDefault();save(false)}
  $('deleteMoney').onclick=()=>save(true)
- account.onchange=repeat.onchange=$('moneyDay').onchange=options
+ repeat.onchange=$('moneyDay').onchange=options
  kind.onchange=()=>{
   if(!editing)repeat.value=['Fixkosten','Budget'].includes(kind.value)?'1':'0'
   options()
@@ -1235,14 +1224,11 @@ function initFinance(){
  $('moneyLink').onclick=()=>{navigate('money');load()}
  $('newMoney').onclick=async()=>{
   $('newMenu').close()
-  shared=false
   month=monthOf(today())
   navigate('money')
   await load()
   if(view==='money'&&!$('moneyContent').hidden)open()
  }
- $('privateTab').onclick=()=>{shared=false;load()}
- $('sharedTab').onclick=()=>{shared=true;load()}
  $('prevMonth').onclick=()=>showMonth(monthOf(shift(month+'-01',-1)))
  $('nextMonth').onclick=()=>showMonth(monthOf(shift(month+'-01',32)))
  $('monthNow').onclick=()=>showMonth(monthOf(today()))

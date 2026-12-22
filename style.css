@@ -253,7 +253,6 @@ button.basket{justify-content:center}button.basket:disabled{background:var(--sof
 #planShop .row{flex-wrap:wrap}
 
 #money .row{display:grid;grid-template-columns:44px minmax(0,1fr) 44px}
-#money .foodTabs button{padding:8px 3px}
 #money .panel{padding:16px}
 #balance strong{display:block;font-size:clamp(23px,7vw,34px);line-height:1.35;color:var(--deep);overflow-wrap:anywhere}
 #balance{background:var(--mint);color:var(--deep)}

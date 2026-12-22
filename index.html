@@ -1,13 +1,13 @@
 <!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#392D8B"><meta name="apple-mobile-web-app-title" content="Familio"><link rel="apple-touch-icon" sizes="180x180" href="familio-180.png"><title>Familio · Familienplaner</title>
-<link rel="manifest" href="manifest.webmanifest?v=familio1"><link rel="icon" href="familio-192.png"><link rel="stylesheet" href="style.css?v=091"><script type="module" src="app.js?v=091"></script></head>
+<link rel="manifest" href="manifest.webmanifest?v=familio1"><link rel="icon" href="familio-192.png"><link rel="stylesheet" href="style.css?v=092"><script type="module" src="app.js?v=092"></script></head>
 <body><main><header><img src="familio-192.png" width="44" alt=""><b>Familio</b><button hidden id="settings">Einstellungen</button></header>
 <section id="login"><small>FAMILIENKALENDER</small><h1>Schön, dass du da bist.</h1><p>Termine, Aufgaben und Einkäufe für die ganze Familie.</p>
 <form id="auth"><label>E-Mail<input type="email" id="email" autocomplete="username" required></label><label>Passwort<input type="password" id="pass" autocomplete="current-password" required></label><button class="primary">Anmelden</button></form>
 <p id="info"></p><button id="demo">Mit Beispieldaten ansehen</button></section>
 <section hidden id="start">
  <div class="welcome"><small id="dayStamp"></small><h1 id="greet"></h1><div id="week"></div></div>
- <button id="foodLink"><em>🍽️</em><span>Essensplan<small id="menuToday">Was gibt es heute?</small></span>→</button><button class="basket" id="moneyLink" hidden>€　Finanzen · Privat und Haushalt →</button><div class="bar"><h2>Heute</h2><button id="openCal">Zum Kalender →</button></div>
+ <button id="foodLink"><em>🍽️</em><span>Essensplan<small id="menuToday">Was gibt es heute?</small></span>→</button><button class="basket" id="moneyLink" hidden>€　Finanzen · Haushaltskasse →</button><div class="bar"><h2>Heute</h2><button id="openCal">Zum Kalender →</button></div>
  <div id="agenda"></div>
  <div class="bar"><h2>Aufgaben</h2><button id="taskLink"></button></div><div class="panel" id="taskHome"></div>
  <div class="bar"><h2>Einkaufsliste</h2><button id="openShop">Zur Liste →</button></div>
@@ -16,8 +16,7 @@
 </section>
 <section id="money" hidden>
 <h1>Finanzen</h1>
-<div class="foodTabs"><button id="privateTab">Privat</button><button id="sharedTab">Haushaltskasse</button></div>
-<p id="visibility"></p>
+<p id="visibility">Gemeinsame Haushaltskasse</p>
 <div class="row"><button id="prevMonth" aria-label="Voriger Monat">‹</button><button id="monthNow" title="Aktueller Monat"></button><button id="nextMonth" aria-label="Nächster Monat">›</button></div>
 <p id="moneyError" role="status"></p>
 <div id="moneyContent">
@@ -33,8 +32,7 @@
 <dialog id="moneyDlg">
 <div class="row"><h2 id="moneyHeading"></h2><button class="close">Schließen</button></div>
 <form id="moneyForm">
-<label>Bereich<select id="account"><option value="private">Privat</option><option value="shared">Gemeinsame Haushaltskasse</option></select></label>
-<p id="accessNote"></p>
+<p id="accessNote">Alle mit der Rolle „Planen“ können diesen Eintrag sehen und bearbeiten.</p>
 <label>Art<select id="kind"><option>Ausgabe</option><option>Einnahme</option><option>Fixkosten</option><option>Rücklage</option><option>Budget</option><option>Sparziel</option></select></label>
 <p id="kindHint"></p>
 <label>Bezeichnung<input id="moneyTitle" maxlength="80" required placeholder="z. B. Wocheneinkauf"></label>
@@ -133,7 +131,7 @@
  <p id="shoppingState" role="status"></p><div id="groups"></div>
  <div id="bought"><div class="bar"><h2 id="doneTitle"></h2><button id="clearDone">Gekaufte löschen</button></div><div id="checked"></div></div>
 </section>
-<dialog id="newMenu"><div class="row"><h2>Neu hinzufügen</h2><button class="close">Schließen</button></div><button id="newEvent">Termin eintragen</button><button id="newTask">Aufgabe erstellen</button><button id="newMeal">Mahlzeit planen</button><button id="newMoney" hidden>Finanzeintrag</button><button id="newItem">Produkt hinzufügen</button></dialog>
+<dialog id="newMenu"><div class="row"><h2>Neu hinzufügen</h2><button class="close">Schließen</button></div><button id="newEvent">Termin eintragen</button><button id="newTask">Aufgabe erstellen</button><button id="newMeal">Mahlzeit planen</button><button id="newMoney" hidden>Haushaltskasse</button><button id="newItem">Produkt hinzufügen</button></dialog>
 <dialog id="product"><form id="itemForm">
  <div class="row"><h2 id="itemHeading">Neues Produkt</h2><button type="button" class="close">Schließen</button></div>
  <label>Produkt<input required maxlength="90" id="productName" placeholder="z. B. Bananen"></label>
