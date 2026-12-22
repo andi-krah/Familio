@@ -251,3 +251,22 @@ button.basket{justify-content:center}button.basket:disabled{background:var(--sof
 #planChecks input{flex:0 0 20px}
 #selectionNote{font-size:14px}
 #planShop .row{flex-wrap:wrap}
+
+#money .row{display:grid;grid-template-columns:44px minmax(0,1fr) 44px}
+#money .foodTabs button{padding:8px 3px}
+#money .panel{padding:16px}
+#balance strong{display:block;font-size:clamp(23px,7vw,34px);line-height:1.35;color:var(--deep);overflow-wrap:anywhere}
+#balance{background:var(--mint);color:var(--deep)}
+#balance p,#moneyDlg p,#visibility{font-size:14px;margin:10px 0}
+#balance p{color:inherit}
+#addMoney{width:100%;margin:16px 0 6px}
+.moneyLine{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;overflow-wrap:anywhere}
+.moneyLine b{text-align:right;font-variant-numeric:tabular-nums}
+button.moneyLine{width:100%;background:var(--paper);padding:14px;text-align:left;border:1px solid var(--line);margin:8px 0;font-size:16px}
+.moneyLine span{flex:1;min-width:0}
+.moneyLine b{max-width:49%}
+.moneyLine small{display:block;text-transform:none;letter-spacing:0;font-weight:450;margin-top:4px;font-size:13px}
+#money details{margin:20px 0}
+#money progress{width:100%;accent-color:var(--accent)}
+#moneyDlg input,#moneyDlg select{width:100%;min-width:0}
+#accessNote{color:var(--deep)}

@@ -488,6 +488,7 @@ function initFood(){
 }
 
 function navigate(page){
+ $('money').hidden=page!=='money'
  $('food').hidden=page!=='food'
 
  view=page
@@ -888,8 +889,12 @@ async function start(){
   preparePush().catch(()=>{});db.channel('kalender').on('postgres_changes',{event:'*',schema:'public',table:'termine'},refresh).on('postgres_changes',{event:'*',schema:'public',table:'kalenderpersonen'},refresh).on('postgres_changes',{event:'*',schema:'public',table:'einkauf'},loadItems).on('postgres_changes',{event:'*',schema:'public',table:'aufgaben'},loadTasks).on('postgres_changes',{event:'*',schema:'public',table:'rezepte'},loadFood).on('postgres_changes',{event:'*',schema:'public',table:'essensplan'},loadFood).subscribe()
   document.addEventListener('visibilitychange',()=>{if(!document.hidden){refresh();loadItems();loadTasks();loadFood()}})
   setInterval(()=>{if(!document.hidden){refresh();loadItems();loadTasks();loadFood()}},60000)
-  db.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT')location.reload()})
+  const sessionId=(await db.auth.getSession()).data.session?.user.id
+  db.auth.onAuthStateChange((event,session)=>{
+   if(event==='SIGNED_OUT'||session?.user.id!==sessionId)location.reload()
+  })
  }
+ if(writer)initFinance()
  initFood();initTasks();openStart();render();await Promise.all([refresh(),loadItems(),loadTasks(),loadFood()]);$('note').textContent=$('sync').textContent
 }
 $('demo').onclick=()=>{demo=true;start()}
@@ -954,3 +959,241 @@ $('remove').onclick=async()=>{
 }
 if(!db){$('auth').hidden=true;$('info').textContent='Zum Verbinden bitte config.js ausfüllen. Die Demo funktioniert sofort.'}
 else try{if(check(await db.auth.getSession()).session)await start()}catch(e){$('info').textContent=e.message}
+
+function initFinance(){
+ const monthOf=day=>day.slice(0,7)
+ const monthIndex=day=>Number(day.slice(0,4))*12+Number(day.slice(5,7))-1
+ const monthName=month=>fmt(new Date(month+'-01'),{month:'long',year:'numeric'})
+ const currency=new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR'})
+ const euro=cent=>currency.format(cent/100)
+ const group=row=>row.kategorie.trim().toLowerCase()
+ const audience=shared=>shared?'Gemeinsam für alle mit der Rolle „Planen“.':'Privat für dein angemeldetes Konto.'
+ const intervals={1:'monatlich',3:'vierteljährlich',12:'jährlich'}
+ let month=monthOf(today()),shared=false,rows=[],editing=null,busy=false,request=0,draftId
+ const samples=[]
+ const dialog=$('moneyDlg')
+ const account=$('account')
+ const kind=$('kind')
+ const repeat=$('repeatMoney')
+ const columns='id,gemeinsam,art,titel,kategorie,cent,tag,intervall,ende,revision'
+ function occurrence(row,target){
+  const delta=monthIndex(target)-monthIndex(row.tag)
+  if(delta<0||delta>0&&(!row.intervall||delta%row.intervall))return null
+  const last=new Date(Date.UTC(+target.slice(0,4),+target.slice(5),0)).getUTCDate()
+  const day=target+'-'+String(Math.min(last,+row.tag.slice(8))).padStart(2,'0')
+  return row.ende&&day>row.ende?null:day
+ }
+ function forMonth(target){
+  const list=[]
+  for(const row of rows){
+   const date=occurrence(row,target)
+   if(date&&row.art!=='Sparziel')list.push({...row,date})
+  }
+  return list.sort((a,b)=>a.date.localeCompare(b.date))
+ }
+ function savings(goal){
+  let total=0
+  for(const row of rows){
+   if(row.art!=='Rücklage'||group(row)!==group(goal))continue
+   const first=monthIndex(row.tag)
+   const end=monthIndex(month)
+   for(let i=first;i<=end;i+=row.intervall||1){
+    const target=new Date(Date.UTC(Math.floor(i/12),i%12,1)).toISOString().slice(0,7)
+    const day=occurrence(row,target)
+    if(!day)break
+    if(day>=goal.tag)total+=row.cent
+    if(!row.intervall)break
+   }
+  }
+  return total
+ }
+ function line(title,amount,note='',row=null){
+  const el=element(row?'button':'div','','moneyLine')
+  const label=element('span',title)
+  if(note)label.append(element('small',note))
+  el.append(label,element('b',amount))
+  if(row)el.onclick=()=>open(row)
+  return el
+ }
+ function expenses(list){
+  const totals=new Map()
+  for(const r of list){
+   if(r.art!=='Ausgabe'&&r.art!=='Fixkosten')continue
+   totals.set(group(r),(totals.get(group(r))||0)+r.cent)
+  }
+  return totals
+ }
+ function draw(){
+  const list=forMonth(month)
+  const sum=type=>list.reduce((n,r)=>n+(r.art===type?r.cent:0),0)
+  const income=sum('Einnahme'),fixed=sum('Fixkosten'),variable=sum('Ausgabe'),saved=sum('Rücklage')
+  const remaining=income-fixed-variable-saved
+  $('balance').replaceChildren(element('div','Monatssaldo'),element('strong',euro(remaining)),
+   line('Einnahmen',euro(income)),line('Fixkosten',euro(fixed)),line('Ausgaben',euro(variable)),
+   line('Rücklagen',euro(saved)),element('p','Inklusive geplanter Buchungen bis Monatsende.'))
+  const totals=expenses(list)
+  const limits=$('limits')
+  limits.replaceChildren()
+  const goals=rows.filter(r=>r.art==='Sparziel'&&monthOf(r.tag)<=month)
+  for(const r of list.filter(r=>r.art==='Budget').concat(goals)){
+   const value=r.art==='Budget'?totals.get(group(r))||0:savings(r)
+   const label=line(r.titel,euro(value)+' / '+euro(r.cent),r.art+' · '+r.kategorie,r)
+   const bar=element('progress','')
+   bar.max=r.cent
+   bar.value=value
+   bar.setAttribute('aria-label',r.titel)
+   label.firstChild.append(bar)
+   if(value>r.cent&&r.art==='Budget')label.firstChild.append(element('small',euro(value-r.cent)+' über Budget'))
+   limits.append(label)
+  }
+  const entries=$('entries')
+  entries.replaceChildren()
+  for(const r of list){
+   if(r.art==='Budget')continue
+   const info=[fmt(new Date(r.date),{day:'2-digit',month:'2-digit'}),r.art,r.kategorie,intervals[r.intervall]]
+   entries.append(line(r.titel,euro(r.art==='Einnahme'?r.cent:-r.cent),info.filter(Boolean).join(' · '),r))
+  }
+  if(!entries.childElementCount)entries.append(element('p','Für diesen Monat gibt es noch keine Buchungen.'))
+  const previous=expenses(forMonth(monthOf(shift(month+'-01',-1))))
+  const names=new Map(rows.map(r=>[group(r),r.kategorie]))
+  $('breakdown').replaceChildren(element('p','Fixkosten und variable Ausgaben'))
+  for(const key of new Set([...totals.keys(),...previous.keys()])){
+   $('breakdown').append(line(names.get(key),euro(totals.get(key)||0),'Vormonat · '+euro(previous.get(key)||0)))
+  }
+ }
+ function showMonth(value){
+  month=value
+  $('monthNow').textContent=monthName(month)
+  $('prevMonth').disabled=month==='2000-01'
+  $('nextMonth').disabled=month==='2100-12'
+  draw()
+ }
+ async function load(){
+  const ticket=++request
+  const scope=shared
+  $('privateTab').className=scope?'':'chosen'
+  $('sharedTab').className=scope?'chosen':''
+  $('visibility').textContent=audience(scope)
+  $('moneyError').textContent='Buchungen werden geladen …'
+  $('moneyContent').hidden=true
+  try{
+   const data=[]
+   if(demo)data.push(...samples.filter(r=>r.gemeinsam===scope))
+   else{
+    for(let offset=0;;offset+=500){
+     const result=check(await db.from('finanzen').select(columns).eq('gemeinsam',scope).order('id').range(offset,offset+499))
+     if(ticket!==request)return
+     data.push(...result)
+     if(result.length<500)break
+    }
+   }
+   if(ticket!==request)return
+   rows=data
+   showMonth(month)
+   $('moneyError').textContent=''
+   $('moneyContent').hidden=false
+  }catch{
+   if(ticket===request)$('moneyError').textContent='Finanzen konnten nicht geladen werden. Verbindung und Einrichtung von Finanzen.sql prüfen. Tippe zum erneuten Laden auf den Bereich.'
+  }
+ }
+ function options(){
+  $('accessNote').textContent=audience(account.value==='shared')
+  $('repeatLabel').hidden=kind.value==='Sparziel'
+  if(kind.value==='Sparziel')repeat.value='0'
+  $('endLabel').hidden=repeat.value==='0'
+  $('moneyEnd').disabled=$('endLabel').hidden
+  $('moneyEnd').min=$('moneyDay').value
+  $('kindHint').textContent=({
+   Budget:'Vergleicht das Limit mit allen Ausgaben und Fixkosten dieser Kategorie im jeweiligen Monat.',
+   Sparziel:'Zählt Rücklagen derselben Kategorie ab diesem Datum bis zum angezeigten Monatsende. Verwende pro Ziel eine eigene Kategorie.',
+   Rücklage:'Reduziert den Monatssaldo und zählt für Sparziele derselben Kategorie.'
+  })[kind.value]||''
+  $('seriesNote').textContent=editing?.intervall?'Ändern und Löschen betrifft die ganze Serie. Über das Enddatum kannst du künftige Wiederholungen stoppen.':''
+ }
+ function open(row=null){
+  editing=row
+  draftId=row?.id||crypto.randomUUID()
+  $('moneyHeading').textContent=row?'Eintrag ändern':'Neuer Eintrag'
+  account.value=shared?'shared':'private'
+  account.disabled=!!row
+  kind.value=row?.art||'Ausgabe'
+  $('moneyTitle').value=row?.titel||''
+  $('amount').value=row?(row.cent/100).toFixed(2).replace('.',','):''
+  $('category').value=row?.kategorie||''
+  $('categories').replaceChildren(...[...new Set(['Lebensmittel','Wohnen','Mobilität','Freizeit','Familie','Versicherung','Gehalt','Urlaub','Sonstiges',...rows.map(r=>r.kategorie)])].map(name=>new Option(name,name)))
+  $('moneyDay').value=row?.tag||(month===monthOf(today())?today():month+'-01')
+  repeat.value=row?.intervall||0
+  $('moneyEnd').value=row?.ende||''
+  $('deleteMoney').hidden=!row
+  options()
+  dialog.showModal()
+  dialog.scrollTop=0
+ }
+ async function save(remove){
+  if(busy)return
+  const row=editing
+  const target=account.value==='shared'
+  const amount=$('amount').value.trim()
+  const data={art:kind.value,titel:$('moneyTitle').value.trim(),kategorie:$('category').value.trim(),
+   cent:Math.round(Number(amount.replace(',','.'))*100),tag:$('moneyDay').value,
+   intervall:+repeat.value,ende:repeat.value==='0'?null:$('moneyEnd').value||null}
+  if(remove){
+   if(!row||!confirm(row.intervall?'Die gesamte Serie löschen?':'Eintrag löschen?'))return
+  }else{
+   if(!data.titel||!data.kategorie)return alert('Bitte Bezeichnung und Kategorie eingeben.')
+   if(!/^\d{1,7}([.,]\d{1,2})?$/.test(amount)||data.cent<1)return alert('Bitte einen positiven Betrag eingeben, z. B. 35,90.')
+  }
+  busy=true
+  $('saveMoney').disabled=$('deleteMoney').disabled=dialog.querySelector('.close').disabled=true
+  try{
+   const entry={...data,id:draftId,gemeinsam:target}
+   if(demo){
+    if(remove)samples.splice(samples.findIndex(r=>r.id===row.id),1)
+    else if(row)Object.assign(samples.find(r=>r.id===row.id),data)
+    else samples.push(entry)
+   }else{
+    const table=db.from('finanzen')
+    const action=row?(remove?table.delete():table.update(data)).eq('id',row.id).eq('revision',row.revision):table.insert(entry)
+    if(!check(await action.select('id')).length)throw Error('changed')
+   }
+   dialog.close()
+   shared=target
+   if(!remove&&data.tag!==row?.tag)month=monthOf(data.tag)
+   await load()
+  }catch(e){
+   alert(e.message==='changed'?'Eintrag wurde geändert. Bitte erneut öffnen.':'Speicherung unklar. Bitte Einträge aktualisieren und prüfen.')
+   await load()
+  }finally{
+   busy=false
+   $('saveMoney').disabled=$('deleteMoney').disabled=dialog.querySelector('.close').disabled=false
+  }
+ }
+ dialog.oncancel=e=>{if(busy)e.preventDefault()}
+ $('moneyForm').onsubmit=e=>{e.preventDefault();save(false)}
+ $('deleteMoney').onclick=()=>save(true)
+ account.onchange=repeat.onchange=$('moneyDay').onchange=options
+ kind.onchange=()=>{
+  if(!editing)repeat.value=['Fixkosten','Budget'].includes(kind.value)?'1':'0'
+  options()
+ }
+ $('moneyLink').hidden=$('newMoney').hidden=false
+ $('moneyLink').onclick=()=>{navigate('money');load()}
+ $('newMoney').onclick=async()=>{
+  $('newMenu').close()
+  shared=false
+  month=monthOf(today())
+  navigate('money')
+  await load()
+  if(view==='money'&&!$('moneyContent').hidden)open()
+ }
+ $('privateTab').onclick=()=>{shared=false;load()}
+ $('sharedTab').onclick=()=>{shared=true;load()}
+ $('prevMonth').onclick=()=>showMonth(monthOf(shift(month+'-01',-1)))
+ $('nextMonth').onclick=()=>showMonth(monthOf(shift(month+'-01',32)))
+ $('monthNow').onclick=()=>showMonth(monthOf(today()))
+ $('addMoney').onclick=()=>open()
+ $('reloadMoney').onclick=load
+ document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden&&view==='money'&&!dialog.open)load()
+ })
+}
