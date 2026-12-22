@@ -489,6 +489,7 @@ function initFood(){
 
 function navigate(page){
  $('money').hidden=page!=='money'
+ $('tabs').hidden=false
  $('food').hidden=page!=='food'
 
  view=page
@@ -734,7 +735,7 @@ function productForm(x){
  itemId=x?.id||null
  $('itemHeading').textContent=x?'Produkt bearbeiten':'Neues Produkt'
  $('productName').value=x?.produkt||$('quickName').value
- $('amount').value=x?.menge||''
+ $('itemAmount').value=x?.menge||''
  $('group').value=x?.gruppe||'Automatisch'
  $('dropItem').hidden=!x
  $('product').showModal();$('productName').focus()
@@ -777,7 +778,7 @@ $('quick').onsubmit=async e=>{
 $('itemForm').onsubmit=async e=>{
  e.preventDefault();const produkt=$('productName').value.trim()
  if(!produkt)return alert('Bitte gib einen Produktnamen ein.')
- if(await saveItem('save',{id:itemId,produkt,menge:$('amount').value.trim(),gruppe:$('group').value})){
+ if(await saveItem('save',{id:itemId,produkt,menge:$('itemAmount').value.trim(),gruppe:$('group').value})){
   if(!itemId)$('quickName').value=''
   $('product').close()
  }
@@ -799,7 +800,6 @@ function openStart(){
  $('shopSiri').hidden=demo||!writer
  $('shoppingUrl').value=url+'/rest/v1/rpc/siri_einkauf'
  $('shoppingApi').value=key
- $('tabs').hidden=false
  if(demo)items=[['Bananen','1 kg'],['Milch','2 Liter'],['Windeln','2 Packungen'],['Brot',''],['Haferflocken','500 g'],['Äpfel','4']].map(([produkt,menge],i)=>({produkt,menge,gruppe:'Automatisch',id:String(i),erledigt:i===5}))
  navigate('start')
 }
@@ -877,7 +877,9 @@ async function start(){
  user=demo?{name:'Alex',rolle:'planen'}:check(await db.rpc('mein_profil'))
  if(!user){await db.auth.signOut({scope:'local'});throw Error('Profil fehlt. Bitte die Freigabe in Supabase prüfen.')}
  writer=user.rolle==='planen'
- $('login').hidden=true;$('home').hidden=$('settings').hidden=false
+ $('login').hidden=true
+ $('settings').hidden=false
+ openStart()
  $('hello').textContent='Hallo, '+user.name+(demo?' · Demo ohne Speicherung':'')
  $('who').textContent=user.name+' · '+(writer?'Planen':'Lesen')
  $('manage').hidden=!writer;$('push').hidden=demo;$('add').hidden=!writer;$('siri').hidden=demo||!writer
@@ -894,8 +896,17 @@ async function start(){
    if(event==='SIGNED_OUT'||session?.user.id!==sessionId)location.reload()
   })
  }
- const readMoneyLink=writer?initFinance():null
- initFood();initTasks();openStart();render();
+ let readMoneyLink
+ if(writer){
+  try{
+   readMoneyLink=initFinance()
+  }catch(error){
+   console.error(error)
+   $('moneyLink').hidden=false
+   $('moneyLink').onclick=()=>alert('Finanzen konnten nicht starten. Bitte Familio neu laden und die Versionen von index.html und app.js prüfen.')
+  }
+ }
+ initFood();initTasks();render()
  readMoneyLink?.()
  await Promise.all([refresh(),loadItems(),loadTasks(),loadFood()]);$('note').textContent=$('sync').textContent
 }
@@ -930,7 +941,7 @@ function editor(item){
  editId=item?.id;$('event').reset()
  $('heading').textContent=item?'Bearbeiten':'Neuer Termin'
  $('title').value=item?.titel||'';$('day').value=item?.tag||selected;$('time').value=item?.zeit.slice(0,5)||'12:00'
- $('place').value=item?.ort||'';$('kind').value=item?.art||'Familie'
+ $('place').value=item?.ort||'';$('eventKind').value=item?.art||'Familie'
  $('person').replaceChildren(new Option('Ganze Familie',''),...people.map(p=>new Option(p.name,p.id)))
  $('person').value=item?(item.person||''):filter
  $('lead').value=item?String(item.vorlauf??''):'30'
@@ -939,7 +950,7 @@ function editor(item){
 $('add').onclick=()=>editor()
 $('event').onsubmit=async e=>{
  e.preventDefault()
- const data={person:$('person').value||null,vorlauf:$('lead').value===''?null:Number($('lead').value),titel:$('title').value.trim(),tag:$('day').value,zeit:$('time').value,ort:$('place').value.trim(),art:$('kind').value}
+ const data={person:$('person').value||null,vorlauf:$('lead').value===''?null:Number($('lead').value),titel:$('title').value.trim(),tag:$('day').value,zeit:$('time').value,ort:$('place').value.trim(),art:$('eventKind').value}
  if(!data.titel)return alert('Bitte gib einen Titel ein.')
  const step=Number($('repeat').value)
  const rows=Array.from({length:step?Number($('count').value):1},(_,i)=>({...data,tag:shift(data.tag,i*step)}))

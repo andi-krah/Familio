@@ -100,7 +100,7 @@ legend{font-size:14px;color:var(--sub)}
 
 main{padding-top:max(16px,env(safe-area-inset-top));padding-bottom:calc(110px + env(safe-area-inset-bottom))}
 header{margin-bottom:18px}
-#tabs{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,650px);background:var(--paper);border:1px solid var(--line);border-radius:24px 24px 0 0;display:flex;padding:5px 5px calc(7px + env(safe-area-inset-bottom));box-shadow:0 -6px 24px #2517580b;z-index:5}
+#tabs{position:fixed;bottom:0;left:0;right:0;margin-inline:auto;width:min(100%,650px);background:var(--paper);border:1px solid var(--line);border-radius:24px 24px 0 0;display:flex;padding:5px 5px calc(7px + env(safe-area-inset-bottom));box-shadow:0 -6px 24px #2517580b;z-index:5}
 #tabs button{flex:1;min-width:0;background:none;color:var(--sub);padding:4px 0;font-size:clamp(9px,2.7vw,12px);display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px}
 #tabs svg{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 #tabs [aria-current]{color:var(--brand);background:var(--soft)}
