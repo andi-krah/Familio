@@ -1,6 +1,6 @@
 <!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#392D8B"><meta name="apple-mobile-web-app-title" content="Familio"><link rel="apple-touch-icon" sizes="180x180" href="familio-180.png"><title>Familio · Familienplaner</title>
-<link rel="manifest" href="manifest.webmanifest?v=familio1"><link rel="icon" href="familio-192.png"><link rel="stylesheet" href="style.css?v=092"><script type="module" src="app.js?v=092"></script></head>
+<link rel="manifest" href="manifest.webmanifest?v=familio1"><link rel="icon" href="familio-192.png"><link rel="stylesheet" href="style.css?v=093"><script type="module" src="app.js?v=093"></script></head>
 <body><main><header><img src="familio-192.png" width="44" alt=""><b>Familio</b><button hidden id="settings">Einstellungen</button></header>
 <section id="login"><small>FAMILIENKALENDER</small><h1>Schön, dass du da bist.</h1><p>Termine, Aufgaben und Einkäufe für die ganze Familie.</p>
 <form id="auth"><label>E-Mail<input type="email" id="email" autocomplete="username" required></label><label>Passwort<input type="password" id="pass" autocomplete="current-password" required></label><button class="primary">Anmelden</button></form>
@@ -22,6 +22,7 @@
 <div id="moneyContent">
 <div class="panel" id="balance"></div>
 <button class="primary" id="addMoney">+ Eintrag hinzufügen</button>
+<button id="receiptStart" class="basket">Kassenbon scannen</button>
 <details class="panel" id="stats"><summary>Ausgaben &amp; Monatsvergleich</summary><div id="breakdown"></div></details>
 <div id="limits"></div>
 <div class="bar"><h2>Buchungen</h2><button id="reloadMoney">Aktualisieren</button></div>
@@ -29,8 +30,18 @@
 
 </div>
 </section>
+<dialog id="receiptDlg">
+<div class="row"><h2>Kassenbon</h2><button class="close">Schließen</button></div>
+<p>Fotografiere den Bon möglichst gerade mit Händler, Endbetrag und Datum. Das Bild wird auf diesem Gerät ausgewertet.</p>
+<button class="primary" id="takeReceipt">Foto aufnehmen</button>
+<button id="pickReceipt">Foto auswählen</button>
+<input hidden id="receiptCamera" type="file" accept="image/*" capture="environment">
+<input hidden id="receiptFile" type="file" accept="image/*">
+<p id="receiptStatus" role="status"></p>
+</dialog>
 <dialog id="moneyDlg">
 <div class="row"><h2 id="moneyHeading"></h2><button class="close">Schließen</button></div>
+<details id="receiptReview" hidden><summary>Bontext anzeigen</summary><pre id="receiptText"></pre></details>
 <form id="moneyForm">
 <p id="accessNote">Alle mit der Rolle „Planen“ können diesen Eintrag sehen und bearbeiten.</p>
 <label>Art<select id="kind"><option>Ausgabe</option><option>Einnahme</option><option>Fixkosten</option><option>Rücklage</option><option>Budget</option><option>Sparziel</option></select></label>

@@ -85,25 +85,6 @@ export function setup(openRecipe){
   }
   $('cancelCut').click()
  }
- function paddle(canvas,run){
-  return new Promise((resolve,reject)=>{
-   const w=new Worker(new URL('./ocr/paddle.js',import.meta.url),{type:'module'})
-   const timer=setTimeout(()=>finish(null),150000)
-   function finish(data){
-    clearTimeout(timer);w.terminate();stop=null
-    if(!data?.items?.length)return reject(Error('OCR'))
-    try{resolve(arrange(canvas,data.items))}catch(e){reject(e)}
-   }
-   stop=()=>finish(null)
-   w.onerror=stop
-   w.onmessage=({data})=>{
-    if(data.ready){if(seq===run)info.textContent='PaddleOCR liest die Seite …';return}
-    finish(data)
-   }
-   const img=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height)
-   w.postMessage(img,[img.data.buffer])
-  })
- }
  let seq=0,worker
  const detail=$('amountPreview'),panel=$('amountReview'),keys=$('fractionKeys')
  const missing=/^\[\?\] (.+)$/m
@@ -151,7 +132,12 @@ export function setup(openRecipe){
     let result
     if(mode.value==='paddle'){
      info.textContent='PaddleOCR wird geladen …'
-     result=await paddle(canvas,run)
+     const controller=new AbortController()
+     stop=()=>controller.abort()
+     const items=await recognizePage(canvas,controller.signal,()=>{info.textContent='PaddleOCR liest die Seite …'})
+     if(seq!==run)return
+     stop=null
+     result=arrange(canvas,items)
     }
     if(!result||result.retrySteps){
     try{
@@ -427,10 +413,7 @@ function lines(boxes){
 }
 export function arrange(src,items){
  const W=src.width,H=src.height
- const boxes=items.map(({text,poly,score})=>{
-  const xs=poly.map(p=>p[0]),ys=poly.map(p=>p[1]),x=Math.min(...xs),r=Math.max(...xs),top=Math.min(...ys),bottom=Math.max(...ys)
-  return {x,r,c:(x+r)/2,y:(top+bottom)/2,h:bottom-top,t:text.trim(),score}
- }).filter(b=>b.t).sort((a,b)=>a.y-b.y)
+ const boxes=textBoxes(items)
  const frame=framedPage(src)
  const ing=boxes.find(b=>/^zutaten\b/i.test(b.t)),prep=boxes.find(b=>/^(zubereitung|anleitung)\b/i.test(b.t))
  let title,meta=[],food,steps,area,marks=[],warnings=[]
@@ -491,3 +474,32 @@ export function arrange(src,items){
  c.getContext('2d').drawImage(src,-area[0],-area[1])
  return {retrySteps:warnings.some(t=>t.includes('Textlücke')),text:[title,...meta,'Zutaten',...rows,'Zubereitung',body].filter(Boolean).join('\n'),detailURL:c.toDataURL('image/jpeg',.9),warning:[...new Set(warnings)].join(' ')}
 }
+
+export function recognizePage(canvas,signal,onReady){
+  return new Promise((resolve,reject)=>{
+   const w=new Worker(new URL('./ocr/paddle.js',import.meta.url),{type:'module'})
+   const timer=setTimeout(()=>finish(null),150000)
+   function finish(data){
+    clearTimeout(timer);w.terminate();signal.removeEventListener('abort',cancel)
+    if(!data?.items?.length)return reject(Error('OCR'))
+    resolve(data.items)
+   }
+   const cancel=()=>finish(null)
+   signal.addEventListener('abort',cancel)
+   w.onerror=cancel
+   w.onmessage=({data})=>{
+    if(data.ready){onReady();return}
+    finish(data)
+   }
+   const img=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height)
+   w.postMessage(img,[img.data.buffer])
+  })
+ }
+
+function textBoxes(items){
+ return items.map(({text,poly,score})=>{
+  const xs=poly.map(p=>p[0]),ys=poly.map(p=>p[1]),x=Math.min(...xs),r=Math.max(...xs),top=Math.min(...ys),bottom=Math.max(...ys)
+  return {x,r,c:(x+r)/2,y:(top+bottom)/2,h:bottom-top,t:text.trim(),score}
+ }).filter(b=>b.t).sort((a,b)=>a.y-b.y)
+}
+export function receiptLines(items){return lines(textBoxes(items))}

@@ -1,4 +1,4 @@
-import {setup as setupScan} from "./scan.js?v=080"
+import {setup as setupScan, recognizePage, receiptLines} from "./scan.js?v=093"
 import {createClient} from './sdk.js'
 import {url,key} from './config.js'
 const $=id=>document.getElementById(id)
@@ -1159,6 +1159,9 @@ function initFinance(){
   $('seriesNote').textContent=editing?.intervall?'Ändern und Löschen betrifft die ganze Serie. Über das Enddatum kannst du künftige Wiederholungen stoppen.':''
  }
  function open(row=null){
+  $('receiptReview').hidden=true
+  $('receiptReview').open=false
+  $('receiptText').textContent=''
   editing=row
   draftId=row?.id||crypto.randomUUID()
   $('moneyHeading').textContent=row?'Eintrag ändern':'Neuer Eintrag'
@@ -1220,6 +1223,18 @@ function initFinance(){
   if(!editing)repeat.value=['Fixkosten','Budget'].includes(kind.value)?'1':'0'
   options()
  }
+ setupReceipt(result=>{
+  open()
+  $('moneyHeading').textContent='Ausgabe prüfen'
+  $('receiptReview').hidden=false
+  $('receiptText').textContent=result.text
+  $('moneyTitle').value=result.title
+  $('amount').value=result.amount
+  $('moneyDay').value=result.date
+  $('category').value=result.category
+  options()
+  $('accessNote').textContent='Prüfe die erkannten Angaben und ergänze leere Felder. Speichern übernimmt die Ausgabe in die gemeinsame Haushaltskasse.'
+ })
  $('moneyLink').hidden=$('newMoney').hidden=false
  $('moneyLink').onclick=()=>{navigate('money');load()}
  $('newMoney').onclick=async()=>{
@@ -1237,4 +1252,81 @@ function initFinance(){
  document.addEventListener('visibilitychange',()=>{
   if(!document.hidden&&view==='money'&&!dialog.open)load()
  })
+}
+
+function parseReceipt(lines){
+ const text=lines.join('\n')
+ const header=lines.slice(0,6).join(' ')
+ const store=header.match(/\b(ALDI(?: NORD| SÜD)?|LIDL|REWE|EDEKA|PENNY|NETTO|KAUFLAND|MARKTKAUF|FAMILA|ROSSMANN|DM|MÜLLER|ARAL|SHELL)\b/i)?.[0]
+ const title=store||lines.slice(0,3).find(l=>/^[\p{L} &.'-]{3,80}$/u.test(l)&&!/kassenbon|quittung|willkommen|beleg|rechnung/i.test(l))||''
+ let category=''
+ if(store)category=/^(aral|shell)$/i.test(store)?'Mobilität':/^(rossmann|dm|müller)$/i.test(store)?'Drogerie':'Lebensmittel'
+ let date=''
+ for(const match of text.matchAll(/\b(\d{1,2})[./-](\d{1,2})[./-](20\d\d|\d\d)\b/g)){
+  const day=match[1].padStart(2,'0'),month=match[2].padStart(2,'0')
+  const candidate=match[3].padStart(4,'20')+'-'+month+'-'+day
+  const parsed=new Date(candidate)
+  if(Number.isFinite(+parsed)&&iso(parsed)===candidate){date=candidate;break}
+ }
+ const amounts=new Set()
+ for(const line of lines){
+  const total=line.match(/^\s*[*#=\s]*(?:summe|gesamt(?:betrag|summe)?|endbetrag|total|zu zahlen|zahlbetrag|endsumme)\s*[:*=\s]*(?:EUR|€)?\s*((?:\d{1,3}(?:\.\d{3})+|\d{1,7})[,.]\d{2})\s*(?:EUR|€)?\s*[*=]*$/i)
+  if(total)amounts.add(total[1].slice(0,-3).replaceAll('.','')+','+total[1].slice(-2))
+ }
+ const amount=amounts.size===1?[...amounts][0]:''
+ return {text,title,category,date,amount}
+}
+
+function setupReceipt(review){
+ const dlg=$('receiptDlg')
+ const status=$('receiptStatus')
+ let active
+ $('receiptStart').onclick=()=>{
+  status.textContent=''
+  dlg.showModal()
+ }
+ dlg.onclose=()=>active?.abort()
+ $('moneyDlg').addEventListener('close',()=>{$('receiptText').textContent=''})
+ for(const [button,input] of [['takeReceipt','receiptCamera'],['pickReceipt','receiptFile']]){
+  $(button).onclick=()=>$(input).click()
+  $(input).onchange=async()=>{
+   const file=$(input).files[0]
+   $(input).value=''
+   if(!file)return
+   active?.abort()
+   const controller=new AbortController()
+   active=controller
+   const url=URL.createObjectURL(file)
+   status.textContent='Foto wird geladen …'
+   try{
+    const img=new Image()
+    img.src=url
+    await img.decode()
+    if(controller.signal.aborted)return
+    const scale=Math.min(1,2200/Math.max(img.naturalWidth,img.naturalHeight))
+    const canvas=document.createElement('canvas')
+    canvas.width=Math.round(img.naturalWidth*scale)
+    canvas.height=Math.round(img.naturalHeight*scale)
+    const ctx=canvas.getContext('2d',{alpha:false})
+    ctx.fillStyle='white'
+    ctx.fillRect(0,0,canvas.width,canvas.height)
+    ctx.drawImage(img,0,0,canvas.width,canvas.height)
+    status.textContent='Texterkennung wird geladen …'
+    const items=await recognizePage(canvas,controller.signal,()=>{status.textContent='Kassenbon wird gelesen …'})
+    if(controller.signal.aborted||!dlg.open)return
+    const result=parseReceipt(receiptLines(items))
+    if(!result.date&&!result.amount){
+     status.textContent='Kein Datum oder Endbetrag erkannt. Fotografiere den unteren Bonabschnitt erneut oder erfasse die Ausgabe von Hand.'
+     return
+    }
+    dlg.close()
+    review(result)
+   }catch{
+    if(!controller.signal.aborted)status.textContent='Scan fehlgeschlagen. Prüfe das Foto und die Verbindung zum Laden der Texterkennung.'
+   }finally{
+    URL.revokeObjectURL(url)
+    if(active===controller)active=null
+   }
+  }
+ }
 }

@@ -284,3 +284,6 @@ button.moneyLine{width:100%;background:var(--paper);padding:14px;text-align:left
 .expenseTrack div{height:10px;border-radius:8px}
 .currentBar{background:#9174ed}
 .priorBar{background:#20b69d}
+#receiptDlg>button{width:100%;margin:6px 0}
+#receiptReview{margin-top:14px}
+#receiptText{font:14px/1.5 monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:30dvh;overflow:auto}
