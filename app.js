@@ -894,9 +894,9 @@ async function start(){
    if(event==='SIGNED_OUT'||session?.user.id!==sessionId)location.reload()
   })
  }
- if(writer)initFinance()
+ const readMoneyLink=writer?initFinance():null
  initFood();initTasks();openStart();render();
- if(writer)readMoneyLink()
+ readMoneyLink?.()
  await Promise.all([refresh(),loadItems(),loadTasks(),loadFood()]);$('note').textContent=$('sync').textContent
 }
 $('demo').onclick=()=>{demo=true;start()}
@@ -989,7 +989,6 @@ function moneyDraft(sentence){
  return {title,amount,day,category,kind:income?'Einnahme':'Ausgabe'}
 }
 
-let readMoneyLink
 function initFinance(){
  const monthOf=day=>day.slice(0,7)
  const monthIndex=day=>Number(day.slice(0,4))*12+Number(day.slice(5,7))-1
@@ -1285,7 +1284,7 @@ function initFinance(){
   const sentence=$('spokenMoney').value.trim()
   if(sentence)reviewSentence(sentence)
  }
- readMoneyLink=async()=>{
+ async function readMoneyLink(){
   if(!location.hash.startsWith(prefix))return
   const raw=location.hash.slice(prefix.length)
   history.replaceState(null,'',location.pathname+location.search)
@@ -1330,6 +1329,7 @@ function initFinance(){
  document.addEventListener('visibilitychange',()=>{
   if(!document.hidden&&view==='money'&&!dialog.open)load()
  })
+ return readMoneyLink
 }
 
 function parseReceipt(lines){
