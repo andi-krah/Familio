@@ -247,7 +247,7 @@ button.basket{justify-content:center}button.basket:disabled{background:var(--sof
 #scanHelp,#cutBox p{font-size:15px;line-height:1.45}
 #scanStatus.review{color:inherit;background:transparent;border:2px solid #d59d3b}
 
-#planRecipe{width:100%;margin-bottom:14px}
+#planRecipe{width:100%;margin:16px 0 4px}
 #planChecks input{flex:0 0 20px}
 #selectionNote{font-size:14px}
 #planShop .row{flex-wrap:wrap}
