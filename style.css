@@ -287,3 +287,14 @@ button.moneyLine{width:100%;background:var(--paper);padding:14px;text-align:left
 #receiptDlg>button{width:100%;margin:6px 0}
 #receiptReview{margin-top:14px}
 #receiptText{font:14px/1.5 monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:30dvh;overflow:auto}
+
+#moneySiri h3{margin:20px 0 10px;font-size:16px}
+#moneySiri ol{margin:0 0 18px;padding:0;list-style:none;counter-reset:step}
+#moneySiri li{counter-increment:step;position:relative;padding:3px 0 10px 34px;font-size:14px;color:var(--sub);overflow-wrap:anywhere}
+#moneySiri li::before{content:counter(step);position:absolute;top:1px;left:0;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--soft);color:var(--brand);font-weight:700}
+#moneySiri strong{color:var(--ink)}
+#voiceForm{padding:14px;background:var(--bg);border-radius:16px}
+#voiceForm label{display:block;margin:0;color:var(--ink)}
+#profile #voiceForm input{background:var(--paper);margin-top:8px}
+#profile #voiceForm button{background:var(--mint);color:var(--deep)}
+#profile #voiceUrl{font-size:16px}

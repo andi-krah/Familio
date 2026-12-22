@@ -1266,6 +1266,7 @@ function initFinance(){
   options()
  }
  const prefix='#kasse='
+ $('moneySiri').hidden=false
  $('voiceUrl').value=location.origin+location.pathname+prefix
  $('copyVoice').onclick=async()=>{
   try{
@@ -1290,10 +1291,16 @@ function initFinance(){
   options()
   if(!draft.amount)$('accessNote').textContent='Bitte den Betrag für die gemeinsame Haushaltskasse ergänzen.'
  }
+ $('profile').addEventListener('close',()=>{
+  $('copyVoice').textContent='Linkanfang kopieren'
+  $('spokenMoney').value=''
+ })
  $('voiceForm').onsubmit=e=>{
   e.preventDefault()
   const sentence=$('spokenMoney').value.trim()
-  if(sentence)reviewSentence(sentence)
+  if(!sentence)return
+  $('profile').close()
+  openMoneyDraft(sentence)
  }
  async function readMoneyLink(){
   if(!location.hash.startsWith(prefix))return
@@ -1304,9 +1311,11 @@ function initFinance(){
   catch{return alert('Bitte die URL-Codierung im Kurzbefehl prüfen.')}
   if(!sentence||sentence.length>250)return alert('Bitte eine kurze Buchung mit Betrag und Euro diktieren.')
   if(document.querySelector('dialog[open]'))return alert('Schließe zuerst das offene Fenster und starte den Kurzbefehl erneut.')
+  await openMoneyDraft(sentence)
+ }
+ async function openMoneyDraft(sentence){
   month=monthOf(today())
   navigate('money')
-  $('spokenMoney').value=sentence
   await load()
   if(view==='money'&&!$('moneyContent').hidden&&!document.querySelector('dialog[open]'))reviewSentence(sentence)
  }
