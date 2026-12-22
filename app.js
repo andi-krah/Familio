@@ -1268,11 +1268,19 @@ function parseReceipt(lines){
   const parsed=new Date(candidate)
   if(Number.isFinite(+parsed)&&iso(parsed)===candidate){date=candidate;break}
  }
- const amounts=new Set()
+ const totals=new Set()
+ const fallback=new Set()
+ const totalLabel=/^(?:summe|gesamt(?:betrag|summe)?|endbetrag|total|zu zahlen|zahlbetrag|endsumme)(?:\s*brutto)?$|^brutto\s*(?:summe|betrag|gesamt)$/i
  for(const line of lines){
-  const total=line.match(/^\s*[*#=\s]*(?:summe|gesamt(?:betrag|summe)?|endbetrag|total|zu zahlen|zahlbetrag|endsumme)\s*[:*=\s]*(?:EUR|€)?\s*((?:\d{1,3}(?:\.\d{3})+|\d{1,7})[,.]\d{2})\s*(?:EUR|€)?\s*[*=]*$/i)
-  if(total)amounts.add(total[1].slice(0,-3).replaceAll('.','')+','+total[1].slice(-2))
+  const match=line.match(/^\s*[*#=\s]*([a-zäöüß ]+?)\s*[:*=\s]*(?:EUR|€)?\s*((?:\d{1,3}(?:\.\d{3})+|\d{1,7})[,.]\d{2})\s*(?:EUR|€)?\s*[*=]*$/i)
+  if(!match)continue
+  const label=match[1].trim().replace(/\s+/g,' ')
+  const value=match[2].slice(0,-3).replaceAll('.','')+','+match[2].slice(-2)
+  if(totalLabel.test(label))totals.add(value)
+  else if(/^betrag$/i.test(label))fallback.add(value)
  }
+ // A card receipt can show only a partial payment.
+ const amounts=totals.size?totals:fallback
  const amount=amounts.size===1?[...amounts][0]:''
  return {text,title,category,date,amount}
 }
