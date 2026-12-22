@@ -270,3 +270,18 @@ button.moneyLine{width:100%;background:var(--paper);padding:14px;text-align:left
 #money progress{width:100%;accent-color:var(--accent)}
 #moneyDlg input,#moneyDlg select{width:100%;min-width:0}
 #accessNote{color:var(--deep)}
+#money #stats{margin:10px 0 16px}
+#stats summary{cursor:pointer;color:var(--brand);font-weight:700;overflow-wrap:anywhere}
+#breakdown h2{margin:22px 0 4px;font-size:19px}
+#breakdown p{margin:4px 0 14px;font-size:14px}
+.expenseRing{width:min(190px,94%);aspect-ratio:1;border-radius:50%;margin:20px auto;display:grid;place-items:center}
+.expenseRing b{display:grid;place-items:center;background:var(--paper);width:74%;height:74%;border-radius:50%;text-align:center;overflow-wrap:anywhere;font-size:16px;padding:8px}
+.expenseLegend .moneyLine{border-bottom:1px solid var(--line);gap:9px;font-size:15px}
+.expenseLegend .point{flex:none;width:12px;height:12px;margin:0;border:0}
+.expensePair{padding:14px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.expensePair .moneyLine{font-size:14px;color:var(--sub);padding:9px 0 4px}
+.expensePair .moneyLine b{color:var(--ink)}
+.expenseTrack{background:var(--soft);border-radius:8px;overflow:hidden}
+.expenseTrack div{height:10px;border-radius:8px}
+.currentBar{background:#9174ed}
+.priorBar{background:#20b69d}

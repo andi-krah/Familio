@@ -1056,10 +1056,65 @@ function initFinance(){
   if(!entries.childElementCount)entries.append(element('p','Für diesen Monat gibt es noch keine Buchungen.'))
   const previous=expenses(forMonth(monthOf(shift(month+'-01',-1))))
   const names=new Map(rows.map(r=>[group(r),r.kategorie]))
-  $('breakdown').replaceChildren(element('p','Fixkosten und variable Ausgaben'))
-  for(const key of new Set([...totals.keys(),...previous.keys()])){
-   $('breakdown').append(line(names.get(key),euro(totals.get(key)||0),'Vormonat · '+euro(previous.get(key)||0)))
+  drawStats(totals,previous,names)
+ }
+ function drawStats(totals,previous,names){
+  const box=$('breakdown')
+  box.replaceChildren()
+  const sum=map=>Array.from(map.values()).reduce((a,b)=>a+b,0)
+  const total=sum(totals)
+  const last=sum(previous)
+  const period=monthName(month)
+  const before=monthName(monthOf(shift(month+'-01',-1)))
+  const keys=Array.from(new Set([...totals.keys(),...previous.keys()]))
+  keys.sort((a,b)=>(totals.get(b)||0)-(totals.get(a)||0)||(previous.get(b)||0)-(previous.get(a)||0))
+  const colors=['#9174ed','#20b69d','#ee9256','#548ce0','#dc6395','#a5b74d','#bd794b','#55baca']
+  const percent=new Intl.NumberFormat('de-DE',{style:'percent',maximumFractionDigits:1})
+  const color=i=>colors[i]||'hsl('+Math.round(i*137.5%360)+' 60% 55%)'
+  box.append(element('h2','Ausgaben im '+period),element('p','Fixkosten und variable Ausgaben bis Monatsende'))
+  if(total){
+   const ring=element('div','','expenseRing')
+   ring.setAttribute('aria-hidden','true')
+   const stops=[]
+   let start=0
+   const legend=element('div','','expenseLegend')
+   keys.forEach((key,i)=>{
+    const value=totals.get(key)
+    if(!value)return
+    const end=start+100*value/total
+    stops.push(color(i)+' '+start+'% '+end+'%')
+    start=end
+    const share=value/total
+    const label=line(names.get(key),euro(value),share<0.0005?'< 0,1 %':percent.format(share))
+    label.prepend(circle(color(i)))
+    legend.append(label)
+   })
+   ring.style.background='conic-gradient('+stops.join(',')+')'
+   ring.append(element('b',euro(total)))
+   box.append(ring,legend)
+  }else{
+   box.append(element('p','Für diesen Monat sind noch keine Ausgaben eingetragen.'))
+   if(!last)return
   }
+  box.append(element('h2','Monatsvergleich'))
+  const difference=total-last
+  const change=difference===0?'Gleiche Ausgaben wie im Vormonat':euro(Math.abs(difference))+(difference>0?' mehr':' weniger')+' als im Vormonat'
+  box.append(element('p',change,'expenseChange'))
+  function pair(title,current,prior,max){
+   const section=element('div','','expensePair')
+   section.append(element('b',title))
+   for(const [label,value,cls] of [[period,current,'currentBar'],[before,prior,'priorBar']]){
+    const track=element('div','','expenseTrack')
+    const bar=element('div','',cls)
+    bar.style.width=100*value/max+'%'
+    track.append(bar)
+    section.append(line(label,euro(value)),track)
+   }
+   box.append(section)
+  }
+  pair('Insgesamt',total,last,Math.max(total,last))
+  const maximum=keys.reduce((max,key)=>Math.max(max,totals.get(key)||0,previous.get(key)||0),0)
+  for(const key of keys)pair(names.get(key),totals.get(key)||0,previous.get(key)||0,maximum)
  }
  function showMonth(value){
   month=value
