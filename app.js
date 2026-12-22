@@ -895,7 +895,9 @@ async function start(){
   })
  }
  if(writer)initFinance()
- initFood();initTasks();openStart();render();await Promise.all([refresh(),loadItems(),loadTasks(),loadFood()]);$('note').textContent=$('sync').textContent
+ initFood();initTasks();openStart();render();
+ if(writer)readMoneyLink()
+ await Promise.all([refresh(),loadItems(),loadTasks(),loadFood()]);$('note').textContent=$('sync').textContent
 }
 $('demo').onclick=()=>{demo=true;start()}
 $('auth').onsubmit=async e=>{
@@ -960,6 +962,34 @@ $('remove').onclick=async()=>{
 if(!db){$('auth').hidden=true;$('info').textContent='Zum Verbinden bitte config.js ausfüllen. Die Demo funktioniert sofort.'}
 else try{if(check(await db.auth.getSession()).session)await start()}catch(e){$('info').textContent=e.message}
 
+function moneyDraft(sentence){
+ const amounts=[...sentence.matchAll(/(?<![\d.,-])(\d{1,3}(?:\.\d{3})+|\d{1,7})(?:[,.](\d{1,2}))?\s*(?:€|Euro\b)(?:\s*(?:und\s+)?(\d{1,2})\s*Cent\b)?/gi)]
+ let amount=''
+ let title=sentence
+ if(amounts.length===1){
+  const [whole,units,decimal,cents]=amounts[0]
+  if(!(decimal&&cents)){
+   amount=units.replaceAll('.','')+','+(decimal?decimal.padEnd(2,'0'):(cents||'0').padStart(2,'0'))
+   title=title.replace(whole,' ')
+  }
+ }
+ const income=/\b(einnahme|gehalt|lohn|kindergeld|elterngeld|erstattung|gutschrift|erhalten|eingenommen|bekommen)\b/i.test(sentence)
+ const categories=[
+  ['Gehalt',/\b(gehalt|lohn)\b/i],
+  ['Familie',/\b(kindergeld|elterngeld)\b/i],
+  ['Lebensmittel',/\b(lidl|aldi|edeka|rewe|netto|penny|kaufland|lebensmittel|marktkauf|famila)\b/i],
+  ['Mobilität',/\b(tanken|getankt|tankstelle|benzin|diesel|aral|shell|krimphoff|bus|bahn)\b/i],
+  ['Drogerie',/\b(dm|rossmann|drogerie)\b/i],
+  ['Wohnen',/\b(miete|strom|heizung)\b/i]
+ ]
+ const category=categories.find(([,pattern])=>pattern.test(sentence))?.[0]||'Sonstiges'
+ const day=shift(today(),/\bvorgestern\b/i.test(sentence)?-2:/\bgestern\b/i.test(sentence)?-1:0)
+ title=title.replace(/\b(heute|gestern|vorgestern|ausgabe|einnahme|ausgegeben|bezahlt|erhalten|eingenommen|bekommen|ich|habe)\b/gi,' ')
+  .replace(/\s+/g,' ').replace(/^[ :,-]*(?:(?:bei|für|von|im|an) )?/i,'').replace(/[ .,!?:-]+$/,'')
+ return {title,amount,day,category,kind:income?'Einnahme':'Ausgabe'}
+}
+
+let readMoneyLink
 function initFinance(){
  const monthOf=day=>day.slice(0,7)
  const monthIndex=day=>Number(day.slice(0,4))*12+Number(day.slice(5,7))-1
@@ -1162,6 +1192,8 @@ function initFinance(){
   $('receiptReview').hidden=true
   $('receiptReview').open=false
   $('receiptText').textContent=''
+  $('voiceReview').hidden=true
+  $('voiceReview').textContent=''
   editing=row
   draftId=row?.id||crypto.randomUUID()
   $('moneyHeading').textContent=row?'Eintrag ändern':'Neuer Eintrag'
@@ -1223,6 +1255,52 @@ function initFinance(){
   if(!editing)repeat.value=['Fixkosten','Budget'].includes(kind.value)?'1':'0'
   options()
  }
+ const prefix='#kasse='
+ $('voiceUrl').value=location.origin+location.pathname+prefix
+ $('copyVoice').onclick=async()=>{
+  try{
+   await navigator.clipboard.writeText($('voiceUrl').value)
+   $('copyVoice').textContent='Kopiert'
+  }catch{
+   $('voiceUrl').select()
+   $('copyVoice').textContent='Markierten Linkanfang kopieren'
+  }
+ }
+ function reviewSentence(sentence){
+  const draft=moneyDraft(sentence)
+  open()
+  $('moneyHeading').textContent='Buchung prüfen'
+  $('voiceReview').hidden=false
+  $('voiceReview').textContent='„'+sentence+'“'
+  $('moneyTitle').value=draft.title
+  $('amount').value=draft.amount
+  $('moneyDay').value=draft.day
+  $('category').value=draft.category
+  kind.value=draft.kind
+  options()
+  if(!draft.amount)$('accessNote').textContent='Bitte den Betrag für die gemeinsame Haushaltskasse ergänzen.'
+ }
+ $('voiceForm').onsubmit=e=>{
+  e.preventDefault()
+  const sentence=$('spokenMoney').value.trim()
+  if(sentence)reviewSentence(sentence)
+ }
+ readMoneyLink=async()=>{
+  if(!location.hash.startsWith(prefix))return
+  const raw=location.hash.slice(prefix.length)
+  history.replaceState(null,'',location.pathname+location.search)
+  let sentence
+  try{sentence=decodeURIComponent(raw.replaceAll('+',' ')).trim()}
+  catch{return alert('Bitte die URL-Codierung im Kurzbefehl prüfen.')}
+  if(!sentence||sentence.length>250)return alert('Bitte eine kurze Buchung mit Betrag und Euro diktieren.')
+  if(document.querySelector('dialog[open]'))return alert('Schließe zuerst das offene Fenster und starte den Kurzbefehl erneut.')
+  month=monthOf(today())
+  navigate('money')
+  $('spokenMoney').value=sentence
+  await load()
+  if(view==='money'&&!$('moneyContent').hidden&&!document.querySelector('dialog[open]'))reviewSentence(sentence)
+ }
+ window.addEventListener('hashchange',readMoneyLink)
  setupReceipt(result=>{
   open()
   $('moneyHeading').textContent='Ausgabe prüfen'

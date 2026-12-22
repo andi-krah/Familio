@@ -1,6 +1,6 @@
 <!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#392D8B"><meta name="apple-mobile-web-app-title" content="Familio"><link rel="apple-touch-icon" sizes="180x180" href="familio-180.png"><title>Familio · Familienplaner</title>
-<link rel="manifest" href="manifest.webmanifest?v=familio1"><link rel="icon" href="familio-192.png"><link rel="stylesheet" href="style.css?v=093"><script type="module" src="app.js?v=094"></script></head>
+<link rel="manifest" href="manifest.webmanifest?v=familio1"><link rel="icon" href="familio-192.png"><link rel="stylesheet" href="style.css?v=093"><script type="module" src="app.js?v=095"></script></head>
 <body><main><header><img src="familio-192.png" width="44" alt=""><b>Familio</b><button hidden id="settings">Einstellungen</button></header>
 <section id="login"><small>FAMILIENKALENDER</small><h1>Schön, dass du da bist.</h1><p>Termine, Aufgaben und Einkäufe für die ganze Familie.</p>
 <form id="auth"><label>E-Mail<input type="email" id="email" autocomplete="username" required></label><label>Passwort<input type="password" id="pass" autocomplete="current-password" required></label><button class="primary">Anmelden</button></form>
@@ -23,6 +23,19 @@
 <div class="panel" id="balance"></div>
 <button class="primary" id="addMoney">+ Eintrag hinzufügen</button>
 <button id="receiptStart" class="basket">Kassenbon scannen</button>
+<details class="panel" id="moneySiri"><summary>Siri · Haushaltskasse</summary>
+<p>Teste einen Satz wie „Gestern 35,90 Euro bei Lidl ausgegeben“ oder „2.500 Euro Gehalt erhalten“.</p>
+<form id="voiceForm"><label>Buchung<input id="spokenMoney" required maxlength="250" placeholder="35 Euro bei Lidl"></label>
+<button>Entwurf prüfen</button></form>
+<h2>Kurzbefehl einrichten</h2>
+<ol><li>Erstelle in Kurzbefehle „Familio Kasse“.</li>
+<li>Füge „Text diktieren“ hinzu und wähle Deutsch.</li>
+<li>Kodiere das Diktat mit „URL codieren“.</li>
+<li>Füge die Aktion „URL“ hinzu. Kopiere den Linkanfang unten hinein und setze direkt dahinter die Variable mit dem codierten Text.</li>
+<li>Füge „URLs öffnen“ hinzu.</li></ol>
+<label>Linkanfang<input id="voiceUrl" readonly></label>
+<button type="button" id="copyVoice">Linkanfang kopieren</button>
+<p>Der Satz wird im Link übergeben. Prüfe den Entwurf vor dem Speichern.</p></details>
 <details class="panel" id="stats"><summary>Ausgaben &amp; Monatsvergleich</summary><div id="breakdown"></div></details>
 <div id="limits"></div>
 <div class="bar"><h2>Buchungen</h2><button id="reloadMoney">Aktualisieren</button></div>
@@ -42,6 +55,7 @@
 <dialog id="moneyDlg">
 <div class="row"><h2 id="moneyHeading"></h2><button class="close">Schließen</button></div>
 <details id="receiptReview" hidden><summary>Bontext anzeigen</summary><pre id="receiptText"></pre></details>
+<p hidden id="voiceReview"></p>
 <form id="moneyForm">
 <p id="accessNote">Alle mit der Rolle „Planen“ können diesen Eintrag sehen und bearbeiten.</p>
 <label>Art<select id="kind"><option>Ausgabe</option><option>Einnahme</option><option>Fixkosten</option><option>Rücklage</option><option>Budget</option><option>Sparziel</option></select></label>
