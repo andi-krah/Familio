@@ -193,8 +193,8 @@ button.basket{justify-content:center}button.basket:disabled{background:var(--sof
 #ingredientRows input:first-child{grid-column:span 2}#ingredientRows :is(input,select){min-width:0;margin:0;padding:9px}
 #rPhoto,#mealInfo img{width:100%;max-height:210px;object-fit:cover;border-radius:16px}
 #mealInfo{white-space:pre-line;overflow-wrap:anywhere;font-size:15px}
-#checks label{display:flex;align-items:center;gap:12px;overflow-wrap:anywhere;margin:0;border-bottom:1px solid var(--line);min-height:44px}
-#checks input{width:20px;min-height:20px;margin:0;accent-color:var(--accent)}
+#planChecks label,#checks label{display:flex;align-items:center;gap:12px;overflow-wrap:anywhere;margin:0;border-bottom:1px solid var(--line);min-height:44px}
+#planChecks input,#checks input{width:20px;min-height:20px;margin:0;accent-color:var(--accent)}
 #transfer,#recipeForm button.primary,#mealForm button.primary{width:100%;margin:16px 0 8px}#eraseMeal,#eraseRecipe{width:100%;color:var(--ink)}
 #basketDlg{overflow:hidden}#basketDlg[open]{display:flex;flex-direction:column}#checks{overflow-y:auto;min-height:0;overscroll-behavior:contain}
 #basketDlg>.row button{flex:1}#basketDlg>.row:first-child button{flex:none}
@@ -246,3 +246,8 @@ button.basket{justify-content:center}button.basket:disabled{background:var(--sof
 #cutPhoto{max-width:100%;max-height:180px;border-radius:12px}
 #scanHelp,#cutBox p{font-size:15px;line-height:1.45}
 #scanStatus.review{color:inherit;background:transparent;border:2px solid #d59d3b}
+
+#planRecipe{width:100%;margin-bottom:14px}
+#planChecks input{flex:0 0 20px}
+#selectionNote{font-size:14px}
+#planShop .row{flex-wrap:wrap}

@@ -208,7 +208,8 @@ function initFood(){
   try{await fn()}catch(e){alert(e.code==='23505'?'Diese Mahlzeit ist schon geplant.':e.code==='23503'?'Das Rezept ist noch im Essensplan verknüpft.':e.message||'Verbindung prüfen.');await loadFood()}
   finally{pending=false}
  }
- async function save(isRecipe,prev,data){
+ async function save(isRecipe,prev,data,shopping=null){
+  let saved
   const table=isRecipe?'rezepte':'essensplan'
   if(demo){
    const all=isRecipe?recipes:meals
@@ -217,14 +218,30 @@ function initFood(){
    if(data&&!isRecipe&&meals.some(m=>m.id!==prev?.id&&m.tag===data.tag&&m.mahlzeit===data.mahlzeit))throw {code:'23505'}
    if(!data)all.splice(all.indexOf(prev),1)
    else if(prev)Object.assign(prev,data)
-   else all.push({...data,id:crypto.randomUUID()})
+   else {
+    saved={...data,id:crypto.randomUUID()}
+    all.push(saved)
+   }
   }else{
    const t=db.from(table)
    const op=prev?(data?t.update(data):t.delete()).eq('id',prev.id).eq('revision',prev.revision):t.insert(data)
-   if(!check(await op.select('id')).length)throw Error('Eintrag geändert. Bitte neu öffnen.')
+   saved=check(await op.select('id,revision'))[0]
+   if(!saved)throw Error('Eintrag geändert. Bitte neu öffnen.')
   }
   $(isRecipe?'recipeDlg':'mealDlg').close()
   if(!isRecipe&&data)start=monday(data.tag)
+  if(shopping){
+   $('recipeDlg').close()
+   book=false
+   if(shopping.wahl.length){
+    try{
+     await transferFood([{id:saved.id,plan:saved.revision,rezept:shopping.revision,wahl:shopping.wahl}])
+    }catch(error){
+     alert('Mahlzeit gespeichert. Einkaufsliste im Wochenplan prüfen und bei Bedarf über „Zutaten übernehmen“ erneut versuchen. '+error.message)
+    }
+    await loadItems()
+   }
+  }
   await loadFood()
  }
  // Keep an unrounded basis for each ingredient until that amount is edited.
@@ -294,6 +311,9 @@ function initFood(){
  function recipe(r){
   $("scanNote").hidden=true
   currentR=r?.id?r:null;photoTicket++;$('saveRecipe').disabled=false
+  $('planRecipe').hidden=!currentR||!writer
+  $('planRecipe').disabled=false
+  $('planRecipe').textContent='In den Wochenplan'
   $('recipeHead').textContent=currentR?'Rezept':'Neues Rezept'
   $('rTitle').value=r?.titel||'';$('rCount').value=r?.portionen||4;$('rSteps').value=r?.anleitung||''
   unit.value=r?.einheit||'portionen';updateUnit()
@@ -331,21 +351,67 @@ function initFood(){
  }
  $('eraseRecipe').onclick=()=>{if(confirm('Rezept löschen?'))perform(()=>save(true,currentR,null))}
  for(const s of slots)$('mSlot').add(new Option(s,s))
+ let directRecipe=null
+ function markEdited(){
+  $('planRecipe').disabled=true
+  $('planRecipe').textContent='Vor dem Einplanen Änderungen speichern'
+ }
+ $('recipeForm').oninput=markEdited
+ $('recipeForm').addEventListener('click',e=>{
+  if(e.target.matches('#moreFood,#noPhoto,#rPlus,#rMinus,#ingredientRows button'))markEdited()
+ })
+ $('planRecipe').onclick=()=>{
+  const day=start<=today()&&today()<=shift(start,6)?today():start
+  const slot=['Abendessen','Mittagessen','Frühstück'].find(s=>!meals.some(m=>m.tag===day&&m.mahlzeit===s))
+  meal(null,day,slot||'Abendessen',currentR)
+ }
+ const selectedFood=()=>Array.from($('planChecks').querySelectorAll('input:checked'),c=>Number(c.value))
+ function updateSelection(){
+  const n=selectedFood().length
+  $('toggleFood').textContent=n===directRecipe.zutaten.length?'Alle abwählen':'Alle wählen'
+  $('selectionNote').textContent=n?n+' von '+directRecipe.zutaten.length+' ausgewählt. Danach gilt die Mahlzeit als übertragen.':'Nur die Mahlzeit wird geplant. Wähle aus, was du einkaufen möchtest.'
+  $('saveMeal').textContent=n?'Einplanen und Einkauf ergänzen':'Einplanen'
+ }
+ $('planChecks').onchange=updateSelection
+ $('toggleFood').onclick=()=>{
+  const select=selectedFood().length!==directRecipe.zutaten.length
+  for(const c of $('planChecks').querySelectorAll('input'))c.checked=select
+  updateSelection()
+ }
  function previewMeal(){
-  const r=recipes.find(x=>x.id===$('mRecipe').value),box=$('mealInfo')
+  const r=directRecipe||recipes.find(x=>x.id===$('mRecipe').value),box=$('mealInfo')
   $('mUnit').textContent=pieces(r)?'Stückzahl':'Portionen'
   $('mCount').max=pieces(r)?'9999':'24'
   $('ownMeal').hidden=!!r;$('mTitle').required=!r;box.replaceChildren()
   if(!r)return
+  if(directRecipe){
+   const selected=selectedFood()
+   $('planChecks').replaceChildren()
+   r.zutaten.forEach((z,i)=>{
+    const label=element('label',''),input=element('input','')
+    input.type='checkbox'
+    input.value=i
+    input.checked=selected.includes(i)
+    label.append(input,$('mCount').validity.valid?line(z,{portionen:+$('mCount').value},r):z[0])
+    $('planChecks').append(label)
+   })
+   updateSelection()
+   return
+  }
   if(r.bild){const img=element('img','');img.alt='';img.src=r.bild;box.append(img)}
   if($('mCount').validity.valid)box.append(element('p',r.zutaten.map(z=>line(z,{portionen:+$('mCount').value},r)).join('\n')))
   box.append(r.anleitung)
  }
- function meal(m,d,s){
+ function meal(m,d,s,source=null){
+  directRecipe=source
+  $('planShop').hidden=!source
+  $('planChecks').replaceChildren()
+  $('mRecipe').disabled=!!source||!writer
+  $('saveMeal').textContent='Plan speichern'
   currentM=m;$('mDay').value=d;$('mSlot').value=s;$('mTitle').value=m?.titel||''
   $('mRecipe').replaceChildren(new Option('Eigenes Gericht',''))
-  for(const r of recipes)$('mRecipe').add(new Option(r.titel,r.id))
-  $('mRecipe').value=m?.rezept||'';$('mCount').value=m?.portionen||4
+  for(const r of source?[source]:recipes)$('mRecipe').add(new Option(r.titel,r.id))
+  $('mRecipe').value=source?.id||m?.rezept||'';$('mCount').value=source?.portionen||m?.portionen||4
   $('eraseMeal').hidden=!m||!writer;$('mNote').textContent=m?.uebertragen?'Bereits übertragen. Änderungen lassen die Einkaufsliste unverändert.':''
   previewMeal();$('mealDlg').showModal();$('mealDlg').scrollTop=0
  }
@@ -358,24 +424,12 @@ function initFood(){
   e.preventDefault()
   const rezept=$('mRecipe').value||null,titel=rezept?recipes.find(r=>r.id===rezept)?.titel:$('mTitle').value.trim()
   if(!titel)return alert('Bitte Gericht wählen oder eintragen.')
-  perform(()=>save(false,currentM,{tag:$('mDay').value,mahlzeit:$('mSlot').value,titel,einheit:recipes.find(r=>r.id===rezept)?.einheit||'portionen',portionen:+$('mCount').value,rezept}))
+  if(directRecipe&&dish({rezept})?.revision!==directRecipe.revision)return alert('Rezept geändert. Bitte erneut öffnen.')
+  const shopping=directRecipe?{revision:directRecipe.revision,wahl:selectedFood()}:null
+  perform(()=>save(false,currentM,{tag:$('mDay').value,mahlzeit:$('mSlot').value,titel,einheit:recipes.find(r=>r.id===rezept)?.einheit||'portionen',portionen:+$('mCount').value,rezept},shopping))
  }
  $('eraseMeal').onclick=()=>{if(confirm('Mahlzeit entfernen? Die Einkaufsliste bleibt unverändert.'))perform(()=>save(false,currentM,null))}
- function basket(todo){
-  for(const on of [true,false])$(on?'allFood':'noneFood').onclick=()=>$('checks').querySelectorAll('input').forEach(c=>c.checked=on)
-  $('checks').replaceChildren()
-  const groups=todo.sort((a,b)=>a.tag.localeCompare(b.tag)||slots.indexOf(a.mahlzeit)-slots.indexOf(b.mahlzeit)).map(m=>{
-   const r=dish(m)
-   $('checks').append(element('h2',short(m.tag)+' · '+r.titel))
-   const inputs=r.zutaten.map(z=>{
-    const l=element('label',''),c=element('input','');c.type='checkbox';c.checked=true;l.append(c,line(z,m,r));$('checks').append(l);return c
-   })
-   return {m,r,inputs}
-  })
-  $('basketDlg').showModal();$('basketDlg').scrollTop=0
-  $('transfer').onclick=()=>perform(async()=>{
-   const auswahl=groups.map(({m,r,inputs})=>({id:m.id,plan:m.revision,rezept:r.revision,wahl:inputs.flatMap((c,i)=>c.checked?[i]:[])})).filter(x=>x.wahl.length)
-   if(!auswahl.length)return alert('Bitte mindestens eine Zutat auswählen.')
+ async function transferFood(auswahl){
    if(demo){
     const copy=items.map(x=>({...x}))
     for(const a of auswahl){
@@ -393,6 +447,23 @@ function initFood(){
     }
     items=copy;for(const a of auswahl)meals.find(m=>m.id===a.id).uebertragen=true
    }else check(await db.rpc('plan_einkauf',{auswahl}))
+ }
+ function basket(todo){
+  for(const on of [true,false])$(on?'allFood':'noneFood').onclick=()=>$('checks').querySelectorAll('input').forEach(c=>c.checked=on)
+  $('checks').replaceChildren()
+  const groups=todo.sort((a,b)=>a.tag.localeCompare(b.tag)||slots.indexOf(a.mahlzeit)-slots.indexOf(b.mahlzeit)).map(m=>{
+   const r=dish(m)
+   $('checks').append(element('h2',short(m.tag)+' · '+r.titel))
+   const inputs=r.zutaten.map(z=>{
+    const l=element('label',''),c=element('input','');c.type='checkbox';c.checked=true;l.append(c,line(z,m,r));$('checks').append(l);return c
+   })
+   return {m,r,inputs}
+  })
+  $('basketDlg').showModal();$('basketDlg').scrollTop=0
+  $('transfer').onclick=()=>perform(async()=>{
+   const auswahl=groups.map(({m,r,inputs})=>({id:m.id,plan:m.revision,rezept:r.revision,wahl:inputs.flatMap((c,i)=>c.checked?[i]:[])})).filter(x=>x.wahl.length)
+   if(!auswahl.length)return alert('Bitte mindestens eine Zutat auswählen.')
+   await transferFood(auswahl)
    $('basketDlg').close();await Promise.all([loadItems(),loadFood()]);navigate('shop')
   })
  }
