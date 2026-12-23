@@ -1018,7 +1018,7 @@ function initFinance(){
  const dialog=$('moneyDlg')
  const kind=$('kind')
  const repeat=$('repeatMoney')
- const columns='id,gemeinsam,art,titel,kategorie,cent,tag,intervall,ende,revision,pausen,konto_id'
+ const columns='id,gemeinsam,art,titel,kategorie,cent,tag,intervall,ende,revision,pausen,konto_id,bon_artikel,mit_foto'
  function occurrence(row,target){
   const delta=monthIndex(target)-monthIndex(row.tag)
   if(delta<0||delta>0&&(!row.intervall||delta%row.intervall))return null
@@ -1408,7 +1408,7 @@ function initFinance(){
   entries.replaceChildren()
   for(const r of list){
    if(r.art==='Budget')continue
-   const info=[fmt(new Date(r.date),{day:'2-digit',month:'2-digit'}),r.art,r.kategorie,affects(r.art)&&accounts.length?accountName(r.konto_id):null,intervals[r.intervall]]
+   const info=[fmt(new Date(r.date),{day:'2-digit',month:'2-digit'}),r.art,r.kategorie,r.bon_artikel?'Beleg':null,affects(r.art)&&accounts.length?accountName(r.konto_id):null,intervals[r.intervall]]
    entries.append(line(r.titel,euro(r.art==='Einnahme'?r.cent:-r.cent),info.filter(Boolean).join(' · '),r))
   }
   if(!entries.childElementCount)entries.append(element('p','Für diesen Monat gibt es noch keine Buchungen.'))
@@ -1532,7 +1532,7 @@ function initFinance(){
    $('moneyError').textContent=''
    $('moneyContent').hidden=false
   }catch{
-   if(ticket===request)$('moneyError').textContent='Finanzen konnten nicht geladen werden. Verbindung und SQL-Update für Konten (0.9.10) prüfen. Öffne die Haushaltskasse erneut.'
+   if(ticket===request)$('moneyError').textContent='Finanzen konnten nicht geladen werden. Verbindung und SQL-Update für Belege (0.9.11) prüfen. Öffne die Haushaltskasse erneut.'
   }
  }
  function options(){
@@ -1554,7 +1554,87 @@ function initFinance(){
   })[kind.value]||''
   $('seriesNote').textContent=editing?.intervall?'Ändern und Löschen betrifft die ganze Serie. Über das Enddatum kannst du künftige Wiederholungen stoppen.':''
  }
+ let scanPhoto='',savedBon,bonToken=0
+ const bonList=$('bonList')
+ function bonRow(name='',cent=null){
+  if(bonList.childElementCount>=200)return alert('Maximal 200 Artikel pro Beleg.')
+  const box=element('div','','bonItem')
+  const field=(title,value)=>{
+   const input=document.createElement('input')
+   input.type='text'
+   input.placeholder=title
+   input.setAttribute('aria-label',title)
+   input.value=value
+   input.required=true
+   box.append(input)
+   return input
+  }
+  field('Artikel',name).maxLength=100
+  const price=field('Preis in €',cent===null?'':(cent/100).toFixed(2).replace('.',','))
+  price.maxLength=11
+  const del=element('button','×')
+  del.type='button'
+  del.setAttribute('aria-label','Artikel entfernen')
+  del.onclick=()=>{box.remove();checkBon()}
+  box.append(del)
+  bonList.append(box)
+ }
+ function readBon(){
+  return Array.from(bonList.children,box=>{
+   const [label,price]=box.querySelectorAll('input')
+   const raw=price.value.trim()
+   return {name:label.value.trim(),cent:/^-?\d{1,7}([.,]\d{1,2})?$/.test(raw)?Math.round(Number(raw.replace(',','.'))*100):NaN}
+  })
+ }
+ function checkBon(){
+  if($('bonPanel').hidden)return
+  const items=readBon()
+  const sum=items.reduce((s,i)=>s+i.cent,0)
+  const total=Math.round(Number($('amount').value.replace(',','.'))*100)
+  $('bonCount').textContent=items.length+' Artikel · bearbeiten'
+  const difference=total-sum
+  const note=$('bonSum')
+  note.classList.toggle('warning',!items.length||!Number.isFinite(difference)||difference!==0)
+  note.textContent=!items.length?'Keine Artikel erfasst. Du kannst sie ergänzen oder nur den Gesamtbetrag buchen.':
+   !Number.isFinite(difference)?'Bitte Preise und Betrag prüfen.':'Artikelsumme '+euro(sum)+(difference?' · Abweichung '+euro(Math.abs(difference)):' · stimmt mit dem Betrag überein')
+  const day=$('moneyDay').value
+  const found=day&&total>0&&forMonth(monthOf(day)).find(r=>r.id!==draftId&&r.date===day&&r.cent===total&&['Ausgabe','Fixkosten'].includes(r.art))
+  $('bonDupe').textContent=found?'Möglicher Doppelbeleg · '+found.titel+' wurde am '+shortDate(day)+' mit '+euro(total)+' erfasst.':''
+ }
+ function setBon(row,scan){
+  bonToken++
+  savedBon=row
+  scanPhoto=scan?.photo||''
+  const enabled=!!(scan||row?.bon_artikel||row?.mit_foto)
+  $('bonPanel').hidden=!enabled
+  $('bonPreview').open=false
+  $('bonPreview').hidden=$('bonConsent').hidden=!(scanPhoto||row?.mit_foto)
+  $('keepBon').checked=!!row?.mit_foto
+  $('bonStatus').textContent=''
+  $('bonImage').removeAttribute('src')
+  if(scanPhoto)$('bonImage').src=scanPhoto
+  bonList.replaceChildren()
+  $('bonLines').open=false
+  for(const item of scan?.items||row?.bon_artikel||[])bonRow(item.name,item.cent)
+  if(enabled)checkBon()
+ }
+ $('bonPreview').ontoggle=async()=>{
+  const row=savedBon,token=bonToken
+  if(!$('bonPreview').open||!row?.mit_foto||$('bonImage').hasAttribute('src'))return
+  $('bonStatus').textContent='Foto wird geladen …'
+  try{
+   const src=demo?row.bon_foto:check(await db.from('finanzen').select('bon_foto').eq('id',row.id).eq('revision',row.revision).single()).bon_foto
+   if(token!==bonToken)return
+   if(!src?.startsWith('data:image/jpeg;base64,'))throw Error()
+   $('bonImage').src=src
+   $('bonStatus').textContent=''
+  }catch{if(token===bonToken)$('bonStatus').textContent='Foto konnte nicht geladen werden. Bitte aktualisieren.'}
+ }
+ $('bonAdd').onclick=()=>{bonRow();checkBon();bonList.lastElementChild?.firstChild.focus()}
+ for(const id of ['bonList','moneyDay','amount'])$(id).addEventListener('input',checkBon)
+ dialog.addEventListener('close',()=>{if(!dialog.open)setBon(null,null)})
  function open(row=null){
+  $('accessNote').textContent='Alle mit der Rolle „Planen“ können diesen Eintrag sehen und bearbeiten.'
   $('receiptReview').hidden=true
   $('receiptReview').open=false
   $('receiptText').textContent=''
@@ -1574,6 +1654,7 @@ function initFinance(){
   $('moneyEnd').value=row?.ende||''
   $('pauseRows').replaceChildren()
   for(const pause of row?.pausen||[])addPause(pause.von,pause.bis)
+  setBon(row,null)
   $('deleteMoney').hidden=!row
   options()
   dialog.showModal()
@@ -1598,6 +1679,17 @@ function initFinance(){
   }else{
    if(!data.titel||!data.kategorie)return alert('Bitte Bezeichnung und Kategorie eingeben.')
    if(!/^\d{1,7}([.,]\d{1,2})?$/.test(amount)||data.cent<1)return alert('Bitte einen positiven Betrag eingeben, z. B. 35,90.')
+  }
+  if(!remove&&!$('bonPanel').hidden){
+   checkBon()
+   const items=readBon()
+   if(items.some(i=>!i.name||!Number.isFinite(i.cent)))return alert('Bitte die Artikelnamen und Preise prüfen.')
+   if($('bonDupe').textContent&&!confirm($('bonDupe').textContent+' Trotzdem speichern?'))return
+   if(items.length&&items.reduce((n,i)=>n+i.cent,0)!==data.cent&&!confirm('Die Artikelsumme weicht ab. Trotzdem den eingegebenen Gesamtbetrag buchen?'))return
+   data.bon_artikel=items
+   if(!$('keepBon').checked)data.bon_foto=null
+   else if(scanPhoto)data.bon_foto=scanPhoto
+   if(demo)data.mit_foto=$('keepBon').checked
   }
   busy=true
   $('saveMoney').disabled=$('deleteMoney').disabled=dialog.querySelector('.close').disabled=true
@@ -1695,6 +1787,7 @@ function initFinance(){
   $('amount').value=result.amount
   $('moneyDay').value=result.date
   $('category').value=result.category
+  setBon(null,result)
   options()
   $('accessNote').textContent='Prüfe die erkannten Angaben und ergänze leere Felder. Speichern übernimmt die Ausgabe in die gemeinsame Haushaltskasse.'
  })
@@ -1723,13 +1816,56 @@ function initFinance(){
  return readMoneyLink
 }
 
+function bonItems(lines){
+ const result=[]
+ let fuel='',pending=''
+ for(const raw of lines){
+  const line=raw.replace(/^[*#\s]+|[*#\s]+$/g,'').trim()
+  if(/^(?:gesamt|summe|endsumme|endbetrag|total|zu zahlen|zahlbetrag|betrag\s*:|kundenbeleg|kartenzahlung|visa\b|mastercard\b)/i.test(line))break
+  if(/zwischen.?summe|mwst|ust\d|steuer|netto|brutto|rückgeld|gegeben|barzahlung|\bpro liter|\d+\s*%\s*(?:ust|mwst)/i.test(line))continue
+  if(/zapfpunkt|zapfsäule/i.test(line)){
+   fuel=line.split(/zapfpunkt|zapfsäule/i)[0].trim()
+   continue
+  }
+  if(/^[\d\s.,]+[x×*]\s*\d+[.,]\d{2}$/i.test(line))continue
+  const m=line.match(/^(.*?)\s*(?:EUR|€)?\s*(-?\s*(?:\d{1,3}(?:\.\d{3})+|\d{1,7})[.,]\d{2})(-?)\s*(?:EUR|€)?\s*[A-D]?$/i)
+  if(!m){
+   pending=/^[\p{L}][\p{L}\d .&-]{2,65}$/u.test(line)?line:''
+   continue
+  }
+  let name=m[1].trim()||pending
+  pending=''
+  if(fuel&&/liter|\bl\b/i.test(name)){name=fuel+' · '+name;fuel=''}
+  if(!/\p{L}/u.test(name)||/^(?:bar\b|ec\b|tel\b|datum|steuer|wechselgeld|karte\b|ersparnis|zahlart|girocard|gegeben)|\d\s*[x×*]$/i.test(name))continue
+  let cent=Number(m[2].replace(/[.,\s]/g,''))
+  if(m[3]||/rabatt|coupon/i.test(name))cent=-Math.abs(cent)
+  result.push({name:name.slice(0,100),cent})
+  if(result.length>=200)break
+ }
+ return result
+}
+function bonPhoto(canvas){
+ const small=document.createElement('canvas')
+ for(const [size,q] of [[1900,.82],[1550,.70],[1100,.60],[750,.5]]){
+  const scale=Math.min(1,size/Math.max(canvas.width,canvas.height))
+  small.width=Math.max(1,Math.round(canvas.width*scale))
+  small.height=Math.max(1,Math.round(canvas.height*scale))
+  small.getContext('2d').drawImage(canvas,0,0,small.width,small.height)
+  const src=small.toDataURL('image/jpeg',q)
+  if(src.startsWith('data:image/jpeg;base64,')&&src.length<=900000)return src
+ }
+ return ''
+}
 function parseReceipt(lines){
  const text=lines.join('\n')
  const header=lines.slice(0,6).join(' ')
- const store=header.match(/\b(ALDI(?: NORD| SÜD)?|LIDL|REWE|EDEKA|PENNY|NETTO|KAUFLAND|MARKTKAUF|FAMILA|ROSSMANN|DM|MÜLLER|ARAL|SHELL)\b/i)?.[0]
+ const store=/krimphoff.*schulte/i.test(header)?'Krimphoff & Schulte':header.match(/\b(ALDI(?: NORD| SÜD)?|LIDL|REWE|EDEKA|PENNY|NETTO|KAUFLAND|MARKTKAUF|FAMILA|ROSSMANN|DM|MÜLLER|ARAL|SHELL|JET|ESSO|TOTALENERGIES|AVIA|BUDNI|GLOBUS|NORMA|KODI|OBI|BAUHAUS|HORNBACH|IKEA)\b/i)?.[0]
  const title=store||lines.slice(0,3).find(l=>/^[\p{L} &.'-]{3,80}$/u.test(l)&&!/kassenbon|quittung|willkommen|beleg|rechnung/i.test(l))||''
  let category=''
  if(store)category=/^(aral|shell)$/i.test(store)?'Mobilität':/^(rossmann|dm|müller)$/i.test(store)?'Drogerie':'Lebensmittel'
+ if(/zapfpunkt|zapfsäule|super e10|diesel.*liter/i.test(text)||/^(jet|esso|totalenergies|avia|krimphoff)/i.test(store||''))category='Mobilität'
+ if(/^(obi|bauhaus|hornbach|ikea|kodi)$/i.test(store||''))category='Wohnen'
+ if(/^budni$/i.test(store||''))category='Drogerie'
  let date=''
  for(const match of text.matchAll(/\b(\d{1,2})[./-](\d{1,2})[./-](20\d\d|\d\d)\b/g)){
   const day=match[1].padStart(2,'0'),month=match[2].padStart(2,'0')
@@ -1751,7 +1887,7 @@ function parseReceipt(lines){
  // A card receipt can show only a partial payment.
  const amounts=totals.size?totals:fallback
  const amount=amounts.size===1?[...amounts][0]:''
- return {text,title,category,date,amount}
+ return {text,title,category,date,amount,items:bonItems(lines)}
 }
 
 function setupReceipt(review){
@@ -1796,6 +1932,7 @@ function setupReceipt(review){
      status.textContent='Kein Datum oder Endbetrag erkannt. Fotografiere den unteren Bonabschnitt erneut oder erfasse die Ausgabe von Hand.'
      return
     }
+    result.photo=bonPhoto(canvas)
     dlg.close()
     review(result)
    }catch{

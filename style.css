@@ -349,3 +349,17 @@ button.moneyLine{width:100%;background:var(--paper);padding:14px;text-align:left
 #bankDialog input,#bankDialog select,#bankRemove{width:100%;min-width:0}
 #bankRemove{margin-top:10px}
 #bankDialog #bankError{color:var(--ink);font-weight:600}
+#bonPanel{margin:16px 0;padding:14px;background:var(--bg);border-radius:16px}
+#bonPanel h3{margin:0 0 8px}
+#bonPanel summary{color:var(--brand);cursor:pointer;font-weight:650;padding:9px 0}
+#bonImage{display:block;width:100%;height:auto}
+#bonImage:not([src]),#bonPanel p:empty{display:none}
+#bonConsent{display:flex;align-items:center;gap:10px;font-size:14px}
+#bonPanel #keepBon{width:21px;height:21px;min-height:0;flex-shrink:0;accent-color:var(--accent)}
+#bonPanel .bonItem{display:grid;grid-template-columns:minmax(0,1fr) minmax(74px,26%) 40px;gap:5px;margin-bottom:8px;align-items:center}
+#bonPanel .bonItem>*{padding:7px;margin:0}
+#bonPanel input[type=text]{background:var(--paper);border:1px solid var(--line)}
+#bonPanel .warning,#bonDupe{border-left:3px solid var(--dot);padding-left:9px;color:var(--ink)}
+#bonPanel #bonSum:empty{display:none}
+#bonSum{font-weight:600;color:var(--deep)}
+#bonAdd{width:100%}
