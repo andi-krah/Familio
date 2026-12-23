@@ -107,7 +107,7 @@ async function deactivate(){
 $('disable').onclick=async()=>{try{await deactivate();await pushState();pushMessage('Erinnerungen auf diesem Gerät deaktiviert.')}catch(e){pushMessage(e.message)}}
 
 // Startseite und Einkauf
-let items=[], itemId=null, view='start', shopTicket=0, shopError='', busy=false
+let items=[], itemId=null, itemRev=null, view='start', shopTicket=0, shopError='', busy=false
 const categories=[
  ['Obst & Gemüse',/apfel|äpfel|banan|tomat|gurke|kartoffel|zwiebel|salat|paprika|beere|birne|karott|möhre|avocado|traube|zitrone|brokkoli/i],
  ['Kühlregal',/milch|jogh?urt|käse|butter|quark|sahne|skyr|eier|wurst|fleisch|lachs|schinken|tofu|mozzarella/i],
@@ -118,7 +118,13 @@ const categories=[
  ['Vorrat',/reis|nudel|pasta|mehl|honig|müsli|zucker|öl|salz|haferflocken|linsen|konserve|spaghetti/i],
  ['Sonstiges',/.*/]
 ]
-const category=x=>x.gruppe&&x.gruppe!=='Automatisch'?x.gruppe:categories.find(([,r])=>r.test(x.produkt))[0]
+// Zusammengesetzte Wörter, die sonst in der falschen Gruppe landen, zuerst prüfen.
+const special=[
+ ['Getränke',/saft\b|säfte|schorle|limonade|eistee|bier\b|\bwein\b|rotwein|weißwein/i],
+ ['Vorrat',/tomatenmark|passierte|keks|chips|schokolade|marmelade/i],
+ ['Haushalt',/spülmaschine|klopapier|toilettenpapier/i]
+]
+const category=x=>x.gruppe&&x.gruppe!=='Automatisch'?x.gruppe:(special.find(([,r])=>r.test(x.produkt))||categories.find(([,r])=>r.test(x.produkt)))[0]
 for(const name of ['Automatisch',...categories.map(c=>c[0])])$('group').add(new Option(name,name))
 let loadFood=async()=>{}
 function initFood(){
@@ -613,7 +619,7 @@ async function taskWrite(action,t){
    if(demo){
     if(t)Object.assign(t,data)
     else tasks.push(...rows.map(x=>({...x,id:crypto.randomUUID(),erledigt:false})))
-   }else if(t)check(await db.from('aufgaben').update(data).eq('id',t.id).select().single())
+   }else if(t)check(await db.from('aufgaben').update(data).eq('id',t.id).eq('revision',t.revision).select().single())
    else check(await db.from('aufgaben').insert(rows))
    if(!t){taskMode='open';$('taskFilter').value=''}
   }else if(action==='toggle'){
@@ -622,10 +628,10 @@ async function taskWrite(action,t){
   }else{
    if(!confirm('Diese Aufgabe für alle löschen?'))return
    if(demo)tasks=tasks.filter(x=>x.id!==t.id)
-   else check(await db.from('aufgaben').delete().eq('id',t.id).select().single())
+   else check(await db.from('aufgaben').delete().eq('id',t.id).eq('revision',t.revision).select().single())
   }
   if(action!=='toggle')$('taskDialog').close()
- }catch(e){alert('Änderung fehlgeschlagen. '+e.message)}
+ }catch(e){alert(e.code==='PGRST116'?'Die Aufgabe wurde inzwischen geändert oder gelöscht. Bitte schließe das Fenster und öffne sie neu.':'Änderung fehlgeschlagen. '+e.message)}
  finally{taskBusy=false;await loadTasks()}
 }
 $('taskForm').onsubmit=e=>{e.preventDefault();taskWrite('save',taskEdit)}
@@ -753,6 +759,7 @@ async function syncOffline(list){
 }
 function productForm(x){
  itemId=x?.id||null
+ itemRev=x?.revision
  $('itemHeading').textContent=x?'Produkt bearbeiten':'Neues Produkt'
  $('productName').value=x?.produkt||$('quickName').value
  $('itemAmount').value=x?.menge||''
@@ -781,6 +788,7 @@ async function saveItem(action,x){
    }else{
     const t=db.from('einkauf')
     let q=action==='delete'?t.delete().eq('id',x.id):x.id?t.update(data).eq('id',x.id):t.insert(data)
+    if(action!=='toggle'&&x.id)q=q.eq('revision',x.revision)
     if(action==='toggle')q=q.eq('erledigt',x.erledigt)
     check(await q.select().single())
    }
@@ -798,12 +806,12 @@ $('quick').onsubmit=async e=>{
 $('itemForm').onsubmit=async e=>{
  e.preventDefault();const produkt=$('productName').value.trim()
  if(!produkt)return alert('Bitte gib einen Produktnamen ein.')
- if(await saveItem('save',{id:itemId,produkt,menge:$('itemAmount').value.trim(),gruppe:$('group').value})){
+ if(await saveItem('save',{id:itemId,revision:itemRev,produkt,menge:$('itemAmount').value.trim(),gruppe:$('group').value})){
   if(!itemId)$('quickName').value=''
   $('product').close()
  }
 }
-$('dropItem').onclick=async()=>{if(confirm('Produkt löschen?')&&await saveItem('delete',{id:itemId}))$('product').close()}
+$('dropItem').onclick=async()=>{if(confirm('Produkt löschen?')&&await saveItem('delete',{id:itemId,revision:itemRev}))$('product').close()}
 $('clearDone').onclick=()=>saveItem('clear')
 function forgetCode(){$('shoppingCode').value='';$('codeBox').hidden=true}
 for(const btn of ['newCode','removeCode'])$(btn).onclick=async()=>{
