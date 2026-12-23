@@ -955,6 +955,25 @@ function openStart(){
 }
 
 function show(day){selected=day;render()}
+// Suche in Titel, Ort und Person: kommende Termine zuerst, dann vergangene.
+function drawSearch(){
+ const q=$('search').value.trim().toLowerCase(),box=$('hits')
+ box.replaceChildren()
+ if(q.length<2)return
+ const found=events.filter(e=>[e.titel,e.ort,personFor(e)?.name].join(' ').toLowerCase().includes(q))
+ const now=today(),next=found.filter(e=>e.tag>=now),past=found.filter(e=>e.tag<now).reverse()
+ for(const e of [...next,...past].slice(0,20)){
+  const b=element('button','','card'),info=element('div','')
+  b.style.setProperty('--dot',eventColor(e))
+  info.append(element('b',e.titel),element('span',[personFor(e)?.name||'Alle',e.ort].filter(Boolean).join(' · ')))
+  b.append(element('strong',fmt(new Date(e.tag),{day:'2-digit',month:'2-digit',year:'2-digit'})),info)
+  b.onclick=()=>{$('search').value='';filter='';show(e.tag)}
+  box.append(b)
+ }
+ if(!found.length)box.append(element('p','Kein Termin gefunden.','empty'))
+ else if(found.length>20)box.append(element('p','Weitere Treffer: Bitte genauer suchen.','empty'))
+}
+$('search').oninput=drawSearch
 function render(){
  const order=e=>e.tag+(e.ganztags?'00:00':e.zeit)
  events.sort((a,b)=>order(a).localeCompare(order(b)))
@@ -968,7 +987,7 @@ function render(){
   b.onclick=()=>{filter=p.id;render();[...$('filters').children].find(x=>x.getAttribute('aria-pressed')==='true')?.scrollIntoView({block:'nearest',inline:'nearest'})}
   $('filters').append(b)
  }
- dashboard();drawTasks()
+ dashboard();drawTasks();drawSearch()
  const first=selected.slice(0,7)+'-01', offset=(new Date(first).getUTCDay()+6)%7
  $('month').textContent=fmt(new Date(first),{month:'long',year:'numeric'})
  $('date').textContent=fmt(new Date(selected),{weekday:'short',day:'numeric',month:'short'})
