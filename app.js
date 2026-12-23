@@ -733,9 +733,23 @@ async function loadItems(){
    fresh.push(...page);if(page.length<500)break
   }
   if(ticket!==shopTicket)return
+  await syncOffline(fresh)
+  if(ticket!==shopTicket)return
   items=fresh;shopError=''
  }catch(e){if(ticket!==shopTicket)return;shopError='Einkauf konnte nicht geladen werden. Verbindung und SQL-Update 04 prüfen.'}
  drawItems()
+}
+// Offline gesetzte Haken übertragen und die offene Liste für später merken.
+async function syncOffline(list){
+ try{
+  const ticks=JSON.parse(localStorage.getItem('familio-offline-ticks'))||[]
+  if(writer&&ticks.length){
+   for(let i=0;i<ticks.length;i+=75)check(await db.from('einkauf').update({erledigt:true}).in('id',ticks.slice(i,i+75)).eq('erledigt',false))
+   for(const x of list)if(ticks.includes(x.id))x.erledigt=true
+   localStorage.removeItem('familio-offline-ticks')
+  }
+  localStorage.setItem('familio-offline-list',JSON.stringify(list.filter(x=>!x.erledigt).map(({id,produkt,menge})=>({id,produkt,menge}))))
+ }catch(e){console.warn(e)}
 }
 function productForm(x){
  itemId=x?.id||null
@@ -1061,6 +1075,7 @@ $('auth').onsubmit=async e=>{
  finally{button.disabled=false}
 }
 $('logout').onclick=async()=>{if(!demo){
+ try{localStorage.removeItem('familio-offline-list');localStorage.removeItem('familio-offline-ticks')}catch{}
  try{await deactivate()}catch{}
  try{check(await db.auth.signOut({scope:'local'}))}catch(e){return error(e)}
  }location.reload()}

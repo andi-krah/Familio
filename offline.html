@@ -1,0 +1,14 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Familio offline</title>
+<style>:root{color-scheme:light dark}body{font-family:system-ui,sans-serif;margin:0;padding:max(24px,env(safe-area-inset-top)) 20px 40px}label{display:flex;gap:14px;align-items:center;min-height:52px;border-bottom:1px solid #8884;font-size:18px}input{width:24px;height:24px}input:checked+span{text-decoration:line-through;opacity:.6}button{width:100%;min-height:50px;margin-top:24px;border:0;border-radius:25px;background:#392d8b;color:#fff;font:600 16px system-ui}</style></head><body>
+<h1>Einkauf (offline)</h1><p id="info"></p><div id="list"></div><button onclick="location.reload()">Wieder verbinden</button>
+<script>
+const read=(k)=>{try{return JSON.parse(localStorage.getItem(k))||[]}catch{return []}}
+const items=read('familio-offline-list'),ticks=new Set(read('familio-offline-ticks'))
+document.getElementById('info').textContent=items.length?'Zuletzt geladener Stand. Haken werden übertragen, sobald du Familio wieder mit Internet öffnest.':'Auf diesem Gerät ist keine offene Einkaufsliste gespeichert.'
+for(const x of items){
+ const label=document.createElement('label'),box=document.createElement('input'),text=document.createElement('span')
+ box.type='checkbox';box.checked=ticks.has(x.id);text.textContent=x.produkt+(x.menge?' · '+x.menge:'')
+ box.onchange=()=>{box.checked?ticks.add(x.id):ticks.delete(x.id);localStorage.setItem('familio-offline-ticks',JSON.stringify([...ticks]))}
+ label.append(box,text);document.getElementById('list').append(label)
+}
+</script></body></html>

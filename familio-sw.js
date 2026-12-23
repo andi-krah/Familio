@@ -1,4 +1,13 @@
-self.addEventListener('install',event=>event.waitUntil(self.skipWaiting()))
+const OFFLINE=new URL('offline.html',self.registration.scope).href
+self.addEventListener('install',event=>event.waitUntil((async()=>{
+ await (await caches.open('familio-offline-v1')).add(new Request(OFFLINE,{cache:'reload'}))
+ await self.skipWaiting()
+})()))
+// Nur beim Öffnen der App ohne Netz die Offline-Liste zeigen.
+self.addEventListener('fetch',event=>{
+ if(event.request.mode!=='navigate')return
+ event.respondWith(fetch(event.request).catch(async()=>await caches.match(OFFLINE)||Response.error()))
+})
 self.addEventListener('push',event=>{
  let test=false
  try{test=event.data.json().test===true}catch{}
