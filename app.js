@@ -8,7 +8,7 @@ const fmt=(date,options)=>new Intl.DateTimeFormat('de-DE',{...options,timeZone:'
 const iso=d=>d.toISOString().slice(0,10)
 const shift=(day,n)=>iso(new Date(Date.parse(day)+n*86400000))
 const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin'}).format(new Date())
-let selected=today(), events=[], demo=false,user,editId,writer,seq=0
+let selected=today(), events=[], demo=false,user,editId,editRev,writer,seq=0
 function element(tag,text,cls=''){
  const e=document.createElement(tag);e.className=cls;e.textContent=text;return e
 }
@@ -1072,7 +1072,7 @@ for(const id of ['generate','revoke'])$(id).onclick=async()=>{
 document.querySelectorAll('.close').forEach(b=>b.onclick=()=>b.closest('dialog').close())
 $('repeat').onchange=()=>{$('number').hidden=$('count').disabled=!Number($('repeat').value)}
 function editor(item){
- editId=item?.id;$('event').reset()
+ editId=item?.id;editRev=item?.revision;$('event').reset()
  $('heading').textContent=item?'Bearbeiten':'Neuer Termin'
  $('title').value=item?.titel||'';$('day').value=item?.tag||selected;$('time').value=item?.zeit.slice(0,5)||'12:00'
  $('place').value=item?.ort||'';$('eventKind').value=item?.art||'Familie'
@@ -1082,6 +1082,11 @@ function editor(item){
  $('series').hidden=!!item;$('remove').hidden=!item;$('repeat').onchange();$('edit').showModal()
 }
 $('add').onclick=()=>editor()
+async function termError(e){
+ if(e.code!=='PGRST116')return error(e)
+ await refresh()
+ alert('Dieser Termin wurde inzwischen geändert oder gelöscht. Deine Aktion wurde nicht gespeichert. Bitte schließe das Fenster und öffne den Termin neu.')
+}
 $('event').onsubmit=async e=>{
  e.preventDefault()
  const data={person:$('person').value||null,vorlauf:$('lead').value===''?null:Number($('lead').value),titel:$('title').value.trim(),tag:$('day').value,zeit:$('time').value,ort:$('place').value.trim(),art:$('eventKind').value}
@@ -1091,18 +1096,18 @@ $('event').onsubmit=async e=>{
  e.submitter.disabled=true
  try{
   if(demo){events=events.filter(x=>x.id!==editId);events.push(...rows.map(r=>({...r,id:crypto.randomUUID()})))}
-  else if(editId)check(await db.from('termine').update(data).eq('id',editId).select().single())
+  else if(editId)check(await db.from('termine').update(data).eq('id',editId).eq('revision',editRev).select().single())
   else check(await db.from('termine').insert(rows))
   $('edit').close();if(filter&&data.person&&filter!==data.person)filter='';selected=data.tag;await refresh()
- }catch(err){error(err)}finally{e.submitter.disabled=false}
+ }catch(err){await termError(err)}finally{e.submitter.disabled=false}
 }
 $('remove').onclick=async()=>{
  if(!confirm('Diesen einzelnen Termin löschen?'))return
  try{
   if(demo)events=events.filter(x=>x.id!==editId)
-  else check(await db.from('termine').delete().eq('id',editId).select().single())
+  else check(await db.from('termine').delete().eq('id',editId).eq('revision',editRev).select().single())
   $('edit').close();await refresh()
- }catch(e){error(e)}
+ }catch(e){await termError(e)}
 }
 if(!db){$('auth').hidden=true;$('info').textContent='Zum Verbinden bitte config.js ausfüllen. Die Demo funktioniert sofort.'}
 else try{if(check(await db.auth.getSession()).session)await start()}catch(e){$('info').textContent=e.message}
