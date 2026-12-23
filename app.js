@@ -681,7 +681,7 @@ function dashboard(){
   const b=element('button','','card'),info=element('div','')
   b.style.setProperty('--dot',eventColor(e))
   info.append(element('b',e.titel),element('span',[personFor(e)?.name||'Alle',e.ort||e.art].join(' · ')))
-  b.append(element('strong',e.zeit.slice(0,5)),info,element('span','›'))
+  b.append(element('strong',e.ganztags?'ganztags':e.zeit.slice(0,5)),info,element('span','›'))
   b.onclick=()=>jump(d);$('agenda').append(b)
  }
  if(daily.length>3){
@@ -942,7 +942,8 @@ function openStart(){
 
 function show(day){selected=day;render()}
 function render(){
- events.sort((a,b)=>(a.tag+a.zeit).localeCompare(b.tag+b.zeit))
+ const order=e=>e.tag+(e.ganztags?'00:00':e.zeit)
+ events.sort((a,b)=>order(a).localeCompare(order(b)))
  if(filter&&!people.some(p=>p.id===filter))filter=''
  const visible=events.filter(e=>!filter||!e.person||e.person===filter)
  $('filters').replaceChildren()
@@ -980,7 +981,7 @@ function render(){
    const b=element(writer||future?'button':'div','','card '+item.art)
    b.style.setProperty('--dot',eventColor(item));const details=element('div','')
    details.append(element('b',item.titel),element('span',[personFor(item)?.name||'Alle',item.art,item.ort].filter(Boolean).join(' · ')))
-   b.append(element('strong',(future?fmt(new Date(item.tag),{day:'2-digit',month:'2-digit'})+'\n':'')+item.zeit.slice(0,5)),details)
+   b.append(element('strong',(future?fmt(new Date(item.tag),{day:'2-digit',month:'2-digit'})+'\n':'')+(item.ganztags?'ganztags':item.zeit.slice(0,5))),details)
    if(writer||future){b.append(element('span','›'));b.onclick=()=>future?show(item.tag):editor(item)}
    root.append(b)
   }
@@ -1094,6 +1095,7 @@ function editor(item){
  editId=item?.id;editRev=item?.revision;$('event').reset()
  $('heading').textContent=item?'Bearbeiten':'Neuer Termin'
  $('title').value=item?.titel||'';$('day').value=item?.tag||selected;$('time').value=item?.zeit.slice(0,5)||'12:00'
+ $('allDay').checked=!!item?.ganztags;toggleAllDay()
  $('place').value=item?.ort||'';$('eventKind').value=item?.art||'Familie'
  $('person').replaceChildren(new Option('Ganze Familie',''),...people.map(p=>new Option(p.name,p.id)))
  $('person').value=item?(item.person||''):filter
@@ -1101,6 +1103,10 @@ function editor(item){
  $('series').hidden=!!item;$('remove').hidden=!item;$('repeat').onchange();$('edit').showModal()
 }
 $('add').onclick=()=>editor()
+function toggleAllDay(){
+ $('time').disabled=$('timeLabel').hidden=$('allDay').checked
+}
+$('allDay').onchange=toggleAllDay
 async function termError(e){
  if(e.code!=='PGRST116')return error(e)
  await refresh()
@@ -1108,7 +1114,7 @@ async function termError(e){
 }
 $('event').onsubmit=async e=>{
  e.preventDefault()
- const data={person:$('person').value||null,vorlauf:$('lead').value===''?null:Number($('lead').value),titel:$('title').value.trim(),tag:$('day').value,zeit:$('time').value,ort:$('place').value.trim(),art:$('eventKind').value}
+ const data={person:$('person').value||null,vorlauf:$('lead').value===''?null:Number($('lead').value),titel:$('title').value.trim(),tag:$('day').value,zeit:$('allDay').checked?'09:00':$('time').value,ganztags:$('allDay').checked,ort:$('place').value.trim(),art:$('eventKind').value}
  if(!data.titel)return alert('Bitte gib einen Titel ein.')
  const step=$('repeat').value
  const rows=Array.from({length:step!=='0'?Number($('count').value):1},(_,i)=>({...data,tag:repeatDay(data.tag,step,i)}))
