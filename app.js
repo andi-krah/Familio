@@ -1827,7 +1827,8 @@ function bonItems(lines){
    fuel=line.split(/zapfpunkt|zapfsäule/i)[0].trim()
    continue
   }
-  if(/^[\d\s.,]+[x×*]\s*\d+[.,]\d{2}$/i.test(line))continue
+  // Separate Mengenzeilen erläutern den Positionspreis und sind keine weiteren Artikel.
+  if(/^(?:\d+\s+)?\d+(?:[.,]\d+)?\s*(?:st(?:k|[üu]ck|ueck)?\.?|kg|g|l|liter|ml|packung|pcs)?\s*(?:[x×*·@à]|je|zu)\s*(?:€|EUR)?\s*\d+[.,]\s*\d{2,3}\s*(?:€|EUR)?(?:\s*\/\s*(?:kg|l|stk\.?))?\s*[A-D]?$/i.test(line))continue
   const m=line.match(/^(.*?)\s*(?:EUR|€)?\s*(-?\s*(?:\d{1,3}(?:\.\d{3})+|\d{1,7})[.,]\d{2})(-?)\s*(?:EUR|€)?\s*[A-D]?$/i)
   if(!m){
    pending=/^[\p{L}][\p{L}\d .&-]{2,65}$/u.test(line)?line:''
