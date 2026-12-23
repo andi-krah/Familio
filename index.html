@@ -1,6 +1,6 @@
 <!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f4f5ff" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#10131a" media="(prefers-color-scheme:dark)"><meta name="apple-mobile-web-app-title" content="Familio"><link rel="apple-touch-icon" sizes="180x180" href="familio-180.png"><title>Familio · Familienplaner</title>
-<link rel="manifest" href="manifest.webmanifest?v=familio1"><link rel="icon" href="familio-192.png"><link rel="stylesheet" href="style.css?v=140"><script type="module" src="app.js?v=141"></script></head>
+<link rel="manifest" href="manifest.webmanifest?v=familio1"><link rel="icon" href="familio-192.png"><link rel="stylesheet" href="style.css?v=140"><script type="module" src="app.js?v=142"></script></head>
 <body><main><header><img src="familio-192.png" width="44" alt=""><b>Familio</b><button hidden id="settings"><svg aria-hidden="true" viewBox="0 0 24 24" class="symbol"><path d="M4 7H8M14 7H20M4 17H12M18 17H20M14 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0M18 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg>Einstellungen</button></header>
 <section id="login"><small>FAMILIENKALENDER</small><h1>Schön, dass du da bist.</h1><p>Termine, Aufgaben und Einkäufe für die ganze Familie.</p>
 <form id="auth"><label>E-Mail<input type="email" id="email" autocomplete="username" required></label><label>Passwort<input type="password" id="pass" autocomplete="current-password" required></label><button class="primary">Anmelden</button></form>
@@ -257,7 +257,7 @@
 <label>Kategorie<select id="eventKind"><option>Familie</option><option>Betreuung</option><option>Schule</option><option>Freizeit</option><option>Sonstiges</option></select></label>
 <label>Für wen?<select id="person"></select></label>
 <label>Erinnerung für angemeldete Geräte<select id="lead"><option value="">Keine</option><option value="0">Zum Beginn</option><option value="5">5 Minuten vorher</option><option value="10">10 Minuten vorher</option><option value="15">15 Minuten vorher</option><option value="30">30 Minuten vorher</option><option value="60">1 Stunde vorher</option><option value="120">2 Stunden vorher</option><option value="1440">24 Stunden vorher</option></select></label>
-<div id="series"><label>Wiederholung<select id="repeat"><option value="0">Einmalig</option><option value="7">Wöchentlich</option><option value="14">Alle zwei Wochen</option></select></label><label hidden id="number">Anzahl inkl. erstem Termin<input type="number" id="count" min="2" max="52" value="4"></label></div>
+<div id="series"><label>Wiederholung<select id="repeat"><option value="0">Einmalig</option><option value="7">Wöchentlich</option><option value="14">Alle zwei Wochen</option><option value="month">Monatlich</option><option value="year">Jährlich (z. B. Geburtstag)</option></select></label><label hidden id="number">Anzahl inkl. erstem Termin<input type="number" id="count" min="2" max="52" value="4"></label></div>
 <button class="primary">Speichern</button><button id="remove" type="button">Termin löschen</button></form></dialog>
 <dialog id="family"><div class="row"><h2>Meine Familie</h2><button class="close">Schließen</button></div>
 <p>Profile bestimmen die Farbe im Kalender. Alle mit Kalenderzugang sehen weiterhin alle Termine.</p>

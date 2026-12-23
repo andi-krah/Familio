@@ -1078,7 +1078,18 @@ for(const id of ['generate','revoke'])$(id).onclick=async()=>{
  }catch(e){error(e)}
 }
 document.querySelectorAll('.close').forEach(b=>b.onclick=()=>b.closest('dialog').close())
-$('repeat').onchange=()=>{$('number').hidden=$('count').disabled=!Number($('repeat').value)}
+$('repeat').onchange=()=>{
+ const v=$('repeat').value
+ $('number').hidden=$('count').disabled=v==='0'
+ $('count').value=v==='year'?20:v==='month'?12:4
+}
+// Monatlich oder jährlich; gibt es den Tag nicht (31., 29.02.), zählt der Monatsletzte.
+function repeatDay(day,step,i){
+ if(step!=='month'&&step!=='year')return shift(day,i*Number(step))
+ const [y,m,d]=day.split('-').map(Number),month=m-1+i*(step==='year'?12:1)
+ const last=new Date(Date.UTC(y,month+1,0)).getUTCDate()
+ return iso(new Date(Date.UTC(y,month,Math.min(d,last))))
+}
 function editor(item){
  editId=item?.id;editRev=item?.revision;$('event').reset()
  $('heading').textContent=item?'Bearbeiten':'Neuer Termin'
@@ -1099,8 +1110,8 @@ $('event').onsubmit=async e=>{
  e.preventDefault()
  const data={person:$('person').value||null,vorlauf:$('lead').value===''?null:Number($('lead').value),titel:$('title').value.trim(),tag:$('day').value,zeit:$('time').value,ort:$('place').value.trim(),art:$('eventKind').value}
  if(!data.titel)return alert('Bitte gib einen Titel ein.')
- const step=Number($('repeat').value)
- const rows=Array.from({length:step?Number($('count').value):1},(_,i)=>({...data,tag:shift(data.tag,i*step)}))
+ const step=$('repeat').value
+ const rows=Array.from({length:step!=='0'?Number($('count').value):1},(_,i)=>({...data,tag:repeatDay(data.tag,step,i)}))
  e.submitter.disabled=true
  try{
   if(demo){events=events.filter(x=>x.id!==editId);events.push(...rows.map(r=>({...r,id:crypto.randomUUID()})))}
