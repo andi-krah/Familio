@@ -2150,6 +2150,67 @@ function setupBackups(uid){
  async function verify(){
   if((await db.auth.getSession()).data.session?.user.id!==uid||check(await db.rpc('mein_profil'))?.rolle!=='planen')throw Error('Profil')
  }
+ const info=$('restoreInfo'),apply=$('restoreApply'),file=$('restoreFile')
+ const names=['Kalenderprofile','Termine','Aufgaben','Einkauf','Rezepte','Essensplan','Konten','Umbuchungen','Buchungen']
+ let pending
+ function resetPreview(){
+  pending=null
+  apply.hidden=true
+  info.textContent=''
+ }
+ choice.onchange=file.onchange=resetPreview
+ $('profile').addEventListener('close',()=>{resetPreview();file.value=''})
+ async function restoreRpc(payload,apply_changes){
+  await verify()
+  return check(await db.rpc('familio_restore_v13',{payload,apply_changes}))
+ }
+ function preview(local){
+  run(async()=>{
+   resetPreview()
+   info.textContent='Prüfe Sicherung …'
+   let snapshot
+   try{
+    snapshot=local?await transaction('readonly',s=>s.get(choice.value)):JSON.parse(await file.files[0].text())
+    if(snapshot.format!=='Familio-1.2'||!Number.isFinite(Date.parse(snapshot.created)))throw Error()
+    for(const t of Object.keys(sources)){
+     const a=snapshot.data[t]
+     if(!Array.isArray(a)||a.some(r=>typeof r?.id!=='string'||!/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(r.id)))throw Error()
+    }
+   }catch{info.textContent='Bitte einen gültigen Familio-Export ab Version 1.2 auswählen.';return}
+   try{
+    const ids=await restoreRpc(snapshot.data,false)
+    const additions={}
+    let count=0
+    const lines=Object.keys(sources).map((t,i)=>{
+     const missing=new Set(ids[t])
+     additions[t]=snapshot.data[t].filter(r=>missing.has(r.id.toLowerCase()))
+     count+=additions[t].length
+     return names[i]+' · '+additions[t].length+' von '+snapshot.data[t].length
+    })
+    info.textContent='Stand vom '+new Date(snapshot.created).toLocaleString('de-DE')+'\n'+(count?'Fehlende Einträge\n'+lines.join('\n'):'Alle IDs sind bereits vorhanden.')
+    if(count&&$('profile').open){
+     pending=additions
+     apply.textContent=count+' fehlende Einträge ergänzen'
+     apply.hidden=false
+    }
+   }catch(e){info.textContent=e.code==='PGRST202'?'Bitte zuerst das SQL-Update 1.3 ausführen.':'Prüfung fehlgeschlagen. Datei, SQL-Update und Verbindung prüfen.'}
+  })
+ }
+ $('restoreLocal').onclick=()=>preview(true)
+ $('restoreCheck').onclick=()=>preview(false)
+ apply.onclick=()=>run(async()=>{
+  if(!pending||!confirm('Fehlende Einträge für die ganze Familie ergänzen? Dies kann Salden, Termine und Erinnerungen verändern.'))return
+  const payload=pending
+  resetPreview()
+  info.textContent='Wiederherstellung läuft …'
+  try{
+   const result=await restoreRpc(payload,true)
+   alert(Object.values(result).reduce((n,a)=>n+a.length,0)+' Einträge ergänzt. Familio lädt neu.')
+   location.reload()
+  }catch(e){
+   info.textContent=e.code==='23505'?'Namens- oder Terminkonflikt. Die Datenbank hat den gesamten Import zurückgesetzt.':'Import nicht bestätigt. Bitte erneut prüfen, bevor du es wieder versuchst.'
+  }
+ })
  function transaction(mode,action){
   return new Promise((resolve,reject)=>{
    const tx=store.transaction('copies',mode)
@@ -2159,6 +2220,7 @@ function setupBackups(uid){
   })
  }
  async function list(){
+  resetPreview()
   const keys=await transaction('readonly',s=>s.getAllKeys())
   choice.replaceChildren(...keys.reverse().map(k=>new Option(new Date(k).toLocaleString('de-DE',{timeZone:'Europe/Berlin'}),k)))
   if(!keys.length)choice.add(new Option('Noch keine Sicherung',''))
@@ -2166,7 +2228,8 @@ function setupBackups(uid){
  async function run(task){
   if(busy)return
   busy=true
-  for(const el of [auto,now,download,clear,choice])el.disabled=true
+  const controls=[auto,now,file,apply,$('restoreCheck'),$('restoreLocal'),download,clear,choice]
+  for(const el of controls)el.disabled=true
   try{
    if(!store){
     store=await new Promise((resolve,reject)=>{
@@ -2182,8 +2245,8 @@ function setupBackups(uid){
    status.textContent='Vorgang fehlgeschlagen. Prüfe Verbindung, Freigabe und Gerätespeicher und versuche es erneut.'
   }finally{
    busy=false
-   auto.disabled=now.disabled=false
-   choice.disabled=download.disabled=clear.disabled=!choice.value
+   for(const el of controls)el.disabled=false
+   $('restoreLocal').disabled=choice.disabled=download.disabled=clear.disabled=!choice.value
   }
  }
  async function save(){

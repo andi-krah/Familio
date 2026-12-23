@@ -1,6 +1,6 @@
 <!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f3f4f9" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#101116" media="(prefers-color-scheme:dark)"><meta name="apple-mobile-web-app-title" content="Familio"><link rel="apple-touch-icon" sizes="180x180" href="familio-180.png"><title>Familio · Familienplaner</title>
-<link rel="manifest" href="manifest.webmanifest?v=familio1"><link rel="icon" href="familio-192.png"><link rel="stylesheet" href="style.css?v=120"><script type="module" src="app.js?v=120"></script></head>
+<link rel="manifest" href="manifest.webmanifest?v=familio1"><link rel="icon" href="familio-192.png"><link rel="stylesheet" href="style.css?v=130"><script type="module" src="app.js?v=130"></script></head>
 <body><main><header><img src="familio-192.png" width="44" alt=""><b>Familio</b><button hidden id="settings"><svg aria-hidden="true" viewBox="0 0 24 24" class="symbol"><path d="M4 7H8M14 7H20M4 17H12M18 17H20M14 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0M18 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg>Einstellungen</button></header>
 <section id="login"><small>FAMILIENKALENDER</small><h1>Schön, dass du da bist.</h1><p>Termine, Aufgaben und Einkäufe für die ganze Familie.</p>
 <form id="auth"><label>E-Mail<input type="email" id="email" autocomplete="username" required></label><label>Passwort<input type="password" id="pass" autocomplete="current-password" required></label><button class="primary">Anmelden</button></form>
@@ -263,7 +263,7 @@
 <label id="personName">Vorname<input id="first" autocomplete="off" maxlength="48" required></label>
 <fieldset><legend>Kalenderfarbe</legend><div id="colors"></div></fieldset>
 <button class="primary" id="savePerson">Person hinzufügen</button><button type="button" id="resetPerson" hidden>Neue Person</button><button type="button" id="deletePerson" hidden>Profil entfernen</button></form></dialog>
-<dialog id="profile"><div class="row"><h2>Einstellungen</h2><button class="close">Schließen</button></div><p id="who"></p><details id="releaseInfo"><summary>Familio · Version 1.2</summary><p>Unter „Startseite anpassen“ kannst du die Reihenfolge und Ansicht für dieses Gerät festlegen.</p><p>In den Finanzen findest du Verträge und Abos. Öffne eine wiederkehrende Fixkostenbuchung und ergänze den Anbieter, um sie dort aufzunehmen.</p><p>Orange markierte Fristen liegen höchstens 30 Tage in der Zukunft oder sind bereits verstrichen. Prüfe sie direkt in der App.</p></details>
+<dialog id="profile"><div class="row"><h2>Einstellungen</h2><button class="close">Schließen</button></div><p id="who"></p><details id="releaseInfo"><summary>Familio · Version 1.3</summary><p>Unter „Startseite anpassen“ kannst du die Reihenfolge und Ansicht für dieses Gerät festlegen.</p><p>In den Finanzen findest du Verträge und Abos. Öffne eine wiederkehrende Fixkostenbuchung und ergänze den Anbieter, um sie dort aufzunehmen.</p><p>Orange markierte Fristen liegen höchstens 30 Tage in der Zukunft oder sind bereits verstrichen. Prüfe sie direkt in der App.</p></details>
 <details id="backups" hidden><summary>Datensicherung &amp; Export</summary>
 <p>Enthält Kalender, Aufgaben, Einkauf, Rezepte, Essensplan, Konten, Umbuchungen und gemeinsame Buchungen einschließlich Verträgen und Bonartikeln. Ohne Fotos, Zugangsdaten und Geräteeinstellungen.</p>
 <p>Nur auf diesem Gerät. Die letzten sieben Stände bleiben auch nach dem Abmelden im Browser gespeichert. Beim Löschen der Websitedaten gehen sie verloren. Sichere die unverschlüsselte JSON-Datei an einem geschützten Ort.</p>
@@ -273,7 +273,13 @@
 <label>Gespeicherter Stand<select id="backupChoice"></select></label>
 <button type="button" id="backupExport">Als JSON herunterladen</button>
 <button type="button" id="backupDelete">Lokale Sicherungen löschen</button>
-<p>Die Datei ist ein Datenexport. Eine automatische Wiederherstellung ist noch nicht verfügbar.</p>
+<h3>Wiederherstellen</h3>
+<p>Nur eigene Sicherungen dieser Familie verwenden. Die Prüfung sendet die Daten an euer Supabase-Projekt. Vorhandene IDs bleiben unverändert. Auch absichtlich gelöschte Einträge können zurückkehren.</p>
+<button type="button" id="restoreLocal">Gewählten Stand prüfen</button>
+<label>Oder JSON-Datei auswählen<input type="file" id="restoreFile" accept=".json,application/json"></label>
+<button type="button" id="restoreCheck">Datei prüfen</button>
+<p id="restoreInfo" role="status" style="white-space:pre-line;margin-top:12px"></p>
+<button type="button" class="primary" id="restoreApply" hidden>Fehlende Einträge ergänzen</button>
 </details>
 <details id="layoutSettings"><summary>Startseite anpassen</summary>
 <div id="layoutMode"><button id="fullMode">Ausführlich</button><button id="compactMode">Kompakt</button></div>
