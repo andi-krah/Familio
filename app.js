@@ -1,14 +1,25 @@
-import {setup as setupScan, recognizePage, receiptLines} from "./scan.js?v=093"
+import {tr,locale,setupLanguage,onLanguageChange} from './i18n.js?v=150'
+import {setup as setupScan, recognizePage, receiptLines} from "./scan.js?v=150"
 import {createClient} from './sdk.js'
 import {url,key} from './config.js'
 const $=id=>document.getElementById(id)
 const configured=/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url)&&key.startsWith('sb_publishable_')&&!key.includes('HIER')
 const db=configured?createClient(url,key,{auth:{detectSessionInUrl:false,storageKey:'familie-'+url}}):null
-const fmt=(date,options)=>new Intl.DateTimeFormat('de-DE',{...options,timeZone:'UTC'}).format(date)
+const fmt=(date,options)=>new Intl.DateTimeFormat(locale,{...options,timeZone:'UTC'}).format(date)
 const iso=d=>d.toISOString().slice(0,10)
 const shift=(day,n)=>iso(new Date(Date.parse(day)+n*86400000))
 const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin'}).format(new Date())
 let selected=today(), events=[], demo=false,user,editId,editRev,writer,seq=0
+// Nur unveränderte Beispieldaten lokalisieren, niemals frei eingegebene Texte.
+const demoFields=new Map()
+function registerExamples(rows,fields){
+ for(const row of rows){
+  const source=Object.fromEntries(fields.map(field=>[field,row[field]]))
+  demoFields.set(row,()=>{for(const field of fields)row[field]=tr(source[field])})
+  demoFields.get(row)()
+ }
+}
+onLanguageChange(()=>{for(const update of demoFields.values())update()})
 function element(tag,text,cls=''){
  const e=document.createElement(tag);e.className=cls;e.textContent=text;return e
 }
@@ -33,10 +44,10 @@ function memberForm(person){
  for(const [color,name] of palette){
   const label=element('label',''),input=document.createElement('input')
   input.type='radio';input.name='farbe';input.value=color;input.required=true
-  input.checked=color===shade;input.setAttribute('aria-label',name)
+  input.checked=color===shade;input.setAttribute('aria-label',tr(name))
   label.append(input,circle(color));$('colors').append(label)
  }
- $('savePerson').textContent=person?'Änderung speichern':'Person hinzufügen'
+ $('savePerson').textContent=person?tr('Änderung speichern'):tr('Person hinzufügen')
  $('deletePerson').hidden=$('resetPerson').hidden=!person
 }
 $('manage').onclick=()=>{memberForm();$('family').showModal()}
@@ -44,8 +55,8 @@ $('resetPerson').onclick=()=>memberForm()
 async function changePerson(remove){
  const id=currentPerson
  const value={name:$('first').value.trim(),farbe:$('member').elements.farbe.value}
- if(!remove&&!value.name)return alert('Bitte gib einen Vornamen ein.')
- if(remove&&!confirm('Profil entfernen? Zugeordnete Termine und Aufgaben bleiben für die ganze Familie erhalten.'))return
+ if(!remove&&!value.name)return alert(tr('Bitte gib einen Vornamen ein.'))
+ if(remove&&!confirm(tr('Profil entfernen? Zugeordnete Termine und Aufgaben bleiben für die ganze Familie erhalten.')))return
  $('savePerson').disabled=$('deletePerson').disabled=true
  try{
   if(demo){
@@ -62,31 +73,31 @@ async function changePerson(remove){
 $('member').onsubmit=e=>{e.preventDefault();changePerson(false)}
 $('deletePerson').onclick=()=>changePerson(true)
 async function preparePush(){
- if(!('serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window))return
+ if(!('serviceWorker' in navigator))return
  registration=await navigator.serviceWorker.register('./familio-sw.js',{scope:'./'})
 }
 const pushMessage=text=>{$('pushStatus').textContent=text}
 async function pushState(){
  $('enable').hidden=$('disable').hidden=true
- pushMessage('Verfügbarkeit wird geprüft …')
+ pushMessage(tr('Verfügbarkeit wird geprüft …'))
  try{
   if(!registration)await preparePush()
-  if(!registration)return pushMessage('Öffne Familio auf dem iPhone über das Symbol auf dem Home-Bildschirm. Dieses Browserfenster unterstützt kein Web Push.')
+  if(!registration?.pushManager||!('Notification' in window))return pushMessage(tr('Öffne Familio auf dem iPhone über das Symbol auf dem Home-Bildschirm. Dieses Browserfenster unterstützt kein Web Push.'))
   const sub=await registration.pushManager.getSubscription()
   $('disable').hidden=!sub
-  if(Notification.permission==='denied')return pushMessage('Mitteilungen sind blockiert. Erlaube sie in den Geräteeinstellungen für Familio.')
+  if(Notification.permission==='denied')return pushMessage(tr('Mitteilungen sind blockiert. Erlaube sie in den Geräteeinstellungen für Familio.'))
   const res=await db.rpc('familio_key')
-  if(res.error||!res.data)return pushMessage('Push ist im Projekt noch nicht eingerichtet. Siehe Abschnitt 2 der Update-Anleitung.')
+  if(res.error||!res.data)return pushMessage(tr('Push ist im Projekt noch nicht eingerichtet. Siehe Abschnitt 2 der Update-Anleitung.'))
   publicKey=res.data
-  $('enable').textContent=sub?'Anmeldung erneuern & testen':'Auf diesem Gerät aktivieren'
+  $('enable').textContent=sub?tr('Anmeldung erneuern & testen'):tr('Auf diesem Gerät aktivieren')
   $('enable').hidden=false
-  pushMessage((sub?'Gerät abonniert. ':'')+'Erinnerungen für Familientermine und Aufgaben, unabhängig vom Filter. Auf dem Sperrbildschirm erscheint ein allgemeiner Hinweis.')
- }catch{pushMessage('Push konnte nicht geladen werden. Öffne Familio über den Home-Bildschirm.')}
+  pushMessage((sub?tr('Gerät abonniert. '):'')+tr('Erinnerungen für Familientermine und Aufgaben, unabhängig vom Filter. Auf dem Sperrbildschirm erscheint ein allgemeiner Hinweis.'))
+ }catch{pushMessage(tr('Push konnte nicht geladen werden. Öffne Familio über den Home-Bildschirm.'))}
 }
 $('enable').onclick=async()=>{
  $('enable').disabled=true
  try{
-  if(await Notification.requestPermission()!=='granted')return pushMessage('Erlaubnis für Mitteilungen fehlt.')
+  if(await Notification.requestPermission()!=='granted')return pushMessage(tr('Erlaubnis für Mitteilungen fehlt.'))
   const reg=await navigator.serviceWorker.ready
   const raw=publicKey.replace(/-/g,'+').replace(/_/g,'/')
   const buf=Uint8Array.from(atob(raw),c=>c.charCodeAt(0))
@@ -94,8 +105,8 @@ $('enable').onclick=async()=>{
   const sub=old||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:buf})
   try{check(await db.rpc('familio_abo',{daten:sub.toJSON(),aktiv:true}))}
   catch(e){if(!old)await sub.unsubscribe();throw e}
-  await pushState();pushMessage('Angemeldet. Eine Testmeldung sollte in ein bis zwei Minuten eintreffen.')
- }catch(e){pushMessage('Anmeldung fehlgeschlagen. '+e.message)}
+  await pushState();pushMessage(tr('Angemeldet. Eine Testmeldung sollte in ein bis zwei Minuten eintreffen.'))
+ }catch(e){pushMessage(tr('Anmeldung fehlgeschlagen. ')+message(e))}
  finally{$('enable').disabled=false}
 }
 async function deactivate(){
@@ -104,7 +115,7 @@ async function deactivate(){
  try{check(await db.rpc('familio_abo',{daten:sub.toJSON(),aktiv:false}))}
  finally{await sub.unsubscribe()}
 }
-$('disable').onclick=async()=>{try{await deactivate();await pushState();pushMessage('Erinnerungen auf diesem Gerät deaktiviert.')}catch(e){pushMessage(e.message)}}
+$('disable').onclick=async()=>{try{await deactivate();await pushState();pushMessage(tr('Erinnerungen auf diesem Gerät deaktiviert.'))}catch(e){pushMessage(message(e))}}
 
 // Startseite und Einkauf
 let items=[], itemId=null, itemRev=null, view='start', shopTicket=0, shopError='', busy=false
@@ -125,17 +136,21 @@ const special=[
  ['Haushalt',/spülmaschine|klopapier|toilettenpapier/i]
 ]
 const category=x=>x.gruppe&&x.gruppe!=='Automatisch'?x.gruppe:(special.find(([,r])=>r.test(x.produkt))||categories.find(([,r])=>r.test(x.produkt)))[0]
-for(const name of ['Automatisch',...categories.map(c=>c[0])])$('group').add(new Option(name,name))
+function groupLabels(){
+ $('group').replaceChildren(...['Automatisch',...categories.map(c=>c[0])].map(name=>new Option(tr(name),name)))
+}
+onLanguageChange(groupLabels)
+groupLabels()
 let loadFood=async()=>{}
 function initFood(){
  const slots=['Frühstück','Mittagessen','Abendessen'], icons=['☕','☀️','🌙']
  const units=['Stück','g','kg','ml','Liter','Packung','Dose','Flasche','Becher','Bund','Tüte','EL','TL','Prise']
- const examples=[
+ const examples=()=>[
  ['Beeren-Porridge',[['Haferflocken',200,'g'],['Milch',600,'ml'],['Beeren',250,'g']],'Haferflocken in der Milch unter Rühren fünf Minuten köcheln. Mit frischen Beeren servieren.'],
  ['Spaghetti Napoli',[['Spaghetti',400,'g'],['Passierte Tomaten',500,'g'],['Zwiebel',1,'Stück'],['Olivenöl',20,'ml']],'Die Zwiebel würfeln und in Öl anschwitzen. Tomaten zugeben und 15 Minuten köcheln lassen. Spaghetti nach Packungsangabe garen und mit der Sauce mischen.'],
  ['Ofengemüse mit Feta',[['Kartoffeln',600,'g'],['Paprika',2,'Stück'],['Feta',200,'g'],['Olivenöl',30,'ml']],'Kartoffeln klein schneiden, mit Öl mischen und bei 200 °C 20 Minuten backen. Paprika und Feta zugeben und weitere 20 Minuten garen.'],
  ['Tomatenbrot',[['Tomaten',4,'Stück'],['Brot',400,'g'],['Olivenöl',20,'ml']],'Brot rösten, Tomaten würfeln, darauf verteilen und mit Öl beträufeln.']
- ].map(([titel,zutaten,anleitung])=>({titel,zutaten,anleitung,portionen:4}))
+ ].map(([titel,zutaten,anleitung])=>({titel:tr(titel),zutaten:zutaten.map(([name,n,u])=>[tr(name),n,u]),anleitung:tr(anleitung),portionen:4}))
  const monday=d=>shift(d,-((new Date(d).getUTCDay()+6)%7))
  const short=d=>fmt(new Date(d),{day:'numeric',month:'short'})
  const icon=t=>/porridge|beeren/i.test(t)?'🫐':/spaghetti|pasta/i.test(t)?'🍝':/gemüse/i.test(t)?'🥕':/brot/i.test(t)?'🍅':'🍽️'
@@ -143,7 +158,7 @@ function initFood(){
  const dish=m=>recipes.find(r=>r.id===m?.rezept)
  const pieces=r=>r?.einheit==='stueck'
  const qty=(z,m,r)=>Math.max(.001,Math.round(z[1]*1000*m.portionen/r.portionen)/1000)
- const line=(z,m,r)=>qty(z,m,r).toLocaleString('de-DE')+' '+z[2]+' '+z[0]
+ const line=(z,m,r)=>qty(z,m,r).toLocaleString(locale)+' '+tr(z[2])+' '+z[0]
  const card=(title,desc,face,end,fn,pic)=>{
   const b=element('button','','dish'), label=element('span','')
   label.append(element('small',desc),title)
@@ -154,30 +169,30 @@ function initFood(){
  function draw(){
   const these=meals.filter(m=>m.tag>=start&&m.tag<=shift(start,6))
   const now=meals.filter(m=>m.tag===today()).sort((a,b)=>slots.indexOf(a.mahlzeit)-slots.indexOf(b.mahlzeit))
-  $('menuToday').textContent=now.map(m=>dish(m)?.titel||m.titel).join(' · ')||'Was gibt es heute?'
+  $('menuToday').textContent=now.map(m=>dish(m)?.titel||m.titel).join(' · ')||tr('Was gibt es heute?')
   $('weekView').hidden=book;$('book').hidden=!book
   $('recipeTab').className=book?'chosen':'';markNav();$('weekTab').className=book?'':'chosen'
   $('spanWeek').textContent=short(start)+' – '+short(shift(start,6))
   const todo=these.filter(m=>m.rezept&&!m.uebertragen&&dish(m))
   $('toShop').hidden=!writer;$('toShop').disabled=!ready||!todo.length
-  $('toShop').textContent=todo.length?'Zutaten übernehmen · '+todo.length+(todo.length===1?' Rezept':' Rezepte'):'Keine offenen Rezeptzutaten'
+  $('toShop').textContent=todo.length?tr('Zutaten übernehmen · ')+todo.length+(todo.length===1?tr(' Rezept'):tr(' Rezepte')):tr('Keine offenen Rezeptzutaten')
   $('toShop').onclick=()=>basket(todo)
   $('daysFood').replaceChildren()
   for(let i=0;i<7;i++){
    const day=shift(start,i), box=element('div','','foodDay panel'+(day===today()?' current':''))
-   const h=element('h2',(day===today()?'Heute · ':'')+fmt(new Date(day),{weekday:'long'}))
+   const h=element('h2',(day===today()?tr('Heute · '):'')+fmt(new Date(day),{weekday:'long'}))
    h.append(element('span',short(day)));box.append(h)
    slots.forEach((s,j)=>{
     const m=these.find(x=>x.tag===day&&x.mahlzeit===s),r=dish(m)
-    const b=card(m?r?.titel||m.titel:s,m?s+' · '+m.portionen+(pieces(m)?' Stück':' Pers.')+(m.uebertragen?' · übertragen':''):'',icons[j],m?'›':writer?'＋':'',()=>meal(m,day,s),r?.bild)
+    const b=card(m?r?.titel||m.titel:tr(s),m?tr(s)+' · '+m.portionen+(pieces(m)?tr(' Stück'):tr(' Pers.'))+(m.uebertragen?tr(' · übertragen'):''):'',icons[j],m?'›':writer?'＋':'',()=>meal(m,day,s),r?.bild)
     if(!m)b.classList.add('emptyMeal')
     b.disabled=!ready||(!m&&!writer);box.append(b)
    });$('daysFood').append(box)
   }
   $('myRecipes').replaceChildren()
   const q=$('findFood').value.trim().toLowerCase()
-  for(const r of recipes.filter(r=>r.titel.toLowerCase().includes(q)))$('myRecipes').append(card(r.titel,r.portionen+(pieces(r)?' Stück':' Pers.')+' · '+r.zutaten.length+' Zutaten',icon(r.titel),'›',()=>recipe(r),r.bild))
-  if(!$('myRecipes').childElementCount)$('myRecipes').append(element('p',q?'Kein Treffer.':'Hier ist Platz für eure Lieblingsgerichte.'))
+  for(const r of recipes.filter(r=>r.titel.toLowerCase().includes(q)))$('myRecipes').append(card(r.titel,r.portionen+(pieces(r)?tr(' Stück'):tr(' Pers.'))+' · '+r.zutaten.length+tr(' Zutaten'),icon(r.titel),'›',()=>recipe(r),r.bild))
+  if(!$('myRecipes').childElementCount)$('myRecipes').append(element('p',q?tr('Kein Treffer.'):tr('Hier ist Platz für eure Lieblingsgerichte.')))
  }
  loadFood=async()=>{
   if(demo)return draw()
@@ -194,9 +209,9 @@ function initFood(){
    }
    const rows=check(await db.from('essensplan').select('*').or('and(tag.gte.'+from+',tag.lte.'+shift(from,6)+'),tag.eq.'+today()))
    if(ticket!==t)return
-   meals=rows;recipes=ids.map(x=>cache.get(x.revision)).filter(Boolean).sort((a,b)=>a.titel.localeCompare(b.titel,'de'))
+   meals=rows;recipes=ids.map(x=>cache.get(x.revision)).filter(Boolean).sort((a,b)=>a.titel.localeCompare(b.titel,locale))
    ready=true;$('foodErr').textContent=''
-  }catch(e){if(ticket!==t)return;ready=false;$('foodErr').textContent='Küche nicht erreichbar. Verbindung und SQL-Update 06 prüfen.'}
+  }catch(e){if(ticket!==t)return;ready=false;$('foodErr').textContent=tr('Küche nicht erreichbar. Verbindung und SQL-Update 06 prüfen.')}
   draw()
  }
  function changeWeek(d){
@@ -211,7 +226,7 @@ function initFood(){
  async function perform(fn){
   if(pending||!writer)return
   pending=true
-  try{await fn()}catch(e){alert(e.code==='23505'?'Diese Mahlzeit ist schon geplant.':e.code==='23503'?'Das Rezept ist noch im Essensplan verknüpft.':e.message||'Verbindung prüfen.');await loadFood()}
+  try{await fn()}catch(e){alert(e.code==='23505'?tr('Diese Mahlzeit ist schon geplant.'):e.code==='23503'?tr('Das Rezept ist noch im Essensplan verknüpft.'):message(e)||tr('Verbindung prüfen.'));await loadFood()}
   finally{pending=false}
  }
  async function save(isRecipe,prev,data,shopping=null){
@@ -219,11 +234,11 @@ function initFood(){
   const table=isRecipe?'rezepte':'essensplan'
   if(demo){
    const all=isRecipe?recipes:meals
-   if(isRecipe&&prev&&data&&pieces(prev)!==pieces(data)&&meals.some(m=>m.rezept===prev.id))throw Error('Das Rezept ist bereits eingeplant. Bitte als neues Rezept anlegen.')
+   if(isRecipe&&prev&&data&&pieces(prev)!==pieces(data)&&meals.some(m=>m.rezept===prev.id))throw new DisplayError(tr('Das Rezept ist bereits eingeplant. Bitte als neues Rezept anlegen.'))
    if(!data&&isRecipe&&meals.some(m=>m.rezept===prev.id))throw {code:'23503'}
    if(data&&!isRecipe&&meals.some(m=>m.id!==prev?.id&&m.tag===data.tag&&m.mahlzeit===data.mahlzeit))throw {code:'23505'}
    if(!data)all.splice(all.indexOf(prev),1)
-   else if(prev)Object.assign(prev,data)
+   else if(prev){demoFields.delete(prev);Object.assign(prev,data)}
    else {
     saved={...data,id:crypto.randomUUID()}
     all.push(saved)
@@ -232,7 +247,7 @@ function initFood(){
    const t=db.from(table)
    const op=prev?(data?t.update(data):t.delete()).eq('id',prev.id).eq('revision',prev.revision):t.insert(data)
    saved=check(await op.select('id,revision'))[0]
-   if(!saved)throw Error('Eintrag geändert. Bitte neu öffnen.')
+   if(!saved)throw new DisplayError(tr('Eintrag geändert. Bitte neu öffnen.'))
   }
   $(isRecipe?'recipeDlg':'mealDlg').close()
   if(!isRecipe&&data)start=monday(data.tag)
@@ -243,7 +258,7 @@ function initFood(){
     try{
      await transferFood([{id:saved.id,plan:saved.revision,rezept:shopping.revision,wahl:shopping.wahl}])
     }catch(error){
-     alert('Mahlzeit gespeichert. Einkaufsliste im Wochenplan prüfen und bei Bedarf über „Zutaten übernehmen“ erneut versuchen. '+error.message)
+     alert(tr('Mahlzeit gespeichert. Einkaufsliste im Wochenplan prüfen und bei Bedarf über „Zutaten übernehmen“ erneut versuchen. ')+message(error))
     }
     await loadItems()
    }
@@ -262,9 +277,9 @@ function initFood(){
  function updateUnit(){
   const pcs=unit.value==='stueck'
   count.max=pcs?'9999':'24'
-  $('rCountLabel').textContent=pcs?'Stückzahl':'Portionen'
-  $('rMinus').setAttribute('aria-label',pcs?'Ein Stück weniger':'Eine Portion weniger')
-  $('rPlus').setAttribute('aria-label',pcs?'Ein Stück mehr':'Eine Portion mehr')
+  $('rCountLabel').textContent=pcs?tr('Stückzahl'):tr('Portionen')
+  $('rMinus').setAttribute('aria-label',pcs?tr('Ein Stück weniger'):tr('Eine Portion weniger'))
+  $('rPlus').setAttribute('aria-label',pcs?tr('Ein Stück mehr'):tr('Eine Portion mehr'))
  }
  unit.onchange=()=>{
   updateUnit()
@@ -275,7 +290,7 @@ function initFood(){
  }
  function rescale(){
   if(!count.validity.valid){
-   $('scaleStatus').textContent=count.value===''?'Bitte die Anzahl eingeben.':'Bitte eine ganze Zahl von 1 bis '+count.max+' eingeben.'
+   $('scaleStatus').textContent=count.value===''?tr('Bitte die Anzahl eingeben.'):tr('Bitte eine ganze Zahl von 1 bis ')+count.max+tr(' eingeben.')
    return
   }
   const next=count.valueAsNumber
@@ -292,8 +307,8 @@ function initFood(){
   $('rMinus').disabled=servings<=1||!writer
   $('rPlus').disabled=servings>=+count.max||!writer
   $('scaleStatus').textContent=scale.checked?
-   'Mengen für '+servings+(unit.value==='stueck'?' Stück.':servings===1?' Portion.':' Portionen.')+' Speichern ändert das Grundrezept.':
-   'Die Zutatenmengen bleiben gleich.'
+   tr('Mengen für ')+servings+(unit.value==='stueck'?tr(' Stück.'):servings===1?tr(' Portion.'):tr(' Portionen.'))+tr(' Speichern ändert das Grundrezept.'):
+   tr('Die Zutatenmengen bleiben gleich.')
  }
  count.oninput=count.onchange=rescale
  scale.onchange=()=>{amounts().forEach(anchor);rescale()}
@@ -302,12 +317,12 @@ function initFood(){
  }
  function ingredient(z=['',1,'Stück']){
   const box=element('div',''),label=element('label',''),a=element('input',''),b=element('input',''),u=element('select',''),del=element('button','×')
-  a.placeholder='Zutat';a.value=z[0];a.maxLength=90;a.required=true;a.pattern='.*\\S.*'
+  a.placeholder=tr('Zutat');a.value=z[0];a.maxLength=90;a.required=true;a.pattern='.*\\S.*'
   b.type='number';b.min='.001';b.max='100000';b.step='.001';b.required=true;b.value=z[1];b.inputMode='decimal'
   anchor(b);b.oninput=()=>anchor(b)
-  for(const unit of units)u.add(new Option(unit,unit))
+  for(const unit of units)u.add(new Option(tr(unit),unit))
   u.value=z[2];del.type='button';del.onclick=()=>box.remove()
-  ;[a,b,u,del].forEach((el,i)=>{el.disabled=!writer;el.setAttribute('aria-label',['Produkt','Menge','Einheit','Zutat entfernen'][i])})
+  ;[a,b,u,del].forEach((el,i)=>{el.disabled=!writer;el.setAttribute('aria-label',[tr('Produkt'),tr('Menge'),tr('Einheit'),tr('Zutat entfernen')][i])})
   label.append(a,b,u);box.append(label,del);$('ingredientRows').append(box)
  }
  function showPhoto(data){
@@ -319,8 +334,8 @@ function initFood(){
   currentR=r?.id?r:null;photoTicket++;$('saveRecipe').disabled=false
   $('planRecipe').hidden=!currentR||!writer
   $('planRecipe').disabled=false
-  $('planRecipe').textContent='In den Wochenplan'
-  $('recipeHead').textContent=currentR?'Rezept':'Neues Rezept'
+  $('planRecipe').textContent=tr('In den Wochenplan')
+  $('recipeHead').textContent=currentR?tr('Rezept'):tr('Neues Rezept')
   $('rTitle').value=r?.titel||'';$('rCount').value=r?.portionen||4;$('rSteps').value=r?.anleitung||''
   unit.value=r?.einheit||'portionen';updateUnit()
   servings=count.valueAsNumber;scale.checked=true;rescale()
@@ -343,7 +358,7 @@ function initFood(){
     const jpg=c.toDataURL('image/jpeg',.76)
     if(jpg.length<140000&&jpg.startsWith('data:image/jpeg'))return showPhoto(jpg)
    }throw Error()
-  }catch{alert('Bitte ein anderes Foto wählen.')}finally{URL.revokeObjectURL(src);if(t===photoTicket)$('saveRecipe').disabled=false}
+  }catch{alert(tr('Bitte ein anderes Foto wählen.'))}finally{URL.revokeObjectURL(src);if(t===photoTicket)$('saveRecipe').disabled=false}
  }
  $('moreFood').onclick=()=>ingredient()
  $("scanStart").hidden=!writer;if(writer)setupScan(recipe)
@@ -352,15 +367,15 @@ function initFood(){
   e.preventDefault()
   rescale()
   const zutaten=[...$('ingredientRows').children].map(row=>{const [a,b,u]=row.querySelectorAll('input,select');return [a.value.trim(),Number(b.value),u.value]})
-  if(!zutaten.length||zutaten.length>40||!$('rTitle').value.trim())return alert('Titel und 1 bis 40 Zutaten eintragen.')
+  if(!zutaten.length||zutaten.length>40||!$('rTitle').value.trim())return alert(tr('Titel und 1 bis 40 Zutaten eintragen.'))
   if(!$('saveRecipe').disabled)perform(()=>save(true,currentR,{titel:$('rTitle').value.trim(),einheit:unit.value,portionen:+$('rCount').value,zutaten,anleitung:$('rSteps').value,bild:photo}))
  }
- $('eraseRecipe').onclick=()=>{if(confirm('Rezept löschen?'))perform(()=>save(true,currentR,null))}
- for(const s of slots)$('mSlot').add(new Option(s,s))
+ $('eraseRecipe').onclick=()=>{if(confirm(tr('Rezept löschen?')))perform(()=>save(true,currentR,null))}
+ for(const s of slots)$('mSlot').add(new Option(tr(s),s))
  let directRecipe=null
  function markEdited(){
   $('planRecipe').disabled=true
-  $('planRecipe').textContent='Vor dem Einplanen Änderungen speichern'
+  $('planRecipe').textContent=tr('Vor dem Einplanen Änderungen speichern')
  }
  $('recipeForm').oninput=markEdited
  $('recipeForm').addEventListener('click',e=>{
@@ -374,9 +389,9 @@ function initFood(){
  const selectedFood=()=>Array.from($('planChecks').querySelectorAll('input:checked'),c=>Number(c.value))
  function updateSelection(){
   const n=selectedFood().length
-  $('toggleFood').textContent=n===directRecipe.zutaten.length?'Alle abwählen':'Alle wählen'
-  $('selectionNote').textContent=n?n+' von '+directRecipe.zutaten.length+' ausgewählt. Danach gilt die Mahlzeit als übertragen.':'Nur die Mahlzeit wird geplant. Wähle aus, was du einkaufen möchtest.'
-  $('saveMeal').textContent=n?'Einplanen und Einkauf ergänzen':'Einplanen'
+  $('toggleFood').textContent=n===directRecipe.zutaten.length?tr('Alle abwählen'):tr('Alle wählen')
+  $('selectionNote').textContent=n?n+tr(' von ')+directRecipe.zutaten.length+tr(' ausgewählt. Danach gilt die Mahlzeit als übertragen.'):tr('Nur die Mahlzeit wird geplant. Wähle aus, was du einkaufen möchtest.')
+  $('saveMeal').textContent=n?tr('Einplanen und Einkauf ergänzen'):tr('Einplanen')
  }
  $('planChecks').onchange=updateSelection
  $('toggleFood').onclick=()=>{
@@ -386,7 +401,7 @@ function initFood(){
  }
  function previewMeal(){
   const r=directRecipe||recipes.find(x=>x.id===$('mRecipe').value),box=$('mealInfo')
-  $('mUnit').textContent=pieces(r)?'Stückzahl':'Portionen'
+  $('mUnit').textContent=pieces(r)?tr('Stückzahl'):tr('Portionen')
   $('mCount').max=pieces(r)?'9999':'24'
   $('ownMeal').hidden=!!r;$('mTitle').required=!r;box.replaceChildren()
   if(!r)return
@@ -413,12 +428,12 @@ function initFood(){
   $('planShop').hidden=!source
   $('planChecks').replaceChildren()
   $('mRecipe').disabled=!!source||!writer
-  $('saveMeal').textContent='Plan speichern'
+  $('saveMeal').textContent=tr('Plan speichern')
   currentM=m;$('mDay').value=d;$('mSlot').value=s;$('mTitle').value=m?.titel||''
-  $('mRecipe').replaceChildren(new Option('Eigenes Gericht',''))
+  $('mRecipe').replaceChildren(new Option(tr('Eigenes Gericht'),''))
   for(const r of source?[source]:recipes)$('mRecipe').add(new Option(r.titel,r.id))
   $('mRecipe').value=source?.id||m?.rezept||'';$('mCount').value=source?.portionen||m?.portionen||4
-  $('eraseMeal').hidden=!m||!writer;$('mNote').textContent=m?.uebertragen?'Bereits übertragen. Änderungen lassen die Einkaufsliste unverändert.':''
+  $('eraseMeal').hidden=!m||!writer;$('mNote').textContent=m?.uebertragen?tr('Bereits übertragen. Änderungen lassen die Einkaufsliste unverändert.'):''
   previewMeal();$('mealDlg').showModal();$('mealDlg').scrollTop=0
  }
  $('mCount').oninput=previewMeal;$('mRecipe').onchange=()=>{
@@ -429,12 +444,12 @@ function initFood(){
  $('mealForm').onsubmit=e=>{
   e.preventDefault()
   const rezept=$('mRecipe').value||null,titel=rezept?recipes.find(r=>r.id===rezept)?.titel:$('mTitle').value.trim()
-  if(!titel)return alert('Bitte Gericht wählen oder eintragen.')
-  if(directRecipe&&dish({rezept})?.revision!==directRecipe.revision)return alert('Rezept geändert. Bitte erneut öffnen.')
+  if(!titel)return alert(tr('Bitte Gericht wählen oder eintragen.'))
+  if(directRecipe&&dish({rezept})?.revision!==directRecipe.revision)return alert(tr('Rezept geändert. Bitte erneut öffnen.'))
   const shopping=directRecipe?{revision:directRecipe.revision,wahl:selectedFood()}:null
   perform(()=>save(false,currentM,{tag:$('mDay').value,mahlzeit:$('mSlot').value,titel,einheit:recipes.find(r=>r.id===rezept)?.einheit||'portionen',portionen:+$('mCount').value,rezept},shopping))
  }
- $('eraseMeal').onclick=()=>{if(confirm('Mahlzeit entfernen? Die Einkaufsliste bleibt unverändert.'))perform(()=>save(false,currentM,null))}
+ $('eraseMeal').onclick=()=>{if(confirm(tr('Mahlzeit entfernen? Die Einkaufsliste bleibt unverändert.')))perform(()=>save(false,currentM,null))}
  async function transferFood(auswahl){
    if(demo){
     const copy=items.map(x=>({...x}))
@@ -447,7 +462,7 @@ function initFood(){
       const match=(item.menge||'0 '+unit).replace(',','.').match(/^([\d.]+)\s*(.*)$/)
       const base=u=>u==='Liter'?'ml':u==='kg'?'g':u||'Stück'
       const factor=u=>['Liter','kg'].includes(u)?1000:1
-      if(!match||base(match[2])!==base(unit))throw Error('Einheiten bei '+produkt+' prüfen.')
+      if(!match||base(match[2])!==base(unit))throw new DisplayError(tr('Einheiten bei ')+produkt+tr(' prüfen.'))
       item.menge=(+match[1]*factor(match[2])+amount*factor(unit)).toLocaleString('de-DE',{useGrouping:false})+' '+base(unit)
      }
     }
@@ -468,7 +483,7 @@ function initFood(){
   $('basketDlg').showModal();$('basketDlg').scrollTop=0
   $('transfer').onclick=()=>perform(async()=>{
    const auswahl=groups.map(({m,r,inputs})=>({id:m.id,plan:m.revision,rezept:r.revision,wahl:inputs.flatMap((c,i)=>c.checked?[i]:[])})).filter(x=>x.wahl.length)
-   if(!auswahl.length)return alert('Bitte mindestens eine Zutat auswählen.')
+   if(!auswahl.length)return alert(tr('Bitte mindestens eine Zutat auswählen.'))
    await transferFood(auswahl)
    $('basketDlg').close();await Promise.all([loadItems(),loadFood()]);navigate('shop')
   })
@@ -478,13 +493,22 @@ function initFood(){
  $('cookSiri').hidden=demo||!writer
  $('cookUrl').value=url+'/rest/v1/rpc/siri_kueche';$('cookKey').value=key
  for(const flag of [true,false])$(flag?'cookNew':'cookOff').onclick=()=>perform(async()=>{
-  if(!confirm('Der bisherige Küchen-Code wird ungültig. Fortfahren?'))return
+  if(!confirm(tr('Der bisherige Küchen-Code wird ungültig. Fortfahren?')))return
   const code=check(await db.rpc('kueche_zugang',{aktivieren:flag}))
-  $('cookCode').value=code||'';if(!flag)alert('Küchen-Code deaktiviert.')
+  $('cookCode').value=code||'';if(!flag)alert(tr('Küchen-Code deaktiviert.'))
  })
- for(const r of examples)$('samples').append(card(r.titel,'Vorlage',icon(r.titel),'＋',()=>recipe(r)))
+ function templates(){
+  $('samples').replaceChildren(...examples().map(r=>card(r.titel,tr('Vorlage'),icon(r.titel),'＋',()=>recipe(r))))
+ }
+ templates()
+ onLanguageChange(()=>{
+  for(const opt of $('mSlot').options)opt.textContent=tr(opt.value)
+  templates()
+  draw()
+ })
  if(demo){
-  recipes=examples.map((r,i)=>({...r,id:String(i)}))
+  recipes=examples().map((r,i)=>({...r,id:String(i)}))
+  recipes.forEach((row,i)=>demoFields.set(row,()=>Object.assign(row,examples()[i])))
   for(let i=0;i<7;i++)for(let j=0;j<3;j++){
    if((i+j)%4===3)continue
    const r=recipes[[i%2?3:0,i%2?2:1,i%2?1:2][j]]
@@ -520,54 +544,54 @@ let tasks=[], taskMode='open', taskEdit=null, taskBusy=false, taskError='', task
 const berlinTime=()=>new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date())
 const dueKey=t=>(t.tag||'9999-12-31')+' '+(t.zeit?.slice(0,5)||'23:59')
 function taskOptions(select,value){
- select.replaceChildren(new Option('Alle',''),...people.map(p=>new Option(p.name,p.id)))
+ select.replaceChildren(new Option(tr('Alle'),''),...people.map(p=>new Option(p.name,p.id)))
  if(people.some(p=>p.id===value))select.value=value
 }
 function taskRow(t,d){
  const row=element('div','','lineItem taskRow'+(t.erledigt?' done':''))
  const tick=element('button',t.erledigt?'✓':'','tick')
- tick.disabled=!writer;tick.setAttribute('aria-label',t.titel+(t.erledigt?' wieder öffnen':' abhaken'))
+ tick.disabled=!writer;tick.setAttribute('aria-label',t.titel+(t.erledigt?tr(' wieder öffnen'):tr(' abhaken')))
  tick.setAttribute('aria-pressed',String(t.erledigt));tick.onclick=()=>taskWrite('toggle',t)
  const btn=element(writer?'button':'div','','taskBody'),p=personFor(t)
  const title=element('b',t.titel)
  const meta=element('span','','taskMeta')
- const date=!t.tag?'Ohne Datum':t.tag===d?'Heute':t.tag===shift(d,1)?'Morgen':fmt(new Date(t.tag),{day:'numeric',month:'short',...(d.slice(0,4)!==t.tag.slice(0,4)?{year:'numeric'}:{})})
- meta.append(circle(p?.farbe||'#958fb2'),element('span',(p?.name||'Alle')+' · '+date+(t.zeit?' · '+t.zeit.slice(0,5):'')))
+ const date=!t.tag?tr('Ohne Datum'):t.tag===d?tr('Heute'):t.tag===shift(d,1)?tr('Morgen'):fmt(new Date(t.tag),{day:'numeric',month:'short',...(d.slice(0,4)!==t.tag.slice(0,4)?{year:'numeric'}:{})})
+ meta.append(circle(p?.farbe||'#958fb2'),element('span',(p?.name||tr('Alle'))+' · '+date+(t.zeit?' · '+t.zeit.slice(0,5):'')))
  btn.append(title,meta)
- if(t.prioritaet!=='Normal')btn.append(element('span',t.prioritaet,t.prioritaet==='Hoch'?'urgent':'low'))
- if(t.vorlauf!=null&&!t.erledigt)btn.append(element('span','Erinnerung','notify'))
+ if(t.prioritaet!=='Normal')btn.append(element('span',tr(t.prioritaet),t.prioritaet==='Hoch'?'urgent':'low'))
+ if(t.vorlauf!=null&&!t.erledigt)btn.append(element('span',tr('Erinnerung'),'notify'))
  if(writer)btn.onclick=()=>taskForm(t)
  row.append(tick,btn);return row
 }
 function drawTasks(){
  const d=today(), now=d+' '+berlinTime(), late=t=>dueKey(t)<now
  const pri={Hoch:0,Normal:1,Niedrig:2}
- const sorted=tasks.slice().sort((a,b)=>dueKey(a).localeCompare(dueKey(b))||pri[a.prioritaet]-pri[b.prioritaet]||a.titel.localeCompare(b.titel,'de'))
+ const sorted=tasks.slice().sort((a,b)=>dueKey(a).localeCompare(dueKey(b))||pri[a.prioritaet]-pri[b.prioritaet]||a.titel.localeCompare(b.titel,locale))
  const open=sorted.filter(t=>!t.erledigt)
  navCount('goTasks',taskError?0:open.length)
  taskOptions($('taskFilter'),$('taskFilter').value)
  const chosen=sorted.filter(t=>!$('taskFilter').value||t.person===$('taskFilter').value)
  const pending=chosen.filter(t=>!t.erledigt)
- $('openCount').textContent=pending.length+' offen'
- $('taskSub').textContent=pending.filter(late).length+' überfällig · '+chosen.filter(t=>t.erledigt).length+' erledigt'
- $('taskState').textContent=taskError
+ $('openCount').textContent=pending.length+tr(' offen')
+ $('taskSub').textContent=pending.filter(late).length+tr(' überfällig · ')+chosen.filter(t=>t.erledigt).length+tr(' erledigt')
+ $('taskState').textContent=tr(taskError)
  $('taskList').replaceChildren()
  for(const b of $('taskModes').children){
   b.classList.toggle('chosen',b.dataset.mode===taskMode)
   b.setAttribute('aria-pressed',String(b.dataset.mode===taskMode))
  }
- const groups=taskMode==='done'?[['Erledigt',chosen.filter(t=>t.erledigt).reverse()]]:
- [['Überfällig',pending.filter(t=>late(t)&&(taskMode==='open'||t.tag===d))],['Heute',pending.filter(t=>t.tag===d&&!late(t))]]
- if(taskMode==='open')groups.push(['Demnächst',pending.filter(t=>t.tag>d)],['Ohne Datum',pending.filter(t=>!t.tag)])
+ const groups=taskMode==='done'?[[tr('Erledigt'),chosen.filter(t=>t.erledigt).reverse()]]:
+ [[tr('Überfällig'),pending.filter(t=>late(t)&&(taskMode==='open'||t.tag===d))],[tr('Heute'),pending.filter(t=>t.tag===d&&!late(t))]]
+ if(taskMode==='open')groups.push([tr('Demnächst'),pending.filter(t=>t.tag>d)],[tr('Ohne Datum'),pending.filter(t=>!t.tag)])
  for(const [name,rows] of groups)if(rows.length){
-  const box=element('section','','goods'+(name==='Überfällig'?' late':''))
+  const box=element('section','','goods'+(name===tr('Überfällig')?' late':''))
   box.append(element('h3',name+' · '+rows.length),...rows.map(t=>taskRow(t,d)));$('taskList').append(box)
  }
- if(!$('taskList').children.length&&!taskError)$('taskList').append(element('p',taskMode==='done'?'Noch keine erledigten Aufgaben.':'Hier ist gerade nichts zu tun.','empty'))
+ if(!$('taskList').children.length&&!taskError)$('taskList').append(element('p',taskMode==='done'?tr('Noch keine erledigten Aufgaben.'):tr('Hier ist gerade nichts zu tun.'),'empty'))
  $('taskHome').replaceChildren(...open.slice(0,2).map(t=>taskRow(t,d)))
- $('taskLink').textContent='Alle ansehen ('+open.length+') →'
- if(!open.length||taskError)$('taskHome').append(element('p',taskError||'Keine offenen Aufgaben.'))
- if(open.length&&late(open[0]))$('taskHome').prepend(element('strong',open.filter(late).length+' überfällig','urgent'))
+ $('taskLink').textContent=tr('Alle ansehen (')+open.length+') →'
+ if(!open.length||taskError)$('taskHome').append(element('p',tr(taskError)||tr('Keine offenen Aufgaben.')))
+ if(open.length&&late(open[0]))$('taskHome').prepend(element('strong',open.filter(late).length+tr(' überfällig'),'urgent'))
 }
 async function loadTasks(){
  if(demo)return drawTasks()
@@ -591,13 +615,13 @@ function taskFields(){
  if($('taskLead').disabled)$('taskLead').value=''
  $('taskRepeat').disabled=!day||!!taskEdit
  $('taskCount').disabled=$('taskNum').hidden=$('taskRepeat').value==='0'
- $('taskHint').textContent=!day?'Datum optional. Wähle einen Tag für Uhrzeit und Wiederholung.':!$('taskTime').value?'Wähle eine Uhrzeit für eine Erinnerung.':$('taskRepeat').value!=='0'?'Jede Wiederholung wird einzeln gespeichert.':'Änderungen gelten nur für diese Aufgabe.'
+ $('taskHint').textContent=!day?tr('Datum optional. Wähle einen Tag für Uhrzeit und Wiederholung.'):!$('taskTime').value?tr('Wähle eine Uhrzeit für eine Erinnerung.'):$('taskRepeat').value!=='0'?tr('Jede Wiederholung wird einzeln gespeichert.'):tr('Änderungen gelten nur für diese Aufgabe.')
 }
 for(const id of ['taskDate','taskTime','taskRepeat'])$(id).onchange=taskFields
 function taskForm(t){
  taskEdit=t||null
  $('taskForm').reset()
- $('taskHeading').textContent=t?'Aufgabe bearbeiten':'Neue Aufgabe'
+ $('taskHeading').textContent=t?tr('Aufgabe bearbeiten'):tr('Neue Aufgabe')
  $('taskTitle').value=t?.titel||''
  taskOptions($('taskPerson'),t?t.person:$('taskFilter').value)
  $('taskDate').value=t?t.tag||'':today()
@@ -613,11 +637,11 @@ async function taskWrite(action,t){
  try{
   if(action==='save'){
    const data={titel:$('taskTitle').value.trim(),person:$('taskPerson').value||null,tag:$('taskDate').value||null,zeit:$('taskTime').value||null,prioritaet:$('taskPriority').value,vorlauf:$('taskLead').value===''?null:Number($('taskLead').value)}
-   if(!data.titel)return alert('Bitte gib einen Titel ein.')
+   if(!data.titel)return alert(tr('Bitte gib einen Titel ein.'))
    const step=Number($('taskRepeat').value)
    const rows=Array.from({length:step?Number($('taskCount').value):1},(_,i)=>({...data,tag:step?shift(data.tag,i*step):data.tag}))
    if(demo){
-    if(t)Object.assign(t,data)
+    if(t){demoFields.delete(t);Object.assign(t,data)}
     else tasks.push(...rows.map(x=>({...x,id:crypto.randomUUID(),erledigt:false})))
    }else if(t)check(await db.from('aufgaben').update(data).eq('id',t.id).eq('revision',t.revision).select().single())
    else check(await db.from('aufgaben').insert(rows))
@@ -626,12 +650,12 @@ async function taskWrite(action,t){
    if(demo)t.erledigt=!t.erledigt
    else check(await db.from('aufgaben').update({erledigt:!t.erledigt}).eq('id',t.id).eq('erledigt',t.erledigt).select().single())
   }else{
-   if(!confirm('Diese Aufgabe für alle löschen?'))return
+   if(!confirm(tr('Diese Aufgabe für alle löschen?')))return
    if(demo)tasks=tasks.filter(x=>x.id!==t.id)
    else check(await db.from('aufgaben').delete().eq('id',t.id).eq('revision',t.revision).select().single())
   }
   if(action!=='toggle')$('taskDialog').close()
- }catch(e){alert(e.code==='PGRST116'?'Die Aufgabe wurde inzwischen geändert oder gelöscht. Bitte schließe das Fenster und öffne sie neu.':'Änderung fehlgeschlagen. '+e.message)}
+ }catch(e){alert(e.code==='PGRST116'?tr('Die Aufgabe wurde inzwischen geändert oder gelöscht. Bitte schließe das Fenster und öffne sie neu.'):tr('Änderung fehlgeschlagen. ')+message(e))}
  finally{taskBusy=false;await loadTasks()}
 }
 $('taskForm').onsubmit=e=>{e.preventDefault();taskWrite('save',taskEdit)}
@@ -644,12 +668,12 @@ $('taskFilter').onchange=drawTasks
 for(const b of $('taskModes').children)b.onclick=()=>{taskMode=b.dataset.mode;drawTasks()}
 function clearTaskCode(){$('taskCode').value='';$('taskCodeBox').hidden=true}
 for(const id of ['taskGenerate','taskRevoke'])$(id).onclick=async()=>{
- if(!confirm('Ein bisheriger Aufgaben-Code wird ungültig. Fortfahren?'))return
+ if(!confirm(tr('Ein bisheriger Aufgaben-Code wird ungültig. Fortfahren?')))return
  try{
   const code=check(await db.rpc('aufgabe_zugang',{aktivieren:id==='taskGenerate'}))
   clearTaskCode()
   if(code){$('taskCode').value=code;$('taskCodeBox').hidden=false}
-  else alert('Aufgaben-Code widerrufen.')
+  else alert(tr('Aufgaben-Code widerrufen.'))
  }catch(e){error(e)}
 }
 function initTasks(){
@@ -668,37 +692,37 @@ $('newItem').onclick=()=>{$('newMenu').close();navigate('shop');productForm()}
 $('detailsBtn').onclick=()=>productForm()
 function dashboard(){
  const d=today()
- $('dayStamp').textContent=fmt(new Date(d),{weekday:'long',day:'numeric',month:'long'})+(demo?' · Demo':'')
- $('greet').textContent='Hallo, '+user.name+'!'
+ $('dayStamp').textContent=fmt(new Date(d),{weekday:'long',day:'numeric',month:'long'})+(demo?tr(' · Demo'):'')
+ $('greet').textContent=tr('Hallo, ')+user.name+'!'
  $('week').replaceChildren()
  for(let n=0;n<7;n++){
   const day=shift(d,n),b=element('button','')
   const label=fmt(new Date(day),{weekday:'short'}).replace('.','')
   b.append(element('span',label),element('b',Number(day.slice(-2))))
   if(events.some(e=>onDay(e,day)))b.classList.add('planned')
-  b.setAttribute('aria-label','Kalender öffnen · '+day)
+  b.setAttribute('aria-label',tr('Kalender öffnen · ')+day)
   b.onclick=()=>jump(day);$('week').append(b)
  }
  const daily=events.filter(e=>onDay(e,d))
  $('agendaCount').textContent=' · '+daily.length
  $('agenda').replaceChildren()
- if(!daily.length)$('agenda').append(element('p','Heute ist noch kein Termin eingetragen.','empty'))
+ if(!daily.length)$('agenda').append(element('p',tr('Heute ist noch kein Termin eingetragen.'),'empty'))
  for(const e of daily.slice(0,3)){
   const b=element('button','','card'),info=element('div','')
   b.style.setProperty('--dot',eventColor(e))
-  info.append(element('b',e.titel),element('span',[personFor(e)?.name||'Alle',e.ort||e.art,range(e)].filter(Boolean).join(' · ')))
-  b.append(element('strong',e.ganztags?'ganztags':e.zeit.slice(0,5)),info,element('span','›'))
+  info.append(element('b',e.titel),element('span',[personFor(e)?.name||tr('Alle'),e.ort||tr(e.art),range(e)].filter(Boolean).join(' · ')))
+  b.append(element('strong',e.ganztags?tr('ganztags'):e.zeit.slice(0,5)),info,element('span','›'))
   b.onclick=()=>jump(d);$('agenda').append(b)
  }
  if(daily.length>3){
-  const more=element('button','Weitere Termine ('+(daily.length-3)+')');more.onclick=()=>jump(d);$('agenda').append(more)
+  const more=element('button',tr('Weitere Termine (')+(daily.length-3)+')');more.onclick=()=>jump(d);$('agenda').append(more)
  }
  drawItems()
 }
 function itemRow(x){
  const r=element('div','','lineItem'+(x.erledigt?' done':''))
  const tick=element('button',x.erledigt?'✓':'','tick')
- tick.setAttribute('aria-label',x.produkt+(x.erledigt?' wieder öffnen':' abhaken'))
+ tick.setAttribute('aria-label',x.produkt+(x.erledigt?tr(' wieder öffnen'):tr(' abhaken')))
  tick.setAttribute('aria-pressed',String(x.erledigt))
  tick.disabled=!writer;tick.onclick=()=>saveItem('toggle',x)
  const label=element(writer?'button':'div','','itemName')
@@ -710,23 +734,23 @@ function itemRow(x){
 function drawItems(){
  const open=items.filter(x=>!x.erledigt),done=items.filter(x=>x.erledigt)
  navCount('goShop',shopError?0:open.length)
- $('totals').textContent=shopError?'Liste nicht aktuell':open.length+' offen · '+done.length+' gekauft'
+ $('totals').textContent=shopError?tr('Liste nicht aktuell'):open.length+tr(' offen · ')+done.length+tr(' gekauft')
  $('meter').max=items.length||1;$('meter').value=done.length
  $('shortList').replaceChildren(...open.slice(0,3).map(itemRow))
  $('groups').replaceChildren()
- $('shoppingState').textContent=shopError||open.length+' offen · '+done.length+' gekauft'
+ $('shoppingState').textContent=tr(shopError)||open.length+tr(' offen · ')+done.length+tr(' gekauft')
  if(!open.length){
-  const msg=shopError||(done.length?'Alles eingekauft!':'Noch keine Produkte auf der Liste.')
+  const msg=tr(shopError)||(done.length?tr('Alles eingekauft!'):tr('Noch keine Produkte auf der Liste.'))
   $('shortList').append(element('p',msg));$('groups').append(element('p',msg,'empty'))
  }
  for(const [name] of categories){
   const rows=open.filter(x=>category(x)===name)
   if(rows.length){
    const box=element('section','','goods')
-   box.append(element('h3',name),...rows.map(itemRow));$('groups').append(box)
+   box.append(element('h3',tr(name)),...rows.map(itemRow));$('groups').append(box)
   }
  }
- $('bought').hidden=!done.length;$('doneTitle').textContent='Gekauft ('+done.length+')'
+ $('bought').hidden=!done.length;$('doneTitle').textContent=tr('Gekauft (')+done.length+')'
  $('checked').replaceChildren(...done.map(itemRow))
 }
 async function loadItems(){
@@ -760,7 +784,7 @@ async function syncOffline(list){
 function productForm(x){
  itemId=x?.id||null
  itemRev=x?.revision
- $('itemHeading').textContent=x?'Produkt bearbeiten':'Neues Produkt'
+ $('itemHeading').textContent=x?tr('Produkt bearbeiten'):tr('Neues Produkt')
  $('productName').value=x?.produkt||$('quickName').value
  $('itemAmount').value=x?.menge||''
  $('group').value=x?.gruppe||'Automatisch'
@@ -773,7 +797,7 @@ async function saveItem(action,x){
  try{
   if(action==='clear'){
    const ids=items.filter(i=>i.erledigt).map(i=>i.id)
-   if(!ids.length||!confirm('Alle '+ids.length+' angezeigten gekauften Produkte löschen?'))return false
+   if(!ids.length||!confirm(tr('Alle ')+ids.length+tr(' angezeigten gekauften Produkte löschen?')))return false
    if(demo)items=items.filter(i=>!i.erledigt)
    else for(let i=0;i<ids.length;i+=75)check(await db.from('einkauf').delete().eq('erledigt',true).in('id',ids.slice(i,i+75)))
   }else{
@@ -783,7 +807,7 @@ async function saveItem(action,x){
     const next={erledigt:false,...old,...data}
     if(action!=='delete'&&!next.erledigt&&items.some(i=>i.id!==x.id&&!i.erledigt&&i.produkt.toLowerCase()===next.produkt.toLowerCase()))throw {code:'23505'}
     if(action==='delete')items=items.filter(i=>i.id!==x.id)
-    else if(old)Object.assign(old,data)
+    else if(old){if(action!=='toggle')demoFields.delete(old);Object.assign(old,data)}
     else items.push({...data,id:crypto.randomUUID(),erledigt:false})
    }else{
     const t=db.from('einkauf')
@@ -795,7 +819,7 @@ async function saveItem(action,x){
   }
   await loadItems();return true
  }catch(e){
-  alert(e.code==='23505'?'Schon offen. Tippe auf das Produkt, um die Menge zu ändern.':e.code==='PGRST116'?'Die Liste hat sich geändert. Bitte erneut prüfen.':e.message)
+  alert(e.code==='23505'?tr('Schon offen. Tippe auf das Produkt, um die Menge zu ändern.'):e.code==='PGRST116'?tr('Die Liste hat sich geändert. Bitte erneut prüfen.'):message(e))
   await loadItems();return false
  }finally{busy=false}
 }
@@ -805,22 +829,22 @@ $('quick').onsubmit=async e=>{
 }
 $('itemForm').onsubmit=async e=>{
  e.preventDefault();const produkt=$('productName').value.trim()
- if(!produkt)return alert('Bitte gib einen Produktnamen ein.')
+ if(!produkt)return alert(tr('Bitte gib einen Produktnamen ein.'))
  if(await saveItem('save',{id:itemId,revision:itemRev,produkt,menge:$('itemAmount').value.trim(),gruppe:$('group').value})){
   if(!itemId)$('quickName').value=''
   $('product').close()
  }
 }
-$('dropItem').onclick=async()=>{if(confirm('Produkt löschen?')&&await saveItem('delete',{id:itemId,revision:itemRev}))$('product').close()}
+$('dropItem').onclick=async()=>{if(confirm(tr('Produkt löschen?'))&&await saveItem('delete',{id:itemId,revision:itemRev}))$('product').close()}
 $('clearDone').onclick=()=>saveItem('clear')
 function forgetCode(){$('shoppingCode').value='';$('codeBox').hidden=true}
 for(const btn of ['newCode','removeCode'])$(btn).onclick=async()=>{
- if(!confirm('Der alte Einkaufs-Code wird ungültig. Fortfahren?'))return
+ if(!confirm(tr('Der alte Einkaufs-Code wird ungültig. Fortfahren?')))return
  try{
   const code=check(await db.rpc('einkauf_zugang',{aktivieren:btn==='newCode'}))
   forgetCode()
   if(code){$('shoppingCode').value=code;$('codeBox').hidden=false}
-  else alert('Einkaufs-Code widerrufen.')
+  else alert(tr('Einkaufs-Code widerrufen.'))
  }catch(e){error(e)}
 }
 function setupDashboard(account){
@@ -853,7 +877,7 @@ function setupDashboard(account){
    section.hidden=layout.off.includes(k)
    $('dashBlocks').append(section)
    if(section.hidden){
-    const link=element('button',(k==='calendar'?'Kalender':names[k])+' →')
+    const link=element('button',(k==='calendar'?tr('Kalender'):tr(names[k]))+' →')
     link.onclick=()=>{$('hiddenHome').open=false;$(links[k]).click()}
     $('hiddenLinks').append(link)
    }
@@ -861,7 +885,7 @@ function setupDashboard(account){
   const shown=layout.order.filter(k=>!layout.off.includes(k))
   $('dashBlocks').classList.toggle('paired',layout.pair&&shown.includes('finance')&&shown.includes('shopping')&&Math.abs(shown.indexOf('finance')-shown.indexOf('shopping'))===1)
   $('hiddenHome').hidden=!layout.off.length
-  $('hiddenCount').textContent='Weitere Bereiche ('+layout.off.length+')'
+  $('hiddenCount').textContent=tr('Weitere Bereiche (')+layout.off.length+')'
  }
  function commit(){
   const wasOff=group('finance').hidden
@@ -870,8 +894,8 @@ function setupDashboard(account){
   try{
    if(!storage)throw Error()
    localStorage.setItem(storage,JSON.stringify(layout))
-   $('layoutStatus').textContent='Auf diesem Gerät gespeichert.'
-  }catch{$('layoutStatus').textContent='Nur für diese Sitzung übernommen.'}
+   $('layoutStatus').textContent=tr('Auf diesem Gerät gespeichert.')
+  }catch{$('layoutStatus').textContent=tr('Nur für diese Sitzung übernommen.')}
  }
  function reorder(){
   layout.order=Array.from(list.children,node=>node.dataset.block)
@@ -888,7 +912,7 @@ function setupDashboard(account){
    row.dataset.block=k
    const handle=element('span','⠿','dragHome')
    handle.setAttribute('aria-hidden','true')
-   const toggle=element('button',names[k],'showBlock')
+   const toggle=element('button',tr(names[k]),'showBlock')
    toggle.setAttribute('aria-pressed',String(!layout.off.includes(k)))
    toggle.onclick=()=>{
     if(layout.off.includes(k))layout.off=layout.off.filter(x=>x!==k)
@@ -899,7 +923,7 @@ function setupDashboard(account){
    row.append(handle,toggle)
    for(const up of [true,false]){
     const button=element('button',up?'↑':'↓',up?'moveUp':'moveDown')
-    button.setAttribute('aria-label',names[k]+(up?' nach oben':' nach unten'))
+    button.setAttribute('aria-label',tr(names[k])+(up?tr(' nach oben'):tr(' nach unten')))
     button.disabled=up?i===0:i===layout.order.length-1
     button.onclick=()=>{
      const other=up?row.previousElementSibling:row.nextElementSibling
@@ -951,6 +975,7 @@ function setupDashboard(account){
  }
  display()
  controls()
+ onLanguageChange(()=>{display();controls()})
 }
 
 function openStart(){
@@ -959,13 +984,17 @@ function openStart(){
  $('shoppingUrl').value=url+'/rest/v1/rpc/siri_einkauf'
  $('shoppingApi').value=key
  if(demo)items=[['Bananen','1 kg'],['Milch','2 Liter'],['Windeln','2 Packungen'],['Brot',''],['Haferflocken','500 g'],['Äpfel','4']].map(([produkt,menge],i)=>({produkt,menge,gruppe:'Automatisch',id:String(i),erledigt:i===5}))
+ if(demo){
+  for(const x of items)x.gruppe=category(x)
+  registerExamples(items,['produkt','menge'])
+ }
  navigate('start')
 }
 
 function show(day){selected=day;render()}
 const lastDay=e=>e.bis||e.tag
 const onDay=(e,d)=>e.tag<=d&&d<=lastDay(e)
-const range=e=>e.bis?'bis '+fmt(new Date(e.bis),{day:'2-digit',month:'2-digit'}):''
+const range=e=>e.bis?tr('bis ')+fmt(new Date(e.bis),{day:'2-digit',month:'2-digit'}):''
 // Suche in Titel, Ort und Person: kommende Termine zuerst, dann vergangene.
 function drawSearch(){
  const q=$('search').value.trim().toLowerCase(),box=$('hits')
@@ -976,13 +1005,13 @@ function drawSearch(){
  for(const e of [...next,...past].slice(0,20)){
   const b=element('button','','card'),info=element('div','')
   b.style.setProperty('--dot',eventColor(e))
-  info.append(element('b',e.titel),element('span',[personFor(e)?.name||'Alle',e.ort,range(e)].filter(Boolean).join(' · ')))
+  info.append(element('b',e.titel),element('span',[personFor(e)?.name||tr('Alle'),e.ort,range(e)].filter(Boolean).join(' · ')))
   b.append(element('strong',fmt(new Date(e.tag),{day:'2-digit',month:'2-digit',year:'2-digit'})),info)
   b.onclick=()=>{$('search').value='';filter='';show(e.tag)}
   box.append(b)
  }
- if(!found.length)box.append(element('p','Kein Termin gefunden.','empty'))
- else if(found.length>20)box.append(element('p','Weitere Treffer: Bitte genauer suchen.','empty'))
+ if(!found.length)box.append(element('p',tr('Kein Termin gefunden.'),'empty'))
+ else if(found.length>20)box.append(element('p',tr('Weitere Treffer: Bitte genauer suchen.'),'empty'))
 }
 $('search').oninput=drawSearch
 function render(){
@@ -991,7 +1020,7 @@ function render(){
  if(filter&&!people.some(p=>p.id===filter))filter=''
  const visible=events.filter(e=>!filter||!e.person||e.person===filter)
  $('filters').replaceChildren()
- for(const p of [{id:'',name:'Alle'},...people]){
+ for(const p of [{id:'',name:tr('Alle')},...people]){
   const b=element('button',p.name,'chip')
   if(p.id)b.prepend(circle(p.farbe))
   b.setAttribute('aria-pressed',String(filter===p.id))
@@ -1002,13 +1031,13 @@ function render(){
  const first=selected.slice(0,7)+'-01', offset=(new Date(first).getUTCDay()+6)%7
  $('month').textContent=fmt(new Date(first),{month:'long',year:'numeric'})
  $('date').textContent=fmt(new Date(selected),{weekday:'short',day:'numeric',month:'short'})
- const grid=$('grid'); grid.replaceChildren(...'Mo Di Mi Do Fr Sa So'.split(' ').map(s=>element('span',s)))
+ const grid=$('grid'); grid.replaceChildren(...tr('Mo Di Mi Do Fr Sa So').split(' ').map(s=>element('span',s)))
  for(let i=-offset;i<42-offset;i++){
   const d=shift(first,i)
   if(i>=28&&i+offset>=35&&(i+offset)%7===0&&d.slice(0,7)!==first.slice(0,7))break
   const b=element('button',Number(d.slice(-2)),[d===selected?'chosen':'',d===today()?'now':'',d.slice(0,7)!==first.slice(0,7)?'muted':''].join(' '))
   const matches=visible.filter(e=>onDay(e,d))
-  b.setAttribute('aria-label',d+' · Termine '+matches.length)
+  b.setAttribute('aria-label',d+tr(' · Termine ')+matches.length)
   b.setAttribute('aria-pressed',String(d===selected))
   if(matches.length){
    const dots=element('span','','dots')
@@ -1020,12 +1049,12 @@ function render(){
  for(const id of ['list','future']){
   const future=id==='future',root=$(id);root.replaceChildren()
   const items=future?visible.filter(e=>e.tag>today()).slice(0,5):visible.filter(e=>onDay(e,selected))
-  if(!items.length)root.append(element('p',future?'Keine weiteren Termine geplant.':'Dieser Tag ist noch frei.','empty'))
+  if(!items.length)root.append(element('p',future?tr('Keine weiteren Termine geplant.'):tr('Dieser Tag ist noch frei.'),'empty'))
   for(const item of items){
    const b=element(writer||future?'button':'div','','card '+item.art)
    b.style.setProperty('--dot',eventColor(item));const details=element('div','')
-   details.append(element('b',item.titel),element('span',[personFor(item)?.name||'Alle',item.art,item.ort,range(item)].filter(Boolean).join(' · ')))
-   b.append(element('strong',(future?fmt(new Date(item.tag),{day:'2-digit',month:'2-digit'})+'\n':'')+(item.ganztags?'ganztags':item.zeit.slice(0,5))),details)
+   details.append(element('b',item.titel),element('span',[personFor(item)?.name||tr('Alle'),tr(item.art),item.ort,range(item)].filter(Boolean).join(' · ')))
+   b.append(element('strong',(future?fmt(new Date(item.tag),{day:'2-digit',month:'2-digit'})+'\n':'')+(item.ganztags?tr('ganztags'):item.zeit.slice(0,5))),details)
    if(writer||future){b.append(element('span','›'));b.onclick=()=>future?show(item.tag):editor(item)}
    root.append(b)
   }
@@ -1036,8 +1065,12 @@ for(const [id,n] of [['prev',-1],['next',1]])$(id).onclick=()=>{
  if(d.getUTCFullYear()>=2000&&d.getUTCFullYear()<=2100)show(iso(d))
 }
 $('today').onclick=()=>show(today())
+class DisplayError extends Error {}
+function message(e){
+ return e instanceof DisplayError?e.message:tr('Vorgang fehlgeschlagen. Prüfe Verbindung, Freigabe und Gerätespeicher und versuche es erneut.')
+}
 function check(res){if(res.error)throw res.error;return res.data}
-function error(e){alert(e.code==='23505'?'Dieser Termin ist bereits vorhanden. Die Änderung wurde nicht gespeichert.':e.message||'Verbindung fehlgeschlagen.')}
+function error(e){alert(e.code==='23505'?tr('Dieser Termin ist bereits vorhanden. Die Änderung wurde nicht gespeichert.'):message(e)||tr('Verbindung fehlgeschlagen.'))}
 async function refresh(){
  if(demo)return render()
  const ticket=++seq
@@ -1050,29 +1083,31 @@ async function refresh(){
   }
   if(ticket!==seq)return
   people=persons;events=result;render()
-  $('sync').textContent='Aktualisiert um '+new Date().toLocaleTimeString('de-DE')+' · Zeiten für Berlin'
- }catch(e){$('sync').textContent='Abruf fehlgeschlagen. Ansicht eventuell veraltet. '+e.message}
+  $('sync').textContent=tr('Aktualisiert um ')+new Date().toLocaleTimeString(locale)+tr(' · Zeiten für Berlin')
+ }catch(e){$('sync').textContent=tr('Abruf fehlgeschlagen. Ansicht eventuell veraltet. ')+message(e)}
  $('note').textContent=$('sync').textContent
 }
 async function start(){
  user=demo?{name:'Alex',rolle:'planen'}:check(await db.rpc('mein_profil'))
- if(!user){await db.auth.signOut({scope:'local'});throw Error('Profil fehlt. Bitte die Freigabe in Supabase prüfen.')}
+ if(!user){await db.auth.signOut({scope:'local'});throw new DisplayError(tr('Profil fehlt. Bitte die Freigabe in Supabase prüfen.'))}
  writer=user.rolle==='planen'
+ const sessionId=demo?'demo':(await db.auth.getSession()).data.session?.user.id
+ await setupLanguage(demo?null:db,sessionId)
  $('login').hidden=true
  $('settings').hidden=false
  openStart()
- const sessionId=demo?'demo':(await db.auth.getSession()).data.session?.user.id
  setupDashboard(sessionId)
  setupNav(sessionId)
  if(writer&&!demo&&sessionId)setupBackups(sessionId)
- $('hello').textContent='Hallo, '+user.name+(demo?' · Demo ohne Speicherung':'')
- $('who').textContent=user.name+' · '+(writer?'Planen':'Lesen')
+ $('hello').textContent=tr('Hallo, ')+user.name+(demo?tr(' · Demo ohne Speicherung'):'')
+ $('who').textContent=user.name+' · '+(writer?tr('Planen'):tr('Lesen'))
  $('manage').hidden=!writer;$('push').hidden=demo;$('add').hidden=!writer;$('siri').hidden=demo||!writer
  $('calAbo').hidden=demo
  if(demo){
   people=['Alex','Sam','Mia'].map((name,i)=>({name,id:String(i+1),farbe:palette[i][0]}))
   events=['Gemeinsam frühstücken','Training','Abholen','Spieleabend'].map((titel,i)=>({titel,person:[null,'1','3','2'][i],vorlauf:30,tag:shift(today(),[0,0,2,4][i]),zeit:['09:30','16:00','13:00','18:30'][i],art:['Familie','Freizeit','Betreuung','Familie'][i],id:String(i),ort:''}))
-  $('sync').textContent='Demo · Änderungen verfallen beim Neuladen.'
+  registerExamples(events,['titel'])
+  $('sync').textContent=tr('Demo · Änderungen verfallen beim Neuladen.')
  }else{
   preparePush().catch(()=>{});db.channel('kalender').on('postgres_changes',{event:'*',schema:'public',table:'termine'},refresh).on('postgres_changes',{event:'*',schema:'public',table:'kalenderpersonen'},refresh).on('postgres_changes',{event:'*',schema:'public',table:'einkauf'},loadItems).on('postgres_changes',{event:'*',schema:'public',table:'aufgaben'},loadTasks).on('postgres_changes',{event:'*',schema:'public',table:'rezepte'},loadFood).on('postgres_changes',{event:'*',schema:'public',table:'essensplan'},loadFood).subscribe()
   document.addEventListener('visibilitychange',()=>{if(!document.hidden){refresh();loadItems();loadTasks();loadFood()}})
@@ -1089,12 +1124,24 @@ async function start(){
    console.error(error)
    $('cashHome').hidden=false
    $('cashPrivacy').hidden=$('cashAdd').hidden=true
-   $('cashFigures').textContent='Finanzen nicht verfügbar.'
+   $('cashFigures').textContent=tr('Finanzen nicht verfügbar.')
    $('moneyLink').hidden=false
-   $('moneyLink').onclick=()=>alert('Finanzen konnten nicht starten. Bitte Familio neu laden und die Versionen von index.html und app.js prüfen.')
+   $('moneyLink').onclick=()=>alert(tr('Finanzen konnten nicht starten. Bitte Familio neu laden und die Versionen von index.html und app.js prüfen.'))
   }
  }
- initFood();initTasks();render()
+ initFood();initTasks()
+ if(demo)registerExamples(tasks,['titel'])
+ render()
+ onLanguageChange(()=>{
+  $('hello').textContent=tr('Hallo, ')+user.name+(demo?tr(' · Demo ohne Speicherung'):'')
+  $('who').textContent=user.name+' · '+(writer?tr('Planen'):tr('Lesen'))
+  $('state').textContent=user.aktiv?tr('Siri-Zugang aktiv.'):tr('Noch kein Siri-Zugang.')
+  if(demo)$('sync').textContent=tr('Demo · Änderungen verfallen beim Neuladen.')
+  else {pushState();refresh()}
+  $('note').textContent=$('sync').textContent
+  render()
+  drawItems()
+ })
  readMoneyLink?.()
  await Promise.all([refresh(),loadItems(),loadTasks(),loadFood()]);$('note').textContent=$('sync').textContent
 }
@@ -1102,7 +1149,7 @@ $('demo').onclick=()=>{demo=true;start()}
 $('auth').onsubmit=async e=>{
  e.preventDefault();const button=e.submitter;button.disabled=true
  try{check(await db.auth.signInWithPassword({email:$('email').value.trim(),password:$('pass').value}));$('pass').value='';await start()}
- catch(err){$('info').textContent=err.code==='invalid_credentials'?'E-Mail oder Passwort stimmt nicht.':err.message}
+ catch(err){$('info').textContent=err.code==='invalid_credentials'?tr('E-Mail oder Passwort stimmt nicht.'):message(err)}
  finally{button.disabled=false}
 }
 $('logout').onclick=async()=>{if(!demo){
@@ -1112,25 +1159,25 @@ $('logout').onclick=async()=>{if(!demo){
  }location.reload()}
 $('settings').onclick=()=>{
  $('endpoint').value=url+'/rest/v1/rpc/siri_termin';$('api').value=key
- $('state').textContent=user.aktiv?'Siri-Zugang aktiv.':'Noch kein Siri-Zugang.'
+ $('state').textContent=user.aktiv?tr('Siri-Zugang aktiv.'):tr('Noch kein Siri-Zugang.')
  $('profile').showModal();if(!demo)pushState()
 }
 $('profile').onclose=()=>{$('aboUrl').value='';$('aboBox').hidden=true;$('cookCode').value='';clearTaskCode();forgetCode();$('token').value='';$('secret').hidden=true}
 for(const id of ['aboNew','aboOff'])$(id).onclick=async()=>{
- if(!confirm('Ein bisheriger Abo-Link wird ungültig. Fortfahren?'))return
+ if(!confirm(tr('Ein bisheriger Abo-Link wird ungültig. Fortfahren?')))return
  try{
   const code=check(await db.rpc('kalender_abo',{aktivieren:id==='aboNew'}))
   $('aboBox').hidden=!code
   $('aboUrl').value=code?url+'/functions/v1/kalender?code='+code:''
-  if(!code)alert('Abo-Link widerrufen.')
+  if(!code)alert(tr('Abo-Link widerrufen.'))
  }catch(e){error(e)}
 }
 for(const id of ['generate','revoke'])$(id).onclick=async()=>{
- if(!confirm('Der bisherige Siri-Code verliert seine Gültigkeit. Fortfahren?'))return
+ if(!confirm(tr('Der bisherige Siri-Code verliert seine Gültigkeit. Fortfahren?')))return
  try{
   const value=check(await db.rpc('siri_zugang',{aktivieren:id==='generate'}))
   user.aktiv=!!value;$('token').value=value||'';$('secret').hidden=!value
-  $('state').textContent=value?'Siri-Zugang aktiv.':'Zugang widerrufen.'
+  $('state').textContent=value?tr('Siri-Zugang aktiv.'):tr('Zugang widerrufen.')
  }catch(e){error(e)}
 }
 document.querySelectorAll('.close').forEach(b=>b.onclick=()=>b.closest('dialog').close())
@@ -1148,12 +1195,12 @@ function repeatDay(day,step,i){
 }
 function editor(item){
  editId=item?.id;editRev=item?.revision;$('event').reset()
- $('heading').textContent=item?'Bearbeiten':'Neuer Termin'
+ $('heading').textContent=item?tr('Bearbeiten'):tr('Neuer Termin')
  $('title').value=item?.titel||'';$('day').value=item?.tag||selected;$('time').value=item?.zeit.slice(0,5)||'12:00'
  $('allDay').checked=!!item?.ganztags;toggleAllDay()
  $('until').value=item?.bis||''
  $('place').value=item?.ort||'';$('eventKind').value=item?.art||'Familie'
- $('person').replaceChildren(new Option('Ganze Familie',''),...people.map(p=>new Option(p.name,p.id)))
+ $('person').replaceChildren(new Option(tr('Ganze Familie'),''),...people.map(p=>new Option(p.name,p.id)))
  $('person').value=item?(item.person||''):filter
  $('lead').value=item?String(item.vorlauf??''):'30'
  $('series').hidden=!!item;$('remove').hidden=!item;$('repeat').onchange();$('edit').showModal()
@@ -1166,13 +1213,13 @@ $('allDay').onchange=toggleAllDay
 async function termError(e){
  if(e.code!=='PGRST116')return error(e)
  await refresh()
- alert('Dieser Termin wurde inzwischen geändert oder gelöscht. Deine Aktion wurde nicht gespeichert. Bitte schließe das Fenster und öffne den Termin neu.')
+ alert(tr('Dieser Termin wurde inzwischen geändert oder gelöscht. Deine Aktion wurde nicht gespeichert. Bitte schließe das Fenster und öffne den Termin neu.'))
 }
 $('event').onsubmit=async e=>{
  e.preventDefault()
  const data={person:$('person').value||null,vorlauf:$('lead').value===''?null:Number($('lead').value),titel:$('title').value.trim(),tag:$('day').value,zeit:$('allDay').checked?'09:00':$('time').value,ganztags:$('allDay').checked,bis:$('until').value>$('day').value?$('until').value:null,ort:$('place').value.trim(),art:$('eventKind').value}
- if(!data.titel)return alert('Bitte gib einen Titel ein.')
- if($('until').value&&$('until').value<data.tag)return alert('Das Enddatum liegt vor dem Beginn.')
+ if(!data.titel)return alert(tr('Bitte gib einen Titel ein.'))
+ if($('until').value&&$('until').value<data.tag)return alert(tr('Das Enddatum liegt vor dem Beginn.'))
  const step=$('repeat').value
  const rows=Array.from({length:step!=='0'?Number($('count').value):1},(_,i)=>{
   const tag=repeatDay(data.tag,step,i)
@@ -1187,15 +1234,15 @@ $('event').onsubmit=async e=>{
  }catch(err){await termError(err)}finally{e.submitter.disabled=false}
 }
 $('remove').onclick=async()=>{
- if(!confirm('Diesen einzelnen Termin löschen?'))return
+ if(!confirm(tr('Diesen einzelnen Termin löschen?')))return
  try{
   if(demo)events=events.filter(x=>x.id!==editId)
   else check(await db.from('termine').delete().eq('id',editId).eq('revision',editRev).select().single())
   $('edit').close();await refresh()
  }catch(e){await termError(e)}
 }
-if(!db){$('auth').hidden=true;$('info').textContent='Zum Verbinden bitte config.js ausfüllen. Die Demo funktioniert sofort.'}
-else try{if(check(await db.auth.getSession()).session)await start()}catch(e){$('info').textContent=e.message}
+if(!db){$('auth').hidden=true;$('info').textContent=tr('Zum Verbinden bitte config.js ausfüllen. Die Demo funktioniert sofort.')}
+else try{if(check(await db.auth.getSession()).session)await start()}catch(e){$('info').textContent=message(e)}
 
 function moneyDraft(sentence){
  const amounts=[...sentence.matchAll(/(?<![\d.,-])(\d{1,3}(?:\.\d{3})+|\d{1,7})(?:[,.](\d{1,2}))?\s*(?:€|Euro\b)(?:\s*(?:und\s+)?(\d{1,2})\s*Cent\b|\s+(\d{2})(?![\d.,]|\s*(?:€|%|(?:Euro|Liter|Stück|g|kg|ml|l)(?![\p{L}]))))?/giu)]
@@ -1229,8 +1276,13 @@ function initFinance(){
  const monthOf=day=>day.slice(0,7)
  const monthIndex=day=>Number(day.slice(0,4))*12+Number(day.slice(5,7))-1
  const monthName=month=>fmt(new Date(month+'-01'),{month:'long',year:'numeric'})
- const currency=new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR'})
+ const formatMoney=()=>new Intl.NumberFormat(locale,{style:'currency',currency:'EUR'})
+ let currency=formatMoney()
+ onLanguageChange(()=>{currency=formatMoney()})
  const euro=cent=>currency.format(cent/100)
+ const categories=['Lebensmittel','Wohnen','Mobilität','Freizeit','Familie','Versicherung','Gehalt','Urlaub','Sonstiges','Drogerie']
+ const categoryLabel=value=>categories.includes(value)?tr(value):value
+ const categoryValue=value=>categories.find(key=>tr(key)===value)||value
  const group=row=>row.kategorie.trim().toLowerCase()
  const intervals={7:'wöchentlich',1:'monatlich',3:'vierteljährlich',12:'jährlich'}
  let month=monthOf(today()),rows=[],editing=null,busy=false,request=0,draftId
@@ -1286,9 +1338,9 @@ function initFinance(){
  const shortDate=d=>fmt(new Date(d),{dateStyle:'short'})
  $('newContract').onclick=()=>{
   $('newSeries').click()
-  $('moneyHeading').textContent='Neuer Vertrag'
+  $('moneyHeading').textContent=tr('Neuer Vertrag')
   $('provider').required=true
-  $('provider').placeholder='Anbieter eingeben'
+  $('provider').placeholder=tr('Anbieter eingeben')
   options()
  }
  function drawContracts(){
@@ -1301,25 +1353,25 @@ function initFinance(){
   past.replaceChildren()
   let cost=0,urgent=0,count=0
   for(const r of rows.filter(r=>r.vertragspartner&&r.intervall&&r.art==='Fixkosten')
-   .sort((a,b)=>(a.kuendigen_bis||'z').localeCompare(b.kuendigen_bis||'z')||a.titel.localeCompare(b.titel,'de'))){
+   .sort((a,b)=>(a.kuendigen_bis||'z').localeCompare(b.kuendigen_bis||'z')||a.titel.localeCompare(b.titel,locale))){
    const ended=r.ende&&r.ende<now,d=r.kuendigen_bis
-   const status=ended?'Beendet':r.tag>now?'Geplant':paused(r,now)?'Pausiert':'Aktiv'
+   const status=ended?tr('Beendet'):r.tag>now?tr('Geplant'):paused(r,now)?tr('Pausiert'):tr('Aktiv')
    cost+=dates(r,month).length*r.cent
    if(!ended){
     count++
 
     if(d&&d<=limit)urgent++
    }
-   const note=[r.vertragspartner,intervals[r.intervall],status,r.ende&&'bis '+shortDate(r.ende)]
-   if(d&&!ended)note.push((d<now?'Frist verstrichen am ':'Kündigen bis ')+shortDate(d))
+   const note=[r.vertragspartner,tr(intervals[r.intervall]),status,r.ende&&tr('bis ')+shortDate(r.ende)]
+   if(d&&!ended)note.push((d<now?tr('Frist verstrichen am '):tr('Kündigen bis '))+shortDate(d))
    const item=line(r.titel,euro(r.cent),note.filter(Boolean).join(' · '),r)
    if(!ended&&d&&d<=limit)item.classList.add('dueContract')
    ;(ended?past:list).append(item)
   }
   past.hidden=false
   $('contractArchive').hidden=!past.childElementCount
-  $('contracts').querySelector('summary').textContent='Verträge & Abos'+(urgent?' · '+urgent+(urgent===1?' Frist prüfen':' Fristen prüfen'):'')
-  $('contractSum').textContent=count+ ' laufend oder geplant · '+monthName(month)+' gesamt '+euro(cost)
+  $('contracts').querySelector('summary').textContent=tr('Verträge & Abos')+(urgent?' · '+urgent+(urgent===1?tr(' Frist prüfen'):tr(' Fristen prüfen')):'')
+  $('contractSum').textContent=count+ tr(' laufend oder geplant · ')+monthName(month)+tr(' gesamt ')+euro(cost)
  }
  function drawSeries(list){
   drawContracts()
@@ -1331,13 +1383,13 @@ function initFinance(){
   sums.replaceChildren(element('p',monthName(month)))
   for(const label of ['Einnahme','Fixkosten','Ausgabe','Rücklage']){
    const total=list.filter(r=>r.intervall&&r.art===label).reduce((n,r)=>n+r.cent,0)
-   if(total)sums.append(line(({Einnahme:'Einnahmen',Ausgabe:'Ausgaben',Rücklage:'Rücklagen'})[label]||label,euro(total)))
+   if(total)sums.append(line(({Einnahme:tr('Einnahmen'),Ausgabe:tr('Ausgaben'),Rücklage:tr('Rücklagen')})[label]||tr(label),euro(total)))
   }
-  if(sums.childElementCount===1)sums.append(element('p','Keine wiederkehrenden Zahlungen in diesem Monat.'))
-  for(const row of rows.filter(r=>r.intervall).sort((a,b)=>a.titel.localeCompare(b.titel,'de'))){
+  if(sums.childElementCount===1)sums.append(element('p',tr('Keine wiederkehrenden Zahlungen in diesem Monat.')))
+  for(const row of rows.filter(r=>r.intervall).sort((a,b)=>a.titel.localeCompare(b.titel,locale))){
    const ended=row.ende&&row.ende<current
-   const status=ended?'Beendet':paused(row,current)?'Pausiert':row.tag>current?'Geplant':'Aktiv'
-   const note=[status,row.art,intervals[row.intervall],'ab '+shortDate(row.tag),row.ende?'bis '+shortDate(row.ende):'',dates(row,month).length+' × im '+monthName(month)]
+   const status=ended?tr('Beendet'):paused(row,current)?tr('Pausiert'):row.tag>current?tr('Geplant'):tr('Aktiv')
+   const note=[status,tr(row.art),tr(intervals[row.intervall]),tr('ab ')+shortDate(row.tag),row.ende?tr('bis ')+shortDate(row.ende):'',dates(row,month).length+tr(' × im ')+monthName(month)]
    const target=ended?past:active
    target.append(line(row.titel,euro(row.cent),note.filter(Boolean).join(' · '),row))
   }
@@ -1345,20 +1397,20 @@ function initFinance(){
  }
  function addPause(von=today(),bis=''){
   const box=element('div','','pauseRow')
-  for(const [text,value] of [['Ab',von],['Bis einschließlich (optional)',bis]]){
+  for(const [text,value] of [[tr('Ab'),von],[tr('Bis einschließlich (optional)'),bis]]){
    const label=element('label',text),input=document.createElement('input')
    input.type='date'
    input.min='2000-01-01'
    input.max='2100-12-31'
-   input.required=text==='Ab'
+   input.required=text===tr('Ab')
    input.value=value||''
    label.append(input)
    box.append(label)
   }
-  const remove=element('button','Pause entfernen')
+  const remove=element('button',tr('Pause entfernen'))
   remove.type='button'
   remove.onclick=()=>box.remove()
-  const resume=element('button','Heute fortsetzen')
+  const resume=element('button',tr('Heute fortsetzen'))
   resume.type='button'
   const [start,end]=box.querySelectorAll('input')
   const sync=()=>{
@@ -1407,9 +1459,9 @@ function initFinance(){
   const spent=fixed+variable+saved
   const days=new Date(Date.UTC(+target.slice(0,4),+target.slice(5),0)).getUTCDate()-Number(day.slice(8))+1
   const box=$('cashFigures')
-  box.replaceChildren(element('div',monthName(target)+' · inkl. geplanter Buchungen','cashPeriod'))
+  box.replaceChildren(element('div',monthName(target)+tr(' · inkl. geplanter Buchungen'),'cashPeriod'))
   if(!list.some(r=>r.art!=='Budget')){
-   box.append(element('p','Noch keine Buchungen in diesem Monat.'))
+   box.append(element('p',tr('Noch keine Buchungen in diesem Monat.')))
    return
   }
   const main=element('div','','cashMain')
@@ -1418,18 +1470,18 @@ function initFinance(){
    item.append(element('strong',euro(value)))
    return item
   }
-  main.append(field('Monatssaldo',remaining),field('Pro Tag übrig',dailyLimit(remaining,days)))
+  main.append(field(tr('Monatssaldo'),remaining),field(tr('Pro Tag übrig'),dailyLimit(remaining,days)))
   main.classList.toggle('deficit',remaining<0)
   box.append(main)
   if(income){
    const bar=element('progress','')
    bar.value=Math.min(1,spent/income)
-   bar.setAttribute('aria-label','Anteil der Einnahmen für Ausgaben und Rücklagen')
+   bar.setAttribute('aria-label',tr('Anteil der Einnahmen für Ausgaben und Rücklagen'))
    box.append(bar)
   }
-  box.append(line('Einnahmen',euro(income)),line('Ausgaben inkl. Fixkosten',euro(fixed+variable)))
-  if(saved)box.append(line('Rücklagen',euro(saved)))
-  if(remaining<0)box.append(element('p','Zum Monatsende fehlen '+euro(-remaining)+'.','cashAlert'))
+  box.append(line(tr('Einnahmen'),euro(income)),line(tr('Ausgaben inkl. Fixkosten'),euro(fixed+variable)))
+  if(saved)box.append(line(tr('Rücklagen'),euro(saved)))
+  if(remaining<0)box.append(element('p',tr('Zum Monatsende fehlen ')+euro(-remaining)+'.','cashAlert'))
  }
  function drawForecast(list,remaining,totals){
   const box=$('forecast')
@@ -1442,36 +1494,36 @@ function initFinance(){
   const upcoming=type=>future.reduce((sum,r)=>sum+(r.art===type?r.cent:0),0)
   const fixed=upcoming('Fixkosten'),income=upcoming('Einnahme')
   const out=upcoming('Ausgabe'),saved=upcoming('Rücklage')
-  box.replaceChildren(element('h2',past?'Monatsrückblick':'Finanzprognose'))
+  box.replaceChildren(element('h2',past?tr('Monatsrückblick'):tr('Finanzprognose')))
   const warn=message=>box.append(element('p',message,'planWarning'))
-  if(remaining<0)warn((past?'Fehlbetrag im Monat':'Geplanter Fehlbetrag zum Monatsende')+' · '+euro(-remaining))
+  if(remaining<0)warn((past?tr('Fehlbetrag im Monat'):tr('Geplanter Fehlbetrag zum Monatsende'))+' · '+euro(-remaining))
   for(const r of list.filter(r=>r.art==='Budget')){
    const over=(totals.get(group(r))||0)-r.cent
-   if(over>0)warn(r.kategorie+' · '+euro(over)+' über Budget')
+   if(over>0)warn(categoryLabel(r.kategorie)+' · '+euro(over)+tr(' über Budget'))
   }
   if(past){
-   box.append(line('Monatsergebnis',euro(remaining),monthName(month)))
+   box.append(line(tr('Monatsergebnis'),euro(remaining),monthName(month)))
    return
   }
   const daily=dailyLimit(remaining,left)
   const hero=element('div','','planHero')
-  hero.append(element('div','Tagesbudget'),element('strong',euro(daily)),
-   element('div',(left===1?'1 Tag':left+' Tage')+(current?' inkl. heute':' im Monat')))
+  hero.append(element('div',tr('Tagesbudget')),element('strong',euro(daily)),
+   element('div',(left===1?tr('1 Tag'):left+tr(' Tage'))+(current?tr(' inkl. heute'):tr(' im Monat'))))
   box.append(hero)
-  if(current)box.append(line('Saldo bis heute',euro(remaining-income+fixed+out+saved)))
-  box.append(line('Geplante Einnahmen',euro(income)),line('Anstehende Fixkosten',euro(-fixed)))
-  if(out)box.append(line('Weitere Ausgaben',euro(-out)))
-  if(saved)box.append(line('Rücklagen',euro(-saved)))
-  box.append(line('Zum Monatsende',euro(remaining)))
-  box.append(element('p','Der positive Monatssaldo wird auf die verbleibenden Tage verteilt. Grundlage sind alle erfassten Buchungen nach Datum, ohne Kontostand oder Übertrag.'))
+  if(current)box.append(line(tr('Saldo bis heute'),euro(remaining-income+fixed+out+saved)))
+  box.append(line(tr('Geplante Einnahmen'),euro(income)),line(tr('Anstehende Fixkosten'),euro(-fixed)))
+  if(out)box.append(line(tr('Weitere Ausgaben'),euro(-out)))
+  if(saved)box.append(line(tr('Rücklagen'),euro(-saved)))
+  box.append(line(tr('Zum Monatsende'),euro(remaining)))
+  box.append(element('p',tr('Der positive Monatssaldo wird auf die verbleibenden Tage verteilt. Grundlage sind alle erfassten Buchungen nach Datum, ohne Kontostand oder Übertrag.')))
   if(future.length){
    const details=element('details','')
-   details.append(element('summary',(current?'Ab morgen':'Im Monat')+' geplant ('+future.length+')'))
-   for(const r of future)details.append(line(r.titel,euro(r.art==='Einnahme'?r.cent:-r.cent),shortDate(r.date)+' · '+r.art,r))
+   details.append(element('summary',(current?tr('Ab morgen'):tr('Im Monat'))+tr(' geplant (')+future.length+')'))
+   for(const r of future)details.append(line(r.titel,euro(r.art==='Einnahme'?r.cent:-r.cent),shortDate(r.date)+' · '+tr(r.art),r))
    box.append(details)
   }
   const scenario=element('details','')
-  const label=element('label','Zusätzlich pro Tag in €')
+  const label=element('label',tr('Zusätzlich pro Tag in €'))
   const input=document.createElement('input')
   input.inputMode='decimal'
   input.placeholder='0,00'
@@ -1481,26 +1533,26 @@ function initFinance(){
   input.oninput=()=>{
    const value=input.value.trim()||'0'
    if(!/^\d{1,7}([.,]\d{0,2})?$/.test(value)){
-    output.replaceChildren(element('p','Bitte einen Betrag wie 12,50 eingeben.'))
+    output.replaceChildren(element('p',tr('Bitte einen Betrag wie 12,50 eingeben.')))
     return
    }
    const extra=Math.round(Number(value.replace(',','.'))*100)*left
    const result=remaining-extra
-   output.replaceChildren(line('Zusätzliche Ausgaben',euro(extra)),line('Neuer Monatssaldo',euro(result)))
-   if(result<0)output.append(element('p','Es fehlen '+euro(-result)+'.','planWarning'))
+   output.replaceChildren(line(tr('Zusätzliche Ausgaben'),euro(extra)),line(tr('Neuer Monatssaldo'),euro(result)))
+   if(result<0)output.append(element('p',tr('Es fehlen ')+euro(-result)+'.','planWarning'))
   }
   input.oninput()
   label.append(input)
-  scenario.append(element('summary','Was bleibt, wenn …?'),element('p','Teste weitere Ausgaben für die verbleibenden Tage. Die Rechnung wird nicht gespeichert.'),label,output)
+  scenario.append(element('summary',tr('Was bleibt, wenn …?')),element('p',tr('Teste weitere Ausgaben für die verbleibenden Tage. Die Rechnung wird nicht gespeichert.')),label,output)
   box.append(scenario)
  }
  let accounts=[],moves=[],bankEdit,bankId,moving
  const bank=$('bankDialog')
- const accountName=id=>accounts.find(a=>a.id===id)?.titel||'Ohne Konto'
+ const accountName=id=>accounts.find(a=>a.id===id)?.titel||tr('Ohne Konto')
  const affects=art=>['Fixkosten','Ausgabe','Einnahme'].includes(art)
  function accountSelect(el,id,optional=false){
   el.replaceChildren(...accounts.map(a=>new Option(a.titel,a.id)))
-  if(optional)el.prepend(new Option('Ohne Konto',''))
+  if(optional)el.prepend(new Option(tr('Ohne Konto'),''))
   el.value=id||''
  }
  async function bankRows(table){
@@ -1544,12 +1596,12 @@ function initFinance(){
    return button
   }))
   if(!accounts.length){
-   $('accountNote').textContent='Lege ein Girokonto, Bargeld oder ein Sparkonto mit Anfangsstand an.'
+   $('accountNote').textContent=tr('Lege ein Girokonto, Bargeld oder ein Sparkonto mit Anfangsstand an.')
    return
   }
   const pair=(current,projected)=>{
    const el=element('div','','accountPair')
-   for(const [label,value] of [['Heute',current],[shortDate(end)+(end>now?' · Plan':''),projected]]){
+   for(const [label,value] of [[tr('Heute'),current],[shortDate(end)+(end>now?tr(' · Plan'):''),projected]]){
     const part=element('div',label)
     part.append(element('b',value===null?'–':euro(value),value<0?'negative':''))
     el.append(part)
@@ -1562,26 +1614,26 @@ function initFinance(){
    if(current!==null)total=(total??0)+current
    if(projected!==null)planned=(planned??0)+projected
    const button=element('button',a.titel,'moneyLine')
-   button.append(element('small',a.typ+' · ab '+shortDate(a.tag)),pair(current,projected))
+   button.append(element('small',tr(a.typ)+tr(' · ab ')+shortDate(a.tag)),pair(current,projected))
    button.onclick=()=>bankOpen(false,a)
    box.append(button)
   }
-  if(accounts.length>1)box.prepend(element('strong','Alle Konten'),pair(total,planned))
+  if(accounts.length>1)box.prepend(element('strong',tr('Alle Konten')),pair(total,planned))
   const ignored=list.filter(r=>affects(r.art)&&!accounts.some(a=>a.id===r.konto_id&&r.date>=a.tag)).length
-  $('accountNote').textContent='Berechnet aus Anfangsstand und zugeordneten Buchungen. Kein Bankabgleich.'+(ignored?' Im gewählten Monat ohne Kontowirkung (fehlende Zuordnung oder vor Startdatum) · '+ignored:'')
+  $('accountNote').textContent=tr('Berechnet aus Anfangsstand und zugeordneten Buchungen. Kein Bankabgleich.')+(ignored?tr(' Im gewählten Monat ohne Kontowirkung (fehlende Zuordnung oder vor Startdatum) · ')+ignored:'')
  }
  function bankOpen(transfer,row=null){
   moving=transfer
   bankEdit=row
   bankId=row?.id||crypto.randomUUID()
-  $('bankHeading').textContent=(moving?'Umbuchung':'Konto')+(row?' ändern':' anlegen')
+  $('bankHeading').textContent=(moving?tr('Umbuchung'):tr('Konto'))+(row?tr(' ändern'):tr(' anlegen'))
   $('bankFields').hidden=moving
   $('moveFields').hidden=!moving
   $('bankName').required=!moving
   $('bankName').value=row?.titel||''
   $('bankKind').value=row?.typ||'Girokonto'
-  $('bankDateLabel').textContent=moving?'Datum':'Startdatum'
-  $('bankAmountLabel').textContent=moving?'Betrag in €':'Anfangsstand in € (auch negativ)'
+  $('bankDateLabel').textContent=moving?tr('Datum'):tr('Startdatum')
+  $('bankAmountLabel').textContent=moving?tr('Betrag in €'):tr('Anfangsstand in € (auch negativ)')
   $('bankDate').value=row?.tag||(moving&&month!==monthOf(today())?month+'-01':today())
   $('bankDate').disabled=!!row&&!moving
   $('bankAmount').value=row?(row.cent/100).toFixed(2).replace('.',','):''
@@ -1608,14 +1660,14 @@ function initFinance(){
   if(!moving&&!bankEdit)data.tag=tag
   if(remove){
    if(!bankEdit)return
-   if(!moving&&(rows.some(r=>r.konto_id===bankId)||moves.some(m=>m.von===bankId||m.nach===bankId)))return fail('Dieses Konto wird noch für Buchungen oder Umbuchungen verwendet.')
-   if(!confirm(moving?'Umbuchung auf beiden Konten entfernen?':'Konto mit Anfangsstand löschen?'))return
+   if(!moving&&(rows.some(r=>r.konto_id===bankId)||moves.some(m=>m.von===bankId||m.nach===bankId)))return fail(tr('Dieses Konto wird noch für Buchungen oder Umbuchungen verwendet.'))
+   if(!confirm(moving?tr('Umbuchung auf beiden Konten entfernen?'):tr('Konto mit Anfangsstand löschen?')))return
   }else{
-   if(!/^-?\d{1,7}([.,]\d{1,2})?$/.test(amount)||moving&&cent<=0)return fail('Bitte einen gültigen Betrag eingeben.')
-   if(!moving&&!data.titel)return fail('Bitte einen Namen eingeben.')
-   if(!moving&&accounts.some(a=>a.id!==bankId&&a.titel.toLowerCase()===data.titel.toLowerCase()))return fail('Dieser Kontoname ist bereits vergeben.')
-   if(moving&&data.von===data.nach)return fail('Bitte zwei verschiedene Konten wählen.')
-   if(moving&&[data.von,data.nach].some(id=>!accounts.some(a=>a.id===id&&a.tag<=tag)))return fail('Beide Konten müssen am Buchungstag bestehen.')
+   if(!/^-?\d{1,7}([.,]\d{1,2})?$/.test(amount)||moving&&cent<=0)return fail(tr('Bitte einen gültigen Betrag eingeben.'))
+   if(!moving&&!data.titel)return fail(tr('Bitte einen Namen eingeben.'))
+   if(!moving&&accounts.some(a=>a.id!==bankId&&a.titel.toLowerCase()===data.titel.toLowerCase()))return fail(tr('Dieser Kontoname ist bereits vergeben.'))
+   if(moving&&data.von===data.nach)return fail(tr('Bitte zwei verschiedene Konten wählen.'))
+   if(moving&&[data.von,data.nach].some(id=>!accounts.some(a=>a.id===id&&a.tag<=tag)))return fail(tr('Beide Konten müssen am Buchungstag bestehen.'))
   }
   busy=true
   const buttons=[...bank.querySelectorAll('button')]
@@ -1636,7 +1688,7 @@ function initFinance(){
    if(moving&&!remove)month=monthOf(tag)
    await load()
   }catch(e){
-   fail(e.code==='23505'?'Eintrag bereits vorhanden.':'Änderung nicht bestätigt. Bitte schließen und die Finanzen aktualisieren.')
+   fail(e.code==='23505'?tr('Eintrag bereits vorhanden.'):tr('Änderung nicht bestätigt. Bitte schließen und die Finanzen aktualisieren.'))
   }finally{busy=false;buttons.forEach(b=>b.disabled=false)}
  }
  function draw(){
@@ -1644,9 +1696,9 @@ function initFinance(){
   drawAccounts(list)
   drawSeries(list)
   const {income,fixed,variable,saved,remaining}=summaryOf(list)
-  $('balance').replaceChildren(element('div','Monatssaldo'),element('strong',euro(remaining)),
-   line('Einnahmen',euro(income)),line('Fixkosten',euro(fixed)),line('Ausgaben',euro(variable)),
-   line('Rücklagen',euro(saved)),element('p','Inklusive geplanter Buchungen bis Monatsende.'))
+  $('balance').replaceChildren(element('div',tr('Monatssaldo')),element('strong',euro(remaining)),
+   line(tr('Einnahmen'),euro(income)),line(tr('Fixkosten'),euro(fixed)),line(tr('Ausgaben'),euro(variable)),
+   line(tr('Rücklagen'),euro(saved)),element('p',tr('Inklusive geplanter Buchungen bis Monatsende.')))
   const totals=expenses(list)
   drawForecast(list,remaining,totals)
   const limits=$('limits')
@@ -1654,25 +1706,25 @@ function initFinance(){
   const goals=rows.filter(r=>r.art==='Sparziel'&&monthOf(r.tag)<=month)
   for(const r of list.filter(r=>r.art==='Budget').concat(goals)){
    const value=r.art==='Budget'?totals.get(group(r))||0:savings(r)
-   const label=line(r.titel,euro(value)+' / '+euro(r.cent),r.art+' · '+r.kategorie,r)
+   const label=line(r.titel,euro(value)+' / '+euro(r.cent),tr(r.art)+' · '+categoryLabel(r.kategorie),r)
    const bar=element('progress','')
    bar.max=r.cent
    bar.value=value
    bar.setAttribute('aria-label',r.titel)
    label.firstChild.append(bar)
-   if(value>r.cent&&r.art==='Budget')label.firstChild.append(element('small',euro(value-r.cent)+' über Budget'))
+   if(value>r.cent&&r.art==='Budget')label.firstChild.append(element('small',euro(value-r.cent)+tr(' über Budget')))
    limits.append(label)
   }
   const entries=$('entries')
   entries.replaceChildren()
   for(const r of list){
    if(r.art==='Budget')continue
-   const info=[fmt(new Date(r.date),{day:'2-digit',month:'2-digit'}),r.art,r.kategorie,r.bon_artikel?'Beleg':null,affects(r.art)&&accounts.length?accountName(r.konto_id):null,intervals[r.intervall]]
+   const info=[fmt(new Date(r.date),{day:'2-digit',month:'2-digit'}),tr(r.art),categoryLabel(r.kategorie),r.bon_artikel?tr('Beleg'):null,affects(r.art)&&accounts.length?accountName(r.konto_id):null,tr(intervals[r.intervall])]
    entries.append(line(r.titel,euro(r.art==='Einnahme'?r.cent:-r.cent),info.filter(Boolean).join(' · '),r))
   }
-  if(!entries.childElementCount)entries.append(element('p','Für diesen Monat gibt es noch keine Buchungen.'))
+  if(!entries.childElementCount)entries.append(element('p',tr('Für diesen Monat gibt es noch keine Buchungen.')))
   const previous=expenses(forMonth(monthOf(shift(month+'-01',-1))))
-  const names=new Map(rows.map(r=>[group(r),r.kategorie]))
+  const names=new Map(rows.map(r=>[group(r),categoryLabel(r.kategorie)]))
   drawStats(totals,previous,names)
  }
  function drawStats(totals,previous,names){
@@ -1686,9 +1738,9 @@ function initFinance(){
   const keys=Array.from(new Set([...totals.keys(),...previous.keys()]))
   keys.sort((a,b)=>(totals.get(b)||0)-(totals.get(a)||0)||(previous.get(b)||0)-(previous.get(a)||0))
   const colors=['#9174ed','#20b69d','#ee9256','#548ce0','#dc6395','#a5b74d','#bd794b','#55baca']
-  const percent=new Intl.NumberFormat('de-DE',{style:'percent',maximumFractionDigits:1})
+  const percent=new Intl.NumberFormat(locale,{style:'percent',maximumFractionDigits:1})
   const color=i=>colors[i]||'hsl('+Math.round(i*137.5%360)+' 60% 55%)'
-  box.append(element('h2','Ausgaben im '+period),element('p','Fixkosten und variable Ausgaben bis Monatsende'))
+  box.append(element('h2',tr('Ausgaben im ')+period),element('p',tr('Fixkosten und variable Ausgaben bis Monatsende')))
   if(total){
    const ring=element('div','','expenseRing')
    ring.setAttribute('aria-hidden','true')
@@ -1710,12 +1762,12 @@ function initFinance(){
    ring.append(element('b',euro(total)))
    box.append(ring,legend)
   }else{
-   box.append(element('p','Für diesen Monat sind noch keine Ausgaben eingetragen.'))
+   box.append(element('p',tr('Für diesen Monat sind noch keine Ausgaben eingetragen.')))
    if(!last)return
   }
-  box.append(element('h2','Monatsvergleich'))
+  box.append(element('h2',tr('Monatsvergleich')))
   const difference=total-last
-  const change=difference===0?'Gleiche Ausgaben wie im Vormonat':euro(Math.abs(difference))+(difference>0?' mehr':' weniger')+' als im Vormonat'
+  const change=difference===0?tr('Gleiche Ausgaben wie im Vormonat'):euro(Math.abs(difference))+(difference>0?tr(' mehr'):tr(' weniger'))+tr(' als im Vormonat')
   box.append(element('p',change,'expenseChange'))
   function pair(title,current,prior,max){
    const section=element('div','','expensePair')
@@ -1729,7 +1781,7 @@ function initFinance(){
    }
    box.append(section)
   }
-  pair('Insgesamt',total,last,Math.max(total,last))
+  pair(tr('Insgesamt'),total,last,Math.max(total,last))
   const maximum=keys.reduce((max,key)=>Math.max(max,totals.get(key)||0,previous.get(key)||0),0)
   for(const key of keys)pair(names.get(key),totals.get(key)||0,previous.get(key)||0,maximum)
  }
@@ -1766,15 +1818,15 @@ function initFinance(){
  try{figures.hidden=localStorage.getItem(privacyKey)==='1'}catch{}
  refreshCashHome=async()=>{
   const token=++homeTicket
-  $('cashPrivacy').textContent=figures.hidden?'Anzeigen':'Ausblenden'
+  $('cashPrivacy').textContent=figures.hidden?tr('Anzeigen'):tr('Ausblenden')
   if(figures.hidden||$('dash-finance').hidden){figures.replaceChildren();return}
-  if(!figures.childElementCount)figures.append(element('p','Finanzen werden geladen …'))
+  if(!figures.childElementCount)figures.append(element('p',tr('Finanzen werden geladen …')))
   const stale=()=>token!==homeTicket||view!=='start'||figures.hidden||$('dash-finance').hidden
   try{
    const source=await fetchRows(stale)
    if(!stale()&&source)homeFigures(source)
   }catch{
-   if(!stale())figures.replaceChildren(element('p','Beträge nicht verfügbar. Öffne Finanzen zum erneuten Laden.'))
+   if(!stale())figures.replaceChildren(element('p',tr('Beträge nicht verfügbar. Öffne Finanzen zum erneuten Laden.')))
   }
  }
  $('cashPrivacy').onclick=()=>{
@@ -1784,7 +1836,7 @@ function initFinance(){
  }
  async function load(){
   const ticket=++request
-  $('moneyError').textContent='Buchungen werden geladen …'
+  $('moneyError').textContent=tr('Buchungen werden geladen …')
   $('moneyContent').hidden=true
   try{
    const [result,bankData,transferData]=await Promise.all([fetchRows(()=>ticket!==request),
@@ -1797,7 +1849,7 @@ function initFinance(){
    $('moneyError').textContent=''
    $('moneyContent').hidden=false
   }catch{
-   if(ticket===request)$('moneyError').textContent='Finanzen konnten nicht geladen werden. Bitte Verbindung und SQL-Updates für Konten, Belege und Verträge prüfen. Öffne die Haushaltskasse erneut.'
+   if(ticket===request)$('moneyError').textContent=tr('Finanzen konnten nicht geladen werden. Bitte Verbindung und SQL-Updates für Konten, Belege und Verträge prüfen. Öffne die Haushaltskasse erneut.')
   }
  }
  function options(){
@@ -1814,16 +1866,16 @@ function initFinance(){
   $('endSeries').hidden=!editing?.intervall||$('moneyDay').value>today()||!!$('moneyEnd').value&&$('moneyEnd').value<=today()
   $('moneyEnd').min=$('moneyDay').value
   $('kindHint').textContent=({
-   Budget:'Vergleicht das Limit mit allen Ausgaben und Fixkosten dieser Kategorie im jeweiligen Monat.',
-   Sparziel:'Zählt Rücklagen derselben Kategorie ab diesem Datum bis zum angezeigten Monatsende. Verwende pro Ziel eine eigene Kategorie.',
-   Rücklage:'Reserviert Geld im Monat und zählt für das Sparziel. Für eine Kontobewegung zusätzlich „Geld umbuchen“ verwenden.'
+   Budget:tr('Vergleicht das Limit mit allen Ausgaben und Fixkosten dieser Kategorie im jeweiligen Monat.'),
+   Sparziel:tr('Zählt Rücklagen derselben Kategorie ab diesem Datum bis zum angezeigten Monatsende. Verwende pro Ziel eine eigene Kategorie.'),
+   Rücklage:tr('Reserviert Geld im Monat und zählt für das Sparziel. Für eine Kontobewegung zusätzlich „Geld umbuchen“ verwenden.')
   })[kind.value]||''
-  $('seriesNote').textContent=editing?.intervall?'Ändern und Löschen betrifft die ganze Serie. Über das Enddatum kannst du künftige Wiederholungen stoppen.':''
+  $('seriesNote').textContent=editing?.intervall?tr('Ändern und Löschen betrifft die ganze Serie. Über das Enddatum kannst du künftige Wiederholungen stoppen.'):''
  }
  let scanPhoto='',savedBon,bonToken=0
  const bonList=$('bonList')
  function bonRow(name='',cent=null){
-  if(bonList.childElementCount>=200)return alert('Maximal 200 Artikel pro Beleg.')
+  if(bonList.childElementCount>=200)return alert(tr('Maximal 200 Artikel pro Beleg.'))
   const box=element('div','','bonItem')
   const field=(title,value)=>{
    const input=document.createElement('input')
@@ -1835,12 +1887,12 @@ function initFinance(){
    box.append(input)
    return input
   }
-  field('Artikel',name).maxLength=100
-  const price=field('Preis in €',cent===null?'':(cent/100).toFixed(2).replace('.',','))
+  field(tr('Artikel'),name).maxLength=100
+  const price=field(tr('Preis in €'),cent===null?'':(cent/100).toFixed(2).replace('.',','))
   price.maxLength=11
   const del=element('button','×')
   del.type='button'
-  del.setAttribute('aria-label','Artikel entfernen')
+  del.setAttribute('aria-label',tr('Artikel entfernen'))
   del.onclick=()=>{box.remove();checkBon()}
   box.append(del)
   bonList.append(box)
@@ -1857,15 +1909,15 @@ function initFinance(){
   const items=readBon()
   const sum=items.reduce((s,i)=>s+i.cent,0)
   const total=Math.round(Number($('amount').value.replace(',','.'))*100)
-  $('bonCount').textContent=items.length+' Artikel · bearbeiten'
+  $('bonCount').textContent=items.length+tr(' Artikel · bearbeiten')
   const difference=total-sum
   const note=$('bonSum')
   note.classList.toggle('warning',!items.length||!Number.isFinite(difference)||difference!==0)
-  note.textContent=!items.length?'Keine Artikel erfasst. Du kannst sie ergänzen oder nur den Gesamtbetrag buchen.':
-   !Number.isFinite(difference)?'Bitte Preise und Betrag prüfen.':'Artikelsumme '+euro(sum)+(difference?' · Abweichung '+euro(Math.abs(difference)):' · stimmt mit dem Betrag überein')
+  note.textContent=!items.length?tr('Keine Artikel erfasst. Du kannst sie ergänzen oder nur den Gesamtbetrag buchen.'):
+   !Number.isFinite(difference)?tr('Bitte Preise und Betrag prüfen.'):tr('Artikelsumme ')+euro(sum)+(difference?tr(' · Abweichung ')+euro(Math.abs(difference)):tr(' · stimmt mit dem Betrag überein'))
   const day=$('moneyDay').value
   const found=day&&total>0&&forMonth(monthOf(day)).find(r=>r.id!==draftId&&r.date===day&&r.cent===total&&['Ausgabe','Fixkosten'].includes(r.art))
-  $('bonDupe').textContent=found?'Möglicher Doppelbeleg · '+found.titel+' wurde am '+shortDate(day)+' mit '+euro(total)+' erfasst.':''
+  $('bonDupe').textContent=found?tr('Möglicher Doppelbeleg · ')+found.titel+tr(' wurde am ')+shortDate(day)+tr(' mit ')+euro(total)+tr(' erfasst.'):''
  }
  function setBon(row,scan){
   bonToken++
@@ -1887,20 +1939,20 @@ function initFinance(){
  $('bonPreview').ontoggle=async()=>{
   const row=savedBon,token=bonToken
   if(!$('bonPreview').open||!row?.mit_foto||$('bonImage').hasAttribute('src'))return
-  $('bonStatus').textContent='Foto wird geladen …'
+  $('bonStatus').textContent=tr('Foto wird geladen …')
   try{
    const src=demo?row.bon_foto:check(await db.from('finanzen').select('bon_foto').eq('id',row.id).eq('revision',row.revision).single()).bon_foto
    if(token!==bonToken)return
    if(!src?.startsWith('data:image/jpeg;base64,'))throw Error()
    $('bonImage').src=src
    $('bonStatus').textContent=''
-  }catch{if(token===bonToken)$('bonStatus').textContent='Foto konnte nicht geladen werden. Bitte aktualisieren.'}
+  }catch{if(token===bonToken)$('bonStatus').textContent=tr('Foto konnte nicht geladen werden. Bitte aktualisieren.')}
  }
  $('bonAdd').onclick=()=>{bonRow();checkBon();bonList.lastElementChild?.firstChild.focus()}
  for(const id of ['bonList','moneyDay','amount'])$(id).addEventListener('input',checkBon)
  dialog.addEventListener('close',()=>{if(!dialog.open)setBon(null,null)})
  function open(row=null){
-  $('accessNote').textContent='Alle mit der Rolle „Planen“ können diesen Eintrag sehen und bearbeiten.'
+  $('accessNote').textContent=tr('Alle mit der Rolle „Planen“ können diesen Eintrag sehen und bearbeiten.')
   $('receiptReview').hidden=true
   $('receiptReview').open=false
   $('receiptText').textContent=''
@@ -1908,18 +1960,18 @@ function initFinance(){
   $('voiceReview').textContent=''
   editing=row
   draftId=row?.id||crypto.randomUUID()
-  $('moneyHeading').textContent=row?'Eintrag ändern':'Neuer Eintrag'
+  $('moneyHeading').textContent=row?tr('Eintrag ändern'):tr('Neuer Eintrag')
   accountSelect($('entryAccount'),row?.konto_id,true)
   kind.value=row?.art||'Ausgabe'
   $('moneyTitle').value=row?.titel||''
   $('amount').value=row?(row.cent/100).toFixed(2).replace('.',','):''
-  $('category').value=row?.kategorie||''
-  $('categories').replaceChildren(...[...new Set(['Lebensmittel','Wohnen','Mobilität','Freizeit','Familie','Versicherung','Gehalt','Urlaub','Sonstiges',...rows.map(r=>r.kategorie)])].map(name=>new Option(name,name)))
+  $('category').value=categoryLabel(row?.kategorie||'')
+  $('categories').replaceChildren(...[...new Set([...categories,...rows.map(r=>r.kategorie)].map(categoryLabel))].map(name=>new Option(name,name)))
   $('moneyDay').value=row?.tag||(month===monthOf(today())?today():month+'-01')
   repeat.value=row?.intervall||0
   $('provider').required=false
   kind.disabled=repeat.disabled=false
-  $('provider').placeholder='Optional bei normalen Fixkosten'
+  $('provider').placeholder=tr('Optional bei normalen Fixkosten')
   $('provider').value=row?.vertragspartner||''
   $('clientNo').value=row?.kundennummer||''
   $('deadline').value=row?.kuendigen_bis||''
@@ -1936,7 +1988,7 @@ function initFinance(){
   if(busy)return
   const row=editing
   const amount=$('amount').value.trim()
-  const data={art:kind.value,titel:$('moneyTitle').value.trim(),kategorie:$('category').value.trim(),
+  const data={art:kind.value,titel:$('moneyTitle').value.trim(),kategorie:row&&categoryLabel(row.kategorie)===$('category').value.trim()?row.kategorie:categoryValue($('category').value.trim()),
    cent:Math.round(Number(amount.replace(',','.'))*100),tag:$('moneyDay').value,
    intervall:+repeat.value,ende:repeat.value==='0'?null:$('moneyEnd').value||null}
   if(!remove&&contractsReady){
@@ -1944,29 +1996,29 @@ function initFinance(){
    data.vertragspartner=allowed&&$('provider').value.trim()||null
    data.kundennummer=data.vertragspartner&&$('clientNo').value.trim()||null
    data.kuendigen_bis=data.vertragspartner&&$('deadline').value||null
-   if($('provider').required&&!allowed)return alert('Für einen Vertrag bitte wiederkehrende Fixkosten wählen.')
-   if(allowed&&!data.vertragspartner&&($('provider').required||$('deadline').value||$('clientNo').value.trim()))return alert('Bitte den Anbieter eintragen.')
-   if(row?.vertragspartner&&!data.vertragspartner&&!confirm('Vertragsdaten aus dieser Serie entfernen?'))return
+   if($('provider').required&&!allowed)return alert(tr('Für einen Vertrag bitte wiederkehrende Fixkosten wählen.'))
+   if(allowed&&!data.vertragspartner&&($('provider').required||$('deadline').value||$('clientNo').value.trim()))return alert(tr('Bitte den Anbieter eintragen.'))
+   if(row?.vertragspartner&&!data.vertragspartner&&!confirm(tr('Vertragsdaten aus dieser Serie entfernen?')))return
   }
   data.konto_id=affects(data.art)?$('entryAccount').value||null:null
-  if(!remove&&data.konto_id&&!data.intervall&&accounts.find(a=>a.id===data.konto_id).tag>data.tag)return alert('Dieses Konto beginnt erst nach dem Buchungsdatum.')
+  if(!remove&&data.konto_id&&!data.intervall&&accounts.find(a=>a.id===data.konto_id).tag>data.tag)return alert(tr('Dieses Konto beginnt erst nach dem Buchungsdatum.'))
   data.pausen=data.intervall?Array.from($('pauseRows').children,box=>{
    const [start,end]=box.querySelectorAll('input')
    return {von:start.value,bis:end.value||null}
   }):[]
-  if(!remove&&data.intervall&&rows.some(r=>r.id!==draftId&&['art','tag','cent','intervall'].every(k=>r[k]===data[k])&&group(r)===group(data)&&r.titel.trim().toLowerCase()===data.titel.toLowerCase()))return alert('Diese Serie existiert bereits.')
+  if(!remove&&data.intervall&&rows.some(r=>r.id!==draftId&&['art','tag','cent','intervall'].every(k=>r[k]===data[k])&&group(r)===group(data)&&r.titel.trim().toLowerCase()===data.titel.toLowerCase()))return alert(tr('Diese Serie existiert bereits.'))
   if(remove){
-   if(!row||!confirm(row.intervall?'Die gesamte Serie löschen?':'Eintrag löschen?'))return
+   if(!row||!confirm(row.intervall?tr('Die gesamte Serie löschen?'):tr('Eintrag löschen?')))return
   }else{
-   if(!data.titel||!data.kategorie)return alert('Bitte Bezeichnung und Kategorie eingeben.')
-   if(!/^\d{1,7}([.,]\d{1,2})?$/.test(amount)||data.cent<1)return alert('Bitte einen positiven Betrag eingeben, z. B. 35,90.')
+   if(!data.titel||!data.kategorie)return alert(tr('Bitte Bezeichnung und Kategorie eingeben.'))
+   if(!/^\d{1,7}([.,]\d{1,2})?$/.test(amount)||data.cent<1)return alert(tr('Bitte einen positiven Betrag eingeben, z. B. 35,90.'))
   }
   if(!remove&&!$('bonPanel').hidden){
    checkBon()
    const items=readBon()
-   if(items.some(i=>!i.name||!Number.isFinite(i.cent)))return alert('Bitte die Artikelnamen und Preise prüfen.')
-   if($('bonDupe').textContent&&!confirm($('bonDupe').textContent+' Trotzdem speichern?'))return
-   if(items.length&&items.reduce((n,i)=>n+i.cent,0)!==data.cent&&!confirm('Die Artikelsumme weicht ab. Trotzdem den eingegebenen Gesamtbetrag buchen?'))return
+   if(items.some(i=>!i.name||!Number.isFinite(i.cent)))return alert(tr('Bitte die Artikelnamen und Preise prüfen.'))
+   if($('bonDupe').textContent&&!confirm($('bonDupe').textContent+tr(' Trotzdem speichern?')))return
+   if(items.length&&items.reduce((n,i)=>n+i.cent,0)!==data.cent&&!confirm(tr('Die Artikelsumme weicht ab. Trotzdem den eingegebenen Gesamtbetrag buchen?')))return
    data.bon_artikel=items
    if(!$('keepBon').checked)data.bon_foto=null
    else if(scanPhoto)data.bon_foto=scanPhoto
@@ -1989,7 +2041,7 @@ function initFinance(){
    if(!remove&&data.tag!==row?.tag)month=monthOf(data.tag)
    await load()
   }catch(e){
-   alert(e.code==='23505'?'Eintrag bereits vorhanden. Bitte die Übersicht prüfen.':e.message==='changed'?'Eintrag wurde geändert. Bitte erneut öffnen.':'Speicherung unklar. Bitte Einträge aktualisieren und prüfen.')
+   alert(e.code==='23505'?tr('Eintrag bereits vorhanden. Bitte die Übersicht prüfen.'):e.message==='changed'?tr('Eintrag wurde geändert. Bitte erneut öffnen.'):tr('Speicherung unklar. Bitte Einträge aktualisieren und prüfen.'))
    await load()
   }finally{
    busy=false
@@ -2010,28 +2062,28 @@ function initFinance(){
  $('copyVoice').onclick=async()=>{
   try{
    await navigator.clipboard.writeText($('voiceUrl').value)
-   $('copyVoice').textContent='Kopiert'
+   $('copyVoice').textContent=tr('Kopiert')
   }catch{
    $('voiceUrl').select()
-   $('copyVoice').textContent='Markierten Linkanfang kopieren'
+   $('copyVoice').textContent=tr('Markierten Linkanfang kopieren')
   }
  }
  function reviewSentence(sentence){
   const draft=moneyDraft(sentence)
   open()
-  $('moneyHeading').textContent='Buchung prüfen'
+  $('moneyHeading').textContent=tr('Buchung prüfen')
   $('voiceReview').hidden=false
   $('voiceReview').textContent='„'+sentence+'“'
   $('moneyTitle').value=draft.title
   $('amount').value=draft.amount
   $('moneyDay').value=draft.day
-  $('category').value=draft.category
+  $('category').value=categoryLabel(draft.category)
   kind.value=draft.kind
   options()
-  if(!draft.amount)$('accessNote').textContent='Bitte den Betrag für die gemeinsame Haushaltskasse ergänzen.'
+  if(!draft.amount)$('accessNote').textContent=tr('Bitte den Betrag für die gemeinsame Haushaltskasse ergänzen.')
  }
  $('profile').addEventListener('close',()=>{
-  $('copyVoice').textContent='Linkanfang kopieren'
+  $('copyVoice').textContent=tr('Linkanfang kopieren')
   $('spokenMoney').value=''
  })
  $('voiceForm').onsubmit=e=>{
@@ -2047,9 +2099,9 @@ function initFinance(){
   history.replaceState(null,'',location.pathname+location.search)
   let sentence
   try{sentence=decodeURIComponent(raw.replaceAll('+',' ')).trim()}
-  catch{return alert('Bitte die URL-Codierung im Kurzbefehl prüfen.')}
-  if(!sentence||sentence.length>250)return alert('Bitte eine kurze Buchung mit Betrag und Euro diktieren.')
-  if(document.querySelector('dialog[open]'))return alert('Schließe zuerst das offene Fenster und starte den Kurzbefehl erneut.')
+  catch{return alert(tr('Bitte die URL-Codierung im Kurzbefehl prüfen.'))}
+  if(!sentence||sentence.length>250)return alert(tr('Bitte eine kurze Buchung mit Betrag und Euro diktieren.'))
+  if(document.querySelector('dialog[open]'))return alert(tr('Schließe zuerst das offene Fenster und starte den Kurzbefehl erneut.'))
   await openMoneyDraft(sentence)
  }
  async function openMoneyDraft(sentence){
@@ -2061,16 +2113,16 @@ function initFinance(){
  window.addEventListener('hashchange',readMoneyLink)
  setupReceipt(result=>{
   open()
-  $('moneyHeading').textContent='Ausgabe prüfen'
+  $('moneyHeading').textContent=tr('Ausgabe prüfen')
   $('receiptReview').hidden=false
   $('receiptText').textContent=result.text
   $('moneyTitle').value=result.title
   $('amount').value=result.amount
   $('moneyDay').value=result.date
-  $('category').value=result.category
+  $('category').value=categoryLabel(result.category)
   setBon(null,result)
   options()
-  $('accessNote').textContent='Prüfe die erkannten Angaben und ergänze leere Felder. Speichern übernimmt die Ausgabe in die gemeinsame Haushaltskasse.'
+  $('accessNote').textContent=tr('Prüfe die erkannten Angaben und ergänze leere Felder. Speichern übernimmt die Ausgabe in die gemeinsame Haushaltskasse.')
  })
  $('moneyLink').hidden=$('newMoney').hidden=false
  $('moneyLink').onclick=()=>{month=monthOf(today());navigate('money');return load()}
@@ -2088,6 +2140,10 @@ function initFinance(){
  $('reloadMoney').onclick=load
  document.addEventListener('visibilitychange',()=>{
   if(!document.hidden&&view==='money'&&!dialog.open&&!bank.open)load()
+ })
+ onLanguageChange(()=>{
+  if(view==='money')showMonth(month)
+  if(view==='start')refreshCashHome()
  })
  $('cashHome').hidden=false
  if(!location.hash.startsWith(prefix))refreshCashHome()
@@ -2192,7 +2248,7 @@ function setupReceipt(review){
    const controller=new AbortController()
    active=controller
    const url=URL.createObjectURL(file)
-   status.textContent='Foto wird geladen …'
+   status.textContent=tr('Foto wird geladen …')
    try{
     const img=new Image()
     img.src=url
@@ -2206,19 +2262,19 @@ function setupReceipt(review){
     ctx.fillStyle='white'
     ctx.fillRect(0,0,canvas.width,canvas.height)
     ctx.drawImage(img,0,0,canvas.width,canvas.height)
-    status.textContent='Texterkennung wird geladen …'
-    const items=await recognizePage(canvas,controller.signal,()=>{status.textContent='Kassenbon wird gelesen …'})
+    status.textContent=tr('Texterkennung wird geladen …')
+    const items=await recognizePage(canvas,controller.signal,()=>{status.textContent=tr('Kassenbon wird gelesen …')})
     if(controller.signal.aborted||!dlg.open)return
     const result=parseReceipt(receiptLines(items))
     if(!result.date&&!result.amount){
-     status.textContent='Kein Datum oder Endbetrag erkannt. Fotografiere den unteren Bonabschnitt erneut oder erfasse die Ausgabe von Hand.'
+     status.textContent=tr('Kein Datum oder Endbetrag erkannt. Fotografiere den unteren Bonabschnitt erneut oder erfasse die Ausgabe von Hand.')
      return
     }
     result.photo=bonPhoto(canvas)
     dlg.close()
     review(result)
    }catch{
-    if(!controller.signal.aborted)status.textContent='Scan fehlgeschlagen. Prüfe das Foto und die Verbindung zum Laden der Texterkennung.'
+    if(!controller.signal.aborted)status.textContent=tr('Scan fehlgeschlagen. Prüfe das Foto und die Verbindung zum Laden der Texterkennung.')
    }finally{
     URL.revokeObjectURL(url)
     if(active===controller)active=null
@@ -2239,7 +2295,7 @@ function setupBackups(uid){
   finanzen:'id,gemeinsam,art,titel,kategorie,cent,tag,intervall,ende,revision,pausen,konto_id,bon_artikel'
  }
  async function verify(){
-  if((await db.auth.getSession()).data.session?.user.id!==uid||check(await db.rpc('mein_profil'))?.rolle!=='planen')throw Error('Profil')
+  if((await db.auth.getSession()).data.session?.user.id!==uid||check(await db.rpc('mein_profil'))?.rolle!=='planen')throw new DisplayError(tr('Profil'))
  }
  const info=$('restoreInfo'),apply=$('restoreApply'),file=$('restoreFile')
  const names=['Kalenderprofile','Termine','Aufgaben','Einkauf','Rezepte','Essensplan','Konten','Umbuchungen','Buchungen']
@@ -2258,7 +2314,7 @@ function setupBackups(uid){
  function preview(local){
   run(async()=>{
    resetPreview()
-   info.textContent='Prüfe Sicherung …'
+   info.textContent=tr('Prüfe Sicherung …')
    let snapshot
    try{
     snapshot=local?await transaction('readonly',s=>s.get(choice.value)):JSON.parse(await file.files[0].text())
@@ -2267,7 +2323,7 @@ function setupBackups(uid){
      const a=snapshot.data[t]
      if(!Array.isArray(a)||a.some(r=>typeof r?.id!=='string'||!/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(r.id)))throw Error()
     }
-   }catch{info.textContent='Bitte einen gültigen Familio-Export ab Version 1.2 auswählen.';return}
+   }catch{info.textContent=tr('Bitte einen gültigen Familio-Export ab Version 1.2 auswählen.');return}
    try{
     const ids=await restoreRpc(snapshot.data,false)
     const additions={}
@@ -2276,30 +2332,30 @@ function setupBackups(uid){
      const missing=new Set(ids[t])
      additions[t]=snapshot.data[t].filter(r=>missing.has(r.id.toLowerCase()))
      count+=additions[t].length
-     return names[i]+' · '+additions[t].length+' von '+snapshot.data[t].length
+     return tr(names[i])+' · '+additions[t].length+tr(' von ')+snapshot.data[t].length
     })
-    info.textContent='Stand vom '+new Date(snapshot.created).toLocaleString('de-DE')+'\n'+(count?'Fehlende Einträge\n'+lines.join('\n'):'Alle IDs sind bereits vorhanden.')
+    info.textContent=tr('Stand vom ')+new Date(snapshot.created).toLocaleString(locale)+'\n'+(count?tr('Fehlende Einträge\n')+lines.join('\n'):tr('Alle IDs sind bereits vorhanden.'))
     if(count&&$('profile').open){
      pending=additions
-     apply.textContent=count+' fehlende Einträge ergänzen'
+     apply.textContent=count+tr(' fehlende Einträge ergänzen')
      apply.hidden=false
     }
-   }catch(e){info.textContent=e.code==='PGRST202'?'Bitte zuerst das SQL-Update 1.3 ausführen.':'Prüfung fehlgeschlagen. Datei, SQL-Update und Verbindung prüfen.'}
+   }catch(e){info.textContent=e.code==='PGRST202'?tr('Bitte zuerst das SQL-Update 1.3 ausführen.'):tr('Prüfung fehlgeschlagen. Datei, SQL-Update und Verbindung prüfen.')}
   })
  }
  $('restoreLocal').onclick=()=>preview(true)
  $('restoreCheck').onclick=()=>preview(false)
  apply.onclick=()=>run(async()=>{
-  if(!pending||!confirm('Fehlende Einträge für die ganze Familie ergänzen? Dies kann Salden, Termine und Erinnerungen verändern.'))return
+  if(!pending||!confirm(tr('Fehlende Einträge für die ganze Familie ergänzen? Dies kann Salden, Termine und Erinnerungen verändern.')))return
   const payload=pending
   resetPreview()
-  info.textContent='Wiederherstellung läuft …'
+  info.textContent=tr('Wiederherstellung läuft …')
   try{
    const result=await restoreRpc(payload,true)
-   alert(Object.values(result).reduce((n,a)=>n+a.length,0)+' Einträge ergänzt. Familio lädt neu.')
+   alert(Object.values(result).reduce((n,a)=>n+a.length,0)+tr(' Einträge ergänzt. Familio lädt neu.'))
    location.reload()
   }catch(e){
-   info.textContent=e.code==='23505'?'Namens- oder Terminkonflikt. Die Datenbank hat den gesamten Import zurückgesetzt.':'Import nicht bestätigt. Bitte erneut prüfen, bevor du es wieder versuchst.'
+   info.textContent=e.code==='23505'?tr('Namens- oder Terminkonflikt. Die Datenbank hat den gesamten Import zurückgesetzt.'):tr('Import nicht bestätigt. Bitte erneut prüfen, bevor du es wieder versuchst.')
   }
  })
  function transaction(mode,action){
@@ -2313,8 +2369,8 @@ function setupBackups(uid){
  async function list(){
   resetPreview()
   const keys=await transaction('readonly',s=>s.getAllKeys())
-  choice.replaceChildren(...keys.reverse().map(k=>new Option(new Date(k).toLocaleString('de-DE',{timeZone:'Europe/Berlin'}),k)))
-  if(!keys.length)choice.add(new Option('Noch keine Sicherung',''))
+  choice.replaceChildren(...keys.reverse().map(k=>new Option(new Date(k).toLocaleString(locale,{timeZone:'Europe/Berlin'}),k)))
+  if(!keys.length)choice.add(new Option(tr('Noch keine Sicherung'),''))
  }
  async function run(task){
   if(busy)return
@@ -2333,7 +2389,7 @@ function setupBackups(uid){
    }
    await task()
   }catch{
-   status.textContent='Vorgang fehlgeschlagen. Prüfe Verbindung, Freigabe und Gerätespeicher und versuche es erneut.'
+   status.textContent=tr('Vorgang fehlgeschlagen. Prüfe Verbindung, Freigabe und Gerätespeicher und versuche es erneut.')
   }finally{
    busy=false
    for(const el of controls)el.disabled=false
@@ -2341,7 +2397,7 @@ function setupBackups(uid){
   }
  }
  async function save(){
-  status.textContent='Sicherung läuft …'
+  status.textContent=tr('Sicherung läuft …')
   await verify()
   const data={}
   for(const [table,fields] of Object.entries(sources)){
@@ -2369,7 +2425,7 @@ function setupBackups(uid){
    keys.onsuccess=()=>keys.result.slice(0,-7).forEach(k=>s.delete(k))
   })
   await list()
-  status.textContent='Gesichert · '+Object.values(data).reduce((n,a)=>n+a.length,0)+' Einträge'
+  status.textContent=tr('Gesichert · ')+Object.values(data).reduce((n,a)=>n+a.length,0)+tr(' Einträge')
  }
  function daily(){
   if(document.hidden||!auto.checked||busy)return
@@ -2382,7 +2438,7 @@ function setupBackups(uid){
  download.onclick=()=>run(async()=>{
   await verify()
   const copy=await transaction('readonly',s=>s.get(choice.value))
-  if(!copy)throw Error('Stand fehlt')
+  if(!copy)throw new DisplayError(tr('Stand fehlt'))
   const link=document.createElement('a')
   link.download='Familio-'+copy.created.replace(/:/g,'-')+'.json'
   link.href=URL.createObjectURL(new Blob([JSON.stringify(copy,null,2)],{type:'application/json'}))
@@ -2390,21 +2446,21 @@ function setupBackups(uid){
   link.click()
   link.remove()
   setTimeout(()=>URL.revokeObjectURL(link.href),60000)
-  status.textContent='Download angefordert. Prüfe die Datei in deinen Downloads.'
+  status.textContent=tr('Download angefordert. Prüfe die Datei in deinen Downloads.')
  })
  clear.onclick=()=>{
-  if(confirm('Alle lokalen Sicherungen dieses Profils auf diesem Gerät löschen und die Automatik ausschalten? Die Daten in Familio bleiben erhalten.'))run(async()=>{
+  if(confirm(tr('Alle lokalen Sicherungen dieses Profils auf diesem Gerät löschen und die Automatik ausschalten? Die Daten in Familio bleiben erhalten.')))run(async()=>{
    localStorage.removeItem(scope)
    auto.checked=false
    await transaction('readwrite',s=>s.clear())
    await list()
-   status.textContent='Lokale Sicherungen gelöscht.'
+   status.textContent=tr('Lokale Sicherungen gelöscht.')
   })
  }
  auto.onchange=()=>{
   try{localStorage.setItem(scope,auto.checked?'1':'0')}
-  catch{auto.checked=!auto.checked;status.textContent='Einstellung konnte nicht gespeichert werden.';return}
-  status.textContent=auto.checked?'Automatik aktiviert.':'Automatik ausgeschaltet.'
+  catch{auto.checked=!auto.checked;status.textContent=tr('Einstellung konnte nicht gespeichert werden.');return}
+  status.textContent=auto.checked?tr('Automatik aktiviert.'):tr('Automatik ausgeschaltet.')
   daily()
  }
  try{auto.checked=localStorage.getItem(scope)==='1'}catch{}
@@ -2417,7 +2473,7 @@ function setupBackups(uid){
 function navCount(id,n){
  const b=$(id)
  b.dataset.count=n?String(Math.min(n,99))+(n>99?'+':''):''
- b.setAttribute('aria-label',b.textContent.trim()+(n?', '+n+' offen':''))
+ b.setAttribute('aria-label',b.textContent.trim()+(n?', '+n+tr(' offen'):''))
 }
 function markNav(){
  const key={start:'goStart',home:'goCal',tasks:'goTasks',shop:'goShop',food:$('recipeTab').classList.contains('chosen')?'goRecipes':'goFood',money:'goMoney'}[view]
@@ -2438,6 +2494,7 @@ function setupNav(uid){
  $('goMoney').onclick=()=>$('moneyLink').click()
  $('goMore').onclick=()=>$('moreMenu').showModal()
  $('newDish').onclick=()=>{$('newMenu').close();$('goRecipes').click();$('addRecipe').click()}
+ onLanguageChange(renderNav)
  function renderNav(){
   for(const id of [...ids,'goMoney'])$(id).hidden=!active.includes(id)
   $('goMore').before(...active.map($))
@@ -2451,15 +2508,15 @@ function setupNav(uid){
    menu.append(b)
   }
   for(const id of ids)if(!active.includes(id))tile(id,$(id).textContent,()=>$(id).click())
-  if(writer)tile('contractIcon','Verträge',async()=>{
+  if(writer)tile('contractIcon',tr('Verträge'),async()=>{
    await $('moneyLink').onclick()
    if(view==='money'&&!$('moneyContent').hidden&&!$('contracts').hidden){
     $('contracts').open=true
     $('contracts').scrollIntoView({block:'start'})
    }
   })
-  tile('settings','Einstellungen',()=>$('settings').click())
-  tile('navIcon','Leiste ändern',()=>{
+  tile('settings',tr('Einstellungen'),()=>$('settings').click())
+  tile('navIcon',tr('Leiste ändern'),()=>{
    $('settings').click()
    $('navPrefs').open=true
    $('profile').scrollTop=0
@@ -2467,7 +2524,7 @@ function setupNav(uid){
   const slots=$('navSlots')
   slots.replaceChildren()
   active.forEach((value,i)=>{
-   const label=element('label','Platz '+(i+1)),select=document.createElement('select')
+   const label=element('label',tr('Platz ')+(i+1)),select=document.createElement('select')
    for(const id of ids)select.add(new Option($(id).textContent,id))
    select.value=value
    select.onchange=()=>{
@@ -2482,8 +2539,8 @@ function setupNav(uid){
  }
  function saveNav(){
   renderNav()
-  try{localStorage.setItem(key,JSON.stringify(active));$('navMsg').textContent='Auf diesem Gerät gespeichert.'}
-  catch{$('navMsg').textContent='Nur für diese Sitzung geändert.'}
+  try{localStorage.setItem(key,JSON.stringify(active));$('navMsg').textContent=tr('Auf diesem Gerät gespeichert.')}
+  catch{$('navMsg').textContent=tr('Nur für diese Sitzung geändert.')}
  }
  $('navDefault').onclick=()=>{active=defaults.slice();saveNav()}
  renderNav()

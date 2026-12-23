@@ -1,3 +1,4 @@
+import {tr,onLanguageChange} from './i18n.js?v=150'
 const $=id=>document.getElementById(id)
 export const measures={
  EL:'el esslöffel essloeffel eßlöffel',TL:'tl teelöffel teeloeffel',Prise:'prise prisen',
@@ -55,13 +56,14 @@ export function parse(text){
   if(mode==='head'&&!titel&&line.length<=90){titel=line;continue}
   notes.push(line)
  }
- return {titel,einheit,portionen,zutaten,notes,anleitung:[notes.length?'Weitere Angaben aus dem Scan:\n'+notes.join('\n'):'',steps.join('\n')].filter(Boolean).join('\n\n')}
+ return {titel,einheit,portionen,zutaten,notes,anleitung:[notes.length?tr('Weitere Angaben aus dem Scan:\n')+notes.join('\n'):'',steps.join('\n')].filter(Boolean).join('\n\n')}
 }
 export function setup(openRecipe){
  const dlg=$('scanDlg'),raw=$('scanRaw'),info=$('scanStatus'),preview=$('scanImage')
  const mode=$('scanMode'),cut=$('cutView'),g=cut.getContext('2d')
  let photo=null,point,latest,stop
- mode.onchange=()=>$('scanHelp').textContent=mode.value==='paddle'?'Für Kochbuchseiten und Screenshots. Beim ersten Scan werden rund 55 MB geladen. Das Foto bleibt auf dem Gerät.':'Für einfache Textseiten. Fotografiere bei gemischten Spalten jede einzeln.'
+ mode.onchange=()=>$('scanHelp').textContent=mode.value==='paddle'?tr('Für Kochbuchseiten und Screenshots. Beim ersten Scan werden rund 55 MB geladen. Das Foto bleibt auf dem Gerät.'):tr('Für einfache Textseiten. Fotografiere bei gemischten Spalten jede einzeln.')
+ onLanguageChange(mode.onchange)
  mode.onchange()
  const clearCut=()=>{photo=null;$('cutPhoto').hidden=$('removeCut').hidden=true;$('cutPhoto').removeAttribute('src')}
  $('removeCut').onclick=clearCut
@@ -92,7 +94,7 @@ export function setup(openRecipe){
   const m=raw.value.match(missing)
   panel.hidden=!m&&detail.hidden
   keys.hidden=!m
-  $('amountPrompt').textContent=m?'Welche Menge für „'+m[1]+'“? Wähle den Bruch oder ersetze [?] im Text.':'Bitte gleiche die Zutaten mit dem Foto ab.'
+  $('amountPrompt').textContent=m?tr('Welche Menge für „')+m[1]+tr('“? Wähle den Bruch oder ersetze [?] im Text.'):tr('Bitte gleiche die Zutaten mit dem Foto ab.')
  }
  raw.oninput=update
  for(const button of keys.children)button.onclick=()=>{
@@ -116,7 +118,7 @@ export function setup(openRecipe){
    const file=input.files[0];input.value='';if(!file)return
    const run=++seq,url=URL.createObjectURL(file)
    let task,timer,canvas
-   info.classList.remove('review');$('cancelCut').click();busy(true);info.textContent='Foto wird vorbereitet …'
+   info.classList.remove('review');$('cancelCut').click();busy(true);info.textContent=tr('Foto wird vorbereitet …')
    try{
     const img=new Image();img.src=url;await img.decode()
     if(seq!==run)return
@@ -128,27 +130,27 @@ export function setup(openRecipe){
     latest=canvas;$('chooseCut').hidden=false;resetDetail()
     preview.src=canvas.toDataURL('image/jpeg',.78);preview.hidden=false
     URL.revokeObjectURL(url);img.removeAttribute('src')
-    info.textContent='Texterkennung wird geladen …'
+    info.textContent=tr('Texterkennung wird geladen …')
     let result
     if(mode.value==='paddle'){
-     info.textContent='PaddleOCR wird geladen …'
+     info.textContent=tr('PaddleOCR wird geladen …')
      const controller=new AbortController()
      stop=()=>controller.abort()
-     const items=await recognizePage(canvas,controller.signal,()=>{info.textContent='PaddleOCR liest die Seite …'})
+     const items=await recognizePage(canvas,controller.signal,()=>{info.textContent=tr('PaddleOCR liest die Seite …')})
      if(seq!==run)return
      stop=null
      result=arrange(canvas,items)
     }
     if(!result||result.retrySteps){
     try{
-    if(result)info.textContent='Anleitung wird zur Kontrolle erneut gelesen …'
+    if(result)info.textContent=tr('Anleitung wird zur Kontrolle erneut gelesen …')
     const base=new URL('.',import.meta.url).href
     const failed=new Promise((_,reject)=>{
      timer=setTimeout(()=>reject(Error()),90000)
      task=import('./scan-ocr.js').then(({default:ocr})=>ocr.createWorker('deu',1,{
       workerPath:base+'scan-worker.js',workerBlobURL:false,corePath:base+'scan-core.js',langPath:base.slice(0,-1),
       cacheMethod:'none',errorHandler:reject,logger:m=>{
-       if(seq===run&&m.status==='recognizing text')info.textContent='Text wird gelesen · '+Math.round(100*m.progress)+' %'
+       if(seq===run&&m.status==='recognizing text')info.textContent=tr('Text wird gelesen · ')+Math.round(100*m.progress)+' %'
       }
      }))
     })
@@ -164,7 +166,7 @@ export function setup(openRecipe){
       let revised=after
       for(const [,n,start] of starts)revised=revised.replace(start,n+' '+start)
       result.text=before[0]+sep+revised
-      result.warning='Anleitung im zweiten Durchlauf ergänzt. Bitte Zutaten und Text prüfen.'
+      result.warning=tr('Anleitung im zweiten Durchlauf ergänzt. Bitte Zutaten und Text prüfen.')
      }
     }
     }catch(e){if(!result)throw e}
@@ -175,9 +177,9 @@ export function setup(openRecipe){
     if(text&&!detailURL)resetDetail()
     if(text)raw.value=[raw.value.trim(),text].filter(Boolean).join('\n')
     update()
-    info.textContent=detailURL?'Zwei Spalten erkannt. Prüfe die Mengen und die Schreibweise.':text?'Text erkannt. Prüfe ihn oder füge eine weitere Seite hinzu.':'Kein Text erkannt. Fotografiere den Text näher und bei gutem Licht.'
-    if(result.warning){info.classList.add('review');info.textContent=result.warning+' Bitte mit der Seite abgleichen.'}
-   }catch{if(seq===run)info.textContent=mode.value==='paddle'?'Scan nicht möglich. Wähle oben „Klassisch“ und öffne das Foto erneut.':'Foto konnte nicht gelesen werden. Prüfe die Verbindung, versuche ein JPG oder füge Text ein.'}
+    info.textContent=detailURL?tr('Zwei Spalten erkannt. Prüfe die Mengen und die Schreibweise.'):text?tr('Text erkannt. Prüfe ihn oder füge eine weitere Seite hinzu.'):tr('Kein Text erkannt. Fotografiere den Text näher und bei gutem Licht.')
+    if(result.warning){info.classList.add('review');info.textContent=result.warning+tr(' Bitte mit der Seite abgleichen.')}
+   }catch{if(seq===run)info.textContent=mode.value==='paddle'?tr('Scan nicht möglich. Wähle oben „Klassisch“ und öffne das Foto erneut.'):tr('Foto konnte nicht gelesen werden. Prüfe die Verbindung, versuche ein JPG oder füge Text ein.')}
    finally{
     clearTimeout(timer);URL.revokeObjectURL(url);if(canvas&&canvas!==latest)canvas.width=0
     task?.then(w=>w.terminate(),()=>{})
@@ -186,14 +188,14 @@ export function setup(openRecipe){
   }
  }
  $('scanNext').onclick=()=>{
-  if(!raw.value.trim()){info.textContent='Wähle ein Foto oder füge Rezepttext ein.';return}
+  if(!raw.value.trim()){info.textContent=tr('Wähle ein Foto oder füge Rezepttext ein.');return}
   if(missing.test(raw.value)){update();$('amountPrompt').scrollIntoView({block:'center'});return}
   const r=parse(raw.value)
-  if(r.anleitung.length>5000){info.textContent='Bitte kürze die zusätzlichen Angaben und Zubereitung auf 5.000 Zeichen.';return}
-  const hint=['Prüfe Titel, Mengen und Einheiten vor dem Speichern.']
-  if(!r.portionen)hint.push('Bitte Einheit wählen und Anzahl eintragen. Die automatische Umrechnung ist aus.')
-  if(r.notes.length)hint.push('Weitere Zeilen stehen in der Zubereitung. Ergänze fehlende Zutaten von Hand, damit sie auf die Einkaufsliste kommen.')
-  if(!r.zutaten.length){r.zutaten.push(['','','Stück']);hint.push('Keine Mengen erkannt. Bitte Zutaten ergänzen.')}
+  if(r.anleitung.length>5000){info.textContent=tr('Bitte kürze die zusätzlichen Angaben und Zubereitung auf 5.000 Zeichen.');return}
+  const hint=[tr('Prüfe Titel, Mengen und Einheiten vor dem Speichern.')]
+  if(!r.portionen)hint.push(tr('Bitte Einheit wählen und Anzahl eintragen. Die automatische Umrechnung ist aus.'))
+  if(r.notes.length)hint.push(tr('Weitere Zeilen stehen in der Zubereitung. Ergänze fehlende Zutaten von Hand, damit sie auf die Einkaufsliste kommen.'))
+  if(!r.zutaten.length){r.zutaten.push(['','','Stück']);hint.push(tr('Keine Mengen erkannt. Bitte Zutaten ergänzen.'))}
   r.bild=photo;dlg.close();openRecipe(r);$('scanNote').textContent=hint.join(' ');$('scanNote').hidden=false
   if(!r.portionen){$('rCount').value='';$('scaleRecipe').checked=false;$('scaleRecipe').onchange()}
  }
@@ -438,9 +440,9 @@ export function arrange(src,items){
   area=frame[2];food=inside(area);steps=inside(frame[3])
   const c=crop(src,area),scale=c.width/area[2]
   marks=fractionMarks(c).map(p=>({...p,y:area[1]+p.y/scale}));c.width=0
-  if(steps.some((b,i)=>i&&b.y-steps[i-1].y>b.h*1.6))warnings.push('Mögliche Textlücke in der Anleitung.')
+  if(steps.some((b,i)=>i&&b.y-steps[i-1].y>b.h*1.6))warnings.push(tr('Mögliche Textlücke in der Anleitung.'))
  }else{
-  return {text:lines(boxes).join('\n'),warning:'Bitte Reihenfolge und Spalten prüfen.'}
+  return {text:lines(boxes).join('\n'),warning:tr('Bitte Reihenfolge und Spalten prüfen.')}
  }
  const rows=[]
  for(const b of food){
@@ -455,11 +457,11 @@ export function arrange(src,items){
     return prefix+' '+p.replace(/^(?:\/\d|[¼½⅓¾%])\s*/,'')
    }).join(' & ')
   }
-  if(b.score<.9||near.length)warnings.push('Brüche und Mengen am Original prüfen.')
+  if(b.score<.9||near.length)warnings.push(tr('Brüche und Mengen am Original prüfen.'))
   if(rows.length&&/(?:\b(?:mit|und|von|oder|aus|für)|&)$/i.test(rows.at(-1))&&!/^\d/.test(s))rows[rows.length-1]+=' '+s
   else if(rows.length&&/^(fettarme|fettarmer|frische|frischer|geriebene|gehackte)$/i.test(s))rows[rows.length-1]+=', '+s
-  else if(rows.length&&/^wer mag|^zum Backen/i.test(s))rows.push('Hinweis zu '+rows.at(-1)+': '+s)
-  else if(rows.at(-1)?.startsWith('Hinweis zu ')&&!/^[0-9½¼⅓¾]|^\[/.test(s))rows[rows.length-1]+=' '+s
+  else if(rows.length&&/^wer mag|^zum Backen/i.test(s))rows.push(tr('Hinweis zu ')+rows.at(-1)+': '+s)
+  else if(rows.at(-1)?.startsWith(tr('Hinweis zu '))&&!/^[0-9½¼⅓¾]|^\[/.test(s))rows[rows.length-1]+=' '+s
   else rows.push(s)
  }
  let expected=1
@@ -472,7 +474,7 @@ export function arrange(src,items){
  const c=document.createElement('canvas')
  c.width=Math.floor(area[2]);c.height=Math.floor(area[3])
  c.getContext('2d').drawImage(src,-area[0],-area[1])
- return {retrySteps:warnings.some(t=>t.includes('Textlücke')),text:[title,...meta,'Zutaten',...rows,'Zubereitung',body].filter(Boolean).join('\n'),detailURL:c.toDataURL('image/jpeg',.9),warning:[...new Set(warnings)].join(' ')}
+ return {retrySteps:warnings.some(t=>t===tr('Mögliche Textlücke in der Anleitung.')),text:[title,...meta,'Zutaten',...rows,'Zubereitung',body].filter(Boolean).join('\n'),detailURL:c.toDataURL('image/jpeg',.9),warning:[...new Set(warnings)].join(' ')}
 }
 
 export function recognizePage(canvas,signal,onReady){
