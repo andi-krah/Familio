@@ -1,6 +1,6 @@
 <!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#392D8B"><meta name="apple-mobile-web-app-title" content="Familio"><link rel="apple-touch-icon" sizes="180x180" href="familio-180.png"><title>Familio · Familienplaner</title>
-<link rel="manifest" href="manifest.webmanifest?v=familio1"><link rel="icon" href="familio-192.png"><link rel="stylesheet" href="style.css?v=0914"><script type="module" src="app.js?v=0914"></script></head>
+<link rel="manifest" href="manifest.webmanifest?v=familio1"><link rel="icon" href="familio-192.png"><link rel="stylesheet" href="style.css?v=100"><script type="module" src="app.js?v=100"></script></head>
 <body><main><header><img src="familio-192.png" width="44" alt=""><b>Familio</b><button hidden id="settings">Einstellungen</button></header>
 <section id="login"><small>FAMILIENKALENDER</small><h1>Schön, dass du da bist.</h1><p>Termine, Aufgaben und Einkäufe für die ganze Familie.</p>
 <form id="auth"><label>E-Mail<input type="email" id="email" autocomplete="username" required></label><label>Passwort<input type="password" id="pass" autocomplete="current-password" required></label><button class="primary">Anmelden</button></form>
@@ -46,7 +46,7 @@
 <details id="transferHistory"><summary>Umbuchungen im Monat</summary><div id="transfers"></div></details>
 </section>
 <section class="panel" id="forecast" aria-label="Finanzprognose"></section>
-<details class="panel" id="contracts">
+<p hidden id="contractMissing">Für Verträge fehlt das SQL-Update aus Version 0.9.14. Die übrigen Finanzen kannst du weiter nutzen.</p><details class="panel" id="contracts">
 <summary>Verträge &amp; Abos</summary>
 <p id="contractSum"></p>
 <button type="button" class="basket" id="newContract">+ Vertrag anlegen</button>
@@ -263,7 +263,7 @@
 <label id="personName">Vorname<input id="first" autocomplete="off" maxlength="48" required></label>
 <fieldset><legend>Kalenderfarbe</legend><div id="colors"></div></fieldset>
 <button class="primary" id="savePerson">Person hinzufügen</button><button type="button" id="resetPerson" hidden>Neue Person</button><button type="button" id="deletePerson" hidden>Profil entfernen</button></form></dialog>
-<dialog id="profile"><div class="row"><h2>Einstellungen</h2><button class="close">Schließen</button></div><p id="who"></p>
+<dialog id="profile"><div class="row"><h2>Einstellungen</h2><button class="close">Schließen</button></div><p id="who"></p><details id="releaseInfo"><summary>Familio · Version 1.0</summary><p>Unter „Startseite anpassen“ kannst du die Reihenfolge und Ansicht für dieses Gerät festlegen.</p><p>In den Finanzen findest du Verträge und Abos. Öffne eine wiederkehrende Fixkostenbuchung und ergänze den Anbieter, um sie dort aufzunehmen.</p><p>Orange markierte Fristen liegen höchstens 30 Tage in der Zukunft oder sind bereits verstrichen. Prüfe sie direkt in der App.</p></details>
 <details id="layoutSettings"><summary>Startseite anpassen</summary>
 <div id="layoutMode"><button id="fullMode">Ausführlich</button><button id="compactMode">Kompakt</button></div>
 <label id="weekChoice"><input type="checkbox" id="showWeek"> Wochenleiste anzeigen</label>

@@ -1146,6 +1146,7 @@ function initFinance(){
  const dialog=$('moneyDlg')
  const kind=$('kind')
  const repeat=$('repeatMoney')
+ let contractsReady=true
  const columns='id,gemeinsam,art,titel,kategorie,cent,tag,intervall,ende,revision,pausen,konto_id,bon_artikel,mit_foto,vertragspartner,kundennummer,kuendigen_bis'
  function occurrence(row,target){
   const delta=monthIndex(target)-monthIndex(row.tag)
@@ -1196,8 +1197,12 @@ function initFinance(){
   $('moneyHeading').textContent='Neuer Vertrag'
   $('provider').required=true
   $('provider').placeholder='Anbieter eingeben'
+  options()
  }
  function drawContracts(){
+  $('contractMissing').hidden=contractsReady
+  $('contracts').hidden=!contractsReady
+  if(!contractsReady)return
   const now=today(),limit=shift(now,30)
   const list=$('contractList'),past=$('contractPast')
   list.replaceChildren()
@@ -1221,8 +1226,8 @@ function initFinance(){
   }
   past.hidden=false
   $('contractArchive').hidden=!past.childElementCount
-  $('contracts').querySelector('summary').textContent='Verträge & Abos'+(urgent?' · '+urgent+' Frist(en) prüfen':'')
-  $('contractSum').textContent=count+' laufend oder geplant · '+monthName(month)+' inkl. beendeter Verträge '+euro(cost)
+  $('contracts').querySelector('summary').textContent='Verträge & Abos'+(urgent?' · '+urgent+(urgent===1?' Frist prüfen':' Fristen prüfen'):'')
+  $('contractSum').textContent=count+ ' laufend oder geplant · '+monthName(month)+' gesamt '+euro(cost)
  }
  function drawSeries(list){
   drawContracts()
@@ -1648,7 +1653,13 @@ function initFinance(){
    if(demo)data.push(...samples)
    else{
     for(let offset=0;;offset+=500){
-     const result=check(await db.from('finanzen').select(columns).eq('gemeinsam',true).order('id').range(offset,offset+499))
+     const page=fields=>db.from('finanzen').select(fields).eq('gemeinsam',true).order('id').range(offset,offset+499)
+     let response=await page(contractsReady?columns:columns.split(',vertragspartner')[0])
+     if(contractsReady&&offset===0&&response.error?.code==='42703'&&/vertragspartner|kundennummer|kuendigen_bis/i.test(response.error.message)){
+      response=await page(columns.split(',vertragspartner')[0])
+      if(!response.error)contractsReady=false
+     }
+     const result=check(response)
      if(cancelled())return
      data.push(...result)
      if(result.length<500)break
@@ -1694,7 +1705,7 @@ function initFinance(){
    $('moneyError').textContent=''
    $('moneyContent').hidden=false
   }catch{
-   if(ticket===request)$('moneyError').textContent='Finanzen konnten nicht geladen werden. Verbindung und SQL-Update für Belege (0.9.11) prüfen. Öffne die Haushaltskasse erneut.'
+   if(ticket===request)$('moneyError').textContent='Finanzen konnten nicht geladen werden. Bitte Verbindung und SQL-Updates für Konten, Belege und Verträge prüfen. Öffne die Haushaltskasse erneut.'
   }
  }
  function options(){
@@ -1705,7 +1716,7 @@ function initFinance(){
   if(kind.value==='Sparziel')repeat.value='0'
   $('endLabel').hidden=repeat.value==='0'
   $('moneyEnd').disabled=$('endLabel').hidden
-  $('contractFields').hidden=$('contractFields').disabled=kind.value!=='Fixkosten'||repeat.value==='0'
+  $('contractFields').hidden=$('contractFields').disabled=!contractsReady||kind.value!=='Fixkosten'||repeat.value==='0'
   $('pauseBox').hidden=repeat.value==='0'
   $('pauseRows').querySelectorAll('input').forEach(el=>el.disabled=$('pauseBox').hidden)
   $('endSeries').hidden=!editing?.intervall||$('moneyDay').value>today()||!!$('moneyEnd').value&&$('moneyEnd').value<=today()
@@ -1815,6 +1826,7 @@ function initFinance(){
   $('moneyDay').value=row?.tag||(month===monthOf(today())?today():month+'-01')
   repeat.value=row?.intervall||0
   $('provider').required=false
+  kind.disabled=repeat.disabled=false
   $('provider').placeholder='Optional bei normalen Fixkosten'
   $('provider').value=row?.vertragspartner||''
   $('clientNo').value=row?.kundennummer||''
@@ -1835,7 +1847,7 @@ function initFinance(){
   const data={art:kind.value,titel:$('moneyTitle').value.trim(),kategorie:$('category').value.trim(),
    cent:Math.round(Number(amount.replace(',','.'))*100),tag:$('moneyDay').value,
    intervall:+repeat.value,ende:repeat.value==='0'?null:$('moneyEnd').value||null}
-  if(!remove){
+  if(!remove&&contractsReady){
    const allowed=data.art==='Fixkosten'&&data.intervall
    data.vertragspartner=allowed&&$('provider').value.trim()||null
    data.kundennummer=data.vertragspartner&&$('clientNo').value.trim()||null
