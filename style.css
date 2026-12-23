@@ -334,3 +334,18 @@ button.moneyLine{width:100%;background:var(--paper);padding:14px;text-align:left
 #cashHome .moneyLine{padding:3px 0;font-size:14px}
 #cashHome .moneyLine b{max-width:48%}
 #cashAdd{margin-top:8px;width:100%;background:var(--mint);color:var(--deep)}
+#accounts{margin:14px 0}
+.accountTop{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.accountTop h2{margin:0}
+#accounts p,#bankDialog p,#kontoLabel small{font-size:14px;color:var(--sub);margin:10px 0}
+#kontoLabel small{display:block;letter-spacing:0;text-transform:none;font-weight:400}
+#accounts #transferHistory{margin:12px 0 0}
+#accounts summary{font-weight:650;color:var(--brand);cursor:pointer}
+#accountList button{display:block;padding:12px;background:var(--bg)}
+.accountPair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px;color:var(--sub);font-size:13px;font-weight:450}
+#accountList .accountPair b{display:block;color:var(--ink);font-size:16px;text-align:left;max-width:none}
+#accountList .accountPair b.negative{color:#ac3227}
+@media(prefers-color-scheme:dark){#accountList .accountPair b.negative{color:#ffac98}}
+#bankDialog input,#bankDialog select,#bankRemove{width:100%;min-width:0}
+#bankRemove{margin-top:10px}
+#bankDialog #bankError{color:var(--ink);font-weight:600}

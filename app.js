@@ -1018,7 +1018,7 @@ function initFinance(){
  const dialog=$('moneyDlg')
  const kind=$('kind')
  const repeat=$('repeatMoney')
- const columns='id,gemeinsam,art,titel,kategorie,cent,tag,intervall,ende,revision,pausen'
+ const columns='id,gemeinsam,art,titel,kategorie,cent,tag,intervall,ende,revision,pausen,konto_id'
  function occurrence(row,target){
   const delta=monthIndex(target)-monthIndex(row.tag)
   if(delta<0||delta>0&&(!row.intervall||delta%row.intervall))return null
@@ -1235,8 +1235,154 @@ function initFinance(){
   scenario.append(element('summary','Was bleibt, wenn …?'),element('p','Teste weitere Ausgaben für die verbleibenden Tage. Die Rechnung wird nicht gespeichert.'),label,output)
   box.append(scenario)
  }
+ let accounts=[],moves=[],bankEdit,bankId,moving
+ const bank=$('bankDialog')
+ const accountName=id=>accounts.find(a=>a.id===id)?.titel||'Ohne Konto'
+ const affects=art=>['Fixkosten','Ausgabe','Einnahme'].includes(art)
+ function accountSelect(el,id,optional=false){
+  el.replaceChildren(...accounts.map(a=>new Option(a.titel,a.id)))
+  if(optional)el.prepend(new Option('Ohne Konto',''))
+  el.value=id||''
+ }
+ async function bankRows(table){
+  const all=[]
+  for(let n=0;;n+=500){
+   const part=check(await db.from(table).select('*').order('id').range(n,n+499))
+   all.push(...part)
+   if(part.length<500)return [...new Map(all.map(x=>[x.id,x])).values()]
+  }
+ }
+ function balanceAt(a,until){
+  if(until<a.tag)return null
+  let value=a.cent
+  for(const m of moves){
+   if(m.tag>=a.tag&&m.tag<=until)value+=m.von===a.id?-m.cent:m.nach===a.id?m.cent:0
+  }
+  for(const r of rows){
+   if(r.konto_id!==a.id||!affects(r.art)||r.tag>until||r.ende&&r.ende<a.tag)continue
+   const first=Math.max(monthIndex(a.tag),monthIndex(r.tag))
+   const last=Math.min(monthIndex(until),monthIndex(r.ende||until))
+   const signed=r.art==='Einnahme'?r.cent:-r.cent
+   if(!r.intervall){if(r.tag>=a.tag)value+=signed;continue}
+   for(let i=first;i<=last;i++){
+    const target=new Date(Date.UTC(Math.floor(i/12),i%12,1)).toISOString().slice(0,7)
+    for(const d of dates(r,target))if(d>=a.tag&&d<=until)value+=signed
+   }
+  }
+  return value
+ }
+ function drawAccounts(list){
+  const now=today()
+  const end=iso(new Date(Date.UTC(+month.slice(0,4),+month.slice(5),0)))
+  const box=$('accountList')
+  box.replaceChildren()
+  $('createTransfer').hidden=accounts.length<2
+  const history=moves.filter(m=>monthOf(m.tag)===month).sort((a,b)=>a.tag.localeCompare(b.tag))
+  $('transferHistory').hidden=!history.length
+  $('transfers').replaceChildren(...history.map(m=>{
+   const button=line(accountName(m.von)+' → '+accountName(m.nach),euro(m.cent),shortDate(m.tag),m)
+   button.onclick=()=>bankOpen(true,m)
+   return button
+  }))
+  if(!accounts.length){
+   $('accountNote').textContent='Lege ein Girokonto, Bargeld oder ein Sparkonto mit Anfangsstand an.'
+   return
+  }
+  const pair=(current,projected)=>{
+   const el=element('div','','accountPair')
+   for(const [label,value] of [['Heute',current],[shortDate(end)+(end>now?' · Plan':''),projected]]){
+    const part=element('div',label)
+    part.append(element('b',value===null?'–':euro(value),value<0?'negative':''))
+    el.append(part)
+   }
+   return el
+  }
+  let total=null,planned=null
+  for(const a of accounts){
+   const current=balanceAt(a,now),projected=balanceAt(a,end)
+   if(current!==null)total=(total??0)+current
+   if(projected!==null)planned=(planned??0)+projected
+   const button=element('button',a.titel,'moneyLine')
+   button.append(element('small',a.typ+' · ab '+shortDate(a.tag)),pair(current,projected))
+   button.onclick=()=>bankOpen(false,a)
+   box.append(button)
+  }
+  if(accounts.length>1)box.prepend(element('strong','Alle Konten'),pair(total,planned))
+  const ignored=list.filter(r=>affects(r.art)&&!accounts.some(a=>a.id===r.konto_id&&r.date>=a.tag)).length
+  $('accountNote').textContent='Berechnet aus Anfangsstand und zugeordneten Buchungen. Kein Bankabgleich.'+(ignored?' Im gewählten Monat ohne Kontowirkung (fehlende Zuordnung oder vor Startdatum) · '+ignored:'')
+ }
+ function bankOpen(transfer,row=null){
+  moving=transfer
+  bankEdit=row
+  bankId=row?.id||crypto.randomUUID()
+  $('bankHeading').textContent=(moving?'Umbuchung':'Konto')+(row?' ändern':' anlegen')
+  $('bankFields').hidden=moving
+  $('moveFields').hidden=!moving
+  $('bankName').required=!moving
+  $('bankName').value=row?.titel||''
+  $('bankKind').value=row?.typ||'Girokonto'
+  $('bankDateLabel').textContent=moving?'Datum':'Startdatum'
+  $('bankAmountLabel').textContent=moving?'Betrag in €':'Anfangsstand in € (auch negativ)'
+  $('bankDate').value=row?.tag||(moving&&month!==monthOf(today())?month+'-01':today())
+  $('bankDate').disabled=!!row&&!moving
+  $('bankAmount').value=row?(row.cent/100).toFixed(2).replace('.',','):''
+  $('bankAmount').inputMode=moving?'decimal':'text'
+  $('bankRemove').hidden=!row
+  $('bankError').textContent=''
+  accountSelect($('moveFrom'),row?.von||accounts[0]?.id)
+  accountSelect($('moveTo'),row?.nach||accounts[1]?.id)
+  bank.showModal()
+  bank.scrollTop=0
+ }
+ $('createAccount').onclick=()=>bankOpen(false)
+ $('createTransfer').onclick=()=>bankOpen(true)
+ $('bankForm').onsubmit=e=>{e.preventDefault();bankSave(false)}
+ $('bankRemove').onclick=()=>bankSave(true)
+ bank.oncancel=e=>{if(busy)e.preventDefault()}
+ async function bankSave(remove){
+  if(busy)return
+  const fail=text=>{$('bankError').textContent=text}
+  const amount=$('bankAmount').value.trim(),tag=$('bankDate').value
+  const cent=Math.round(Number(amount.replace(',','.'))*100)
+  const data=moving?{von:$('moveFrom').value,nach:$('moveTo').value,tag,cent}:
+   {titel:$('bankName').value.trim(),typ:$('bankKind').value,cent}
+  if(!moving&&!bankEdit)data.tag=tag
+  if(remove){
+   if(!bankEdit)return
+   if(!moving&&(rows.some(r=>r.konto_id===bankId)||moves.some(m=>m.von===bankId||m.nach===bankId)))return fail('Dieses Konto wird noch für Buchungen oder Umbuchungen verwendet.')
+   if(!confirm(moving?'Umbuchung auf beiden Konten entfernen?':'Konto mit Anfangsstand löschen?'))return
+  }else{
+   if(!/^-?\d{1,7}([.,]\d{1,2})?$/.test(amount)||moving&&cent<=0)return fail('Bitte einen gültigen Betrag eingeben.')
+   if(!moving&&!data.titel)return fail('Bitte einen Namen eingeben.')
+   if(!moving&&accounts.some(a=>a.id!==bankId&&a.titel.toLowerCase()===data.titel.toLowerCase()))return fail('Dieser Kontoname ist bereits vergeben.')
+   if(moving&&data.von===data.nach)return fail('Bitte zwei verschiedene Konten wählen.')
+   if(moving&&[data.von,data.nach].some(id=>!accounts.some(a=>a.id===id&&a.tag<=tag)))return fail('Beide Konten müssen am Buchungstag bestehen.')
+  }
+  busy=true
+  const buttons=[...bank.querySelectorAll('button')]
+  buttons.forEach(b=>b.disabled=true)
+  try{
+   const entry={...data,id:bankId}
+   if(demo){
+    const collection=moving?moves:accounts
+    if(remove)collection.splice(collection.findIndex(x=>x.id===bankId),1)
+    else if(bankEdit)Object.assign(bankEdit,data)
+    else collection.push(entry)
+   }else{
+    const table=db.from(moving?'familio_umbuchungen':'familio_konten')
+    const action=bankEdit?(remove?table.delete():table.update(data)).eq('id',bankId).eq('revision',bankEdit.revision):table.insert(entry)
+    if(!check(await action.select('id')).length)throw Error('changed')
+   }
+   bank.close()
+   if(moving&&!remove)month=monthOf(tag)
+   await load()
+  }catch(e){
+   fail(e.code==='23505'?'Eintrag bereits vorhanden.':'Änderung nicht bestätigt. Bitte schließen und die Finanzen aktualisieren.')
+  }finally{busy=false;buttons.forEach(b=>b.disabled=false)}
+ }
  function draw(){
   const list=forMonth(month)
+  drawAccounts(list)
   drawSeries(list)
   const {income,fixed,variable,saved,remaining}=summaryOf(list)
   $('balance').replaceChildren(element('div','Monatssaldo'),element('strong',euro(remaining)),
@@ -1262,7 +1408,7 @@ function initFinance(){
   entries.replaceChildren()
   for(const r of list){
    if(r.art==='Budget')continue
-   const info=[fmt(new Date(r.date),{day:'2-digit',month:'2-digit'}),r.art,r.kategorie,intervals[r.intervall]]
+   const info=[fmt(new Date(r.date),{day:'2-digit',month:'2-digit'}),r.art,r.kategorie,affects(r.art)&&accounts.length?accountName(r.konto_id):null,intervals[r.intervall]]
    entries.append(line(r.titel,euro(r.art==='Einnahme'?r.cent:-r.cent),info.filter(Boolean).join(' · '),r))
   }
   if(!entries.childElementCount)entries.append(element('p','Für diesen Monat gibt es noch keine Buchungen.'))
@@ -1376,17 +1522,21 @@ function initFinance(){
   $('moneyError').textContent='Buchungen werden geladen …'
   $('moneyContent').hidden=true
   try{
-   const result=await fetchRows(()=>ticket!==request)
+   const [result,bankData,transferData]=await Promise.all([fetchRows(()=>ticket!==request),
+    demo?accounts:bankRows('familio_konten'),demo?moves:bankRows('familio_umbuchungen')])
    if(ticket!==request||!result)return
+   accounts=bankData
+   moves=transferData
    rows=result
    showMonth(month)
    $('moneyError').textContent=''
    $('moneyContent').hidden=false
   }catch{
-   if(ticket===request)$('moneyError').textContent='Finanzen konnten nicht geladen werden. Verbindung und SQL-Update für Serien (0.9.7) prüfen. Öffne die Haushaltskasse erneut.'
+   if(ticket===request)$('moneyError').textContent='Finanzen konnten nicht geladen werden. Verbindung und SQL-Update für Konten (0.9.10) prüfen. Öffne die Haushaltskasse erneut.'
   }
  }
  function options(){
+  $('kontoLabel').hidden=!affects(kind.value)||!accounts.length
   repeat.querySelector('[value="7"]').disabled=kind.value==='Budget'
   if(kind.value==='Budget'&&repeat.value==='7')repeat.value='1'
   $('repeatLabel').hidden=kind.value==='Sparziel'
@@ -1400,7 +1550,7 @@ function initFinance(){
   $('kindHint').textContent=({
    Budget:'Vergleicht das Limit mit allen Ausgaben und Fixkosten dieser Kategorie im jeweiligen Monat.',
    Sparziel:'Zählt Rücklagen derselben Kategorie ab diesem Datum bis zum angezeigten Monatsende. Verwende pro Ziel eine eigene Kategorie.',
-   Rücklage:'Reduziert den Monatssaldo und zählt für Sparziele derselben Kategorie.'
+   Rücklage:'Reserviert Geld im Monat und zählt für das Sparziel. Für eine Kontobewegung zusätzlich „Geld umbuchen“ verwenden.'
   })[kind.value]||''
   $('seriesNote').textContent=editing?.intervall?'Ändern und Löschen betrifft die ganze Serie. Über das Enddatum kannst du künftige Wiederholungen stoppen.':''
  }
@@ -1413,6 +1563,7 @@ function initFinance(){
   editing=row
   draftId=row?.id||crypto.randomUUID()
   $('moneyHeading').textContent=row?'Eintrag ändern':'Neuer Eintrag'
+  accountSelect($('entryAccount'),row?.konto_id,true)
   kind.value=row?.art||'Ausgabe'
   $('moneyTitle').value=row?.titel||''
   $('amount').value=row?(row.cent/100).toFixed(2).replace('.',','):''
@@ -1435,6 +1586,8 @@ function initFinance(){
   const data={art:kind.value,titel:$('moneyTitle').value.trim(),kategorie:$('category').value.trim(),
    cent:Math.round(Number(amount.replace(',','.'))*100),tag:$('moneyDay').value,
    intervall:+repeat.value,ende:repeat.value==='0'?null:$('moneyEnd').value||null}
+  data.konto_id=affects(data.art)?$('entryAccount').value||null:null
+  if(!remove&&data.konto_id&&!data.intervall&&accounts.find(a=>a.id===data.konto_id).tag>data.tag)return alert('Dieses Konto beginnt erst nach dem Buchungsdatum.')
   data.pausen=data.intervall?Array.from($('pauseRows').children,box=>{
    const [start,end]=box.querySelectorAll('input')
    return {von:start.value,bis:end.value||null}
@@ -1560,7 +1713,7 @@ function initFinance(){
  $('addMoney').onclick=()=>open()
  $('reloadMoney').onclick=load
  document.addEventListener('visibilitychange',()=>{
-  if(!document.hidden&&view==='money'&&!dialog.open)load()
+  if(!document.hidden&&view==='money'&&!dialog.open&&!bank.open)load()
  })
  $('cashHome').hidden=false
  if(!location.hash.startsWith(prefix))refreshCashHome()
