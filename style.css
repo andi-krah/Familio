@@ -318,3 +318,19 @@ button.moneyLine{width:100%;background:var(--paper);padding:14px;text-align:left
 #forecast details{border-top:1px solid var(--line);margin:12px 0 0;padding-top:12px}
 #forecast summary{color:var(--brand);font-weight:700;cursor:pointer}
 #forecast input{width:100%;min-width:0;background:var(--bg);font-size:16px}
+#cashHome{margin:14px 0;padding:8px 16px 14px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.cashHead,.cashMain{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.cashHead button{padding:0;background:none;color:var(--brand)}
+#moneyLink{font-size:18px;color:var(--ink)}
+#cashPrivacy{font-size:13px}
+.cashPeriod,#cashHome p{font-size:13px;margin:0 0 10px;color:var(--sub)}
+.cashMain{color:var(--deep);font-size:13px}
+.cashMain>div{min-width:0}
+.cashMain>div:last-child{text-align:right}
+.cashMain strong{display:block;font-size:clamp(16px,5vw,22px)}
+.cashMain.deficit>div:first-child,#cashHome .cashAlert{color:#ae3d30}
+@media(prefers-color-scheme:dark){.cashMain.deficit>div:first-child,#cashHome .cashAlert{color:#ffac98}}
+#cashHome progress{display:block;width:100%;height:9px;margin:9px 0;accent-color:var(--accent)}
+#cashHome .moneyLine{padding:3px 0;font-size:14px}
+#cashHome .moneyLine b{max-width:48%}
+#cashAdd{margin-top:8px;width:100%;background:var(--mint);color:var(--deep)}

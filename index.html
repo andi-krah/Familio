@@ -1,13 +1,19 @@
 <!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#392D8B"><meta name="apple-mobile-web-app-title" content="Familio"><link rel="apple-touch-icon" sizes="180x180" href="familio-180.png"><title>Familio · Familienplaner</title>
-<link rel="manifest" href="manifest.webmanifest?v=familio1"><link rel="icon" href="familio-192.png"><link rel="stylesheet" href="style.css?v=098"><script type="module" src="app.js?v=098"></script></head>
+<link rel="manifest" href="manifest.webmanifest?v=familio1"><link rel="icon" href="familio-192.png"><link rel="stylesheet" href="style.css?v=099"><script type="module" src="app.js?v=099"></script></head>
 <body><main><header><img src="familio-192.png" width="44" alt=""><b>Familio</b><button hidden id="settings">Einstellungen</button></header>
 <section id="login"><small>FAMILIENKALENDER</small><h1>Schön, dass du da bist.</h1><p>Termine, Aufgaben und Einkäufe für die ganze Familie.</p>
 <form id="auth"><label>E-Mail<input type="email" id="email" autocomplete="username" required></label><label>Passwort<input type="password" id="pass" autocomplete="current-password" required></label><button class="primary">Anmelden</button></form>
 <p id="info"></p><button id="demo">Mit Beispieldaten ansehen</button></section>
 <section hidden id="start">
  <div class="welcome"><small id="dayStamp"></small><h1 id="greet"></h1><div id="week"></div></div>
- <button id="foodLink"><em>🍽️</em><span>Essensplan<small id="menuToday">Was gibt es heute?</small></span>→</button><button class="basket" id="moneyLink" hidden>€　Finanzen · Haushaltskasse →</button><div class="bar"><h2>Heute</h2><button id="openCal">Zum Kalender →</button></div>
+ <button id="foodLink"><em>🍽️</em><span>Essensplan<small id="menuToday">Was gibt es heute?</small></span>→</button>
+ <section id="cashHome" class="panel" hidden aria-label="Haushaltskasse">
+  <div class="cashHead"><button id="moneyLink" hidden>Finanzen →</button><button id="cashPrivacy" aria-controls="cashFigures">Ausblenden</button></div>
+  <div id="cashFigures"><p>Finanzen werden geladen …</p></div>
+  <button id="cashAdd">+ Buchung</button>
+ </section>
+ <div class="bar"><h2>Heute</h2><button id="openCal">Zum Kalender →</button></div>
  <div id="agenda"></div>
  <div class="bar"><h2>Aufgaben</h2><button id="taskLink"></button></div><div class="panel" id="taskHome"></div>
  <div class="bar"><h2>Einkaufsliste</h2><button id="openShop">Zur Liste →</button></div>

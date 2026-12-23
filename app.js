@@ -487,12 +487,14 @@ function initFood(){
  }
 }
 
+let refreshCashHome
 function navigate(page){
  $('money').hidden=page!=='money'
  $('tabs').hidden=false
  $('food').hidden=page!=='food'
 
  view=page
+ if(page==='start')refreshCashHome?.()
  for(const [id,btn] of [['start','goStart'],['home','goCal'],['tasks','goTasks'],['shop','goShop']]){
   $(id).hidden=id!==page
   if(page===id)$(btn).setAttribute('aria-current','page')
@@ -902,6 +904,9 @@ async function start(){
    readMoneyLink=initFinance()
   }catch(error){
    console.error(error)
+   $('cashHome').hidden=false
+   $('cashPrivacy').hidden=$('cashAdd').hidden=true
+   $('cashFigures').textContent='Finanzen nicht verfügbar.'
    $('moneyLink').hidden=false
    $('moneyLink').onclick=()=>alert('Finanzen konnten nicht starten. Bitte Familio neu laden und die Versionen von index.html und app.js prüfen.')
   }
@@ -1036,9 +1041,9 @@ function initFinance(){
   }
   return result
  }
- function forMonth(target){
+ function forMonth(target,source=rows){
   const list=[]
-  for(const row of rows){
+  for(const row of source){
    if(row.art==='Sparziel')continue
    for(const date of dates(row,target))list.push({...row,date})
   }
@@ -1129,6 +1134,44 @@ function initFinance(){
   }
   return totals
  }
+ function summaryOf(list){
+  const sum=type=>list.reduce((n,r)=>n+(r.art===type?r.cent:0),0)
+  const income=sum('Einnahme'),fixed=sum('Fixkosten'),variable=sum('Ausgabe'),saved=sum('Rücklage')
+  const remaining=income-fixed-variable-saved
+  return {income,fixed,variable,saved,remaining}
+ }
+ function dailyLimit(remaining,left){return Math.floor(Math.max(0,remaining)/left)}
+ function homeFigures(source){
+  const day=today(),target=monthOf(day)
+  const list=forMonth(target,source)
+  const {income,fixed,variable,saved,remaining}=summaryOf(list)
+  const spent=fixed+variable+saved
+  const days=new Date(Date.UTC(+target.slice(0,4),+target.slice(5),0)).getUTCDate()-Number(day.slice(8))+1
+  const box=$('cashFigures')
+  box.replaceChildren(element('div',monthName(target)+' · inkl. geplanter Buchungen','cashPeriod'))
+  if(!list.some(r=>r.art!=='Budget')){
+   box.append(element('p','Noch keine Buchungen in diesem Monat.'))
+   return
+  }
+  const main=element('div','','cashMain')
+  const field=(title,value)=>{
+   const item=element('div',title)
+   item.append(element('strong',euro(value)))
+   return item
+  }
+  main.append(field('Monatssaldo',remaining),field('Pro Tag übrig',dailyLimit(remaining,days)))
+  main.classList.toggle('deficit',remaining<0)
+  box.append(main)
+  if(income){
+   const bar=element('progress','')
+   bar.value=Math.min(1,spent/income)
+   bar.setAttribute('aria-label','Anteil der Einnahmen für Ausgaben und Rücklagen')
+   box.append(bar)
+  }
+  box.append(line('Einnahmen',euro(income)),line('Ausgaben inkl. Fixkosten',euro(fixed+variable)))
+  if(saved)box.append(line('Rücklagen',euro(saved)))
+  if(remaining<0)box.append(element('p','Zum Monatsende fehlen '+euro(-remaining)+'.','cashAlert'))
+ }
  function drawForecast(list,remaining,totals){
   const box=$('forecast')
   const now=today()
@@ -1151,7 +1194,7 @@ function initFinance(){
    box.append(line('Monatsergebnis',euro(remaining),monthName(month)))
    return
   }
-  const daily=Math.floor(Math.max(0,remaining)/left)
+  const daily=dailyLimit(remaining,left)
   const hero=element('div','','planHero')
   hero.append(element('div','Tagesbudget'),element('strong',euro(daily)),
    element('div',(left===1?'1 Tag':left+' Tage')+(current?' inkl. heute':' im Monat')))
@@ -1195,9 +1238,7 @@ function initFinance(){
  function draw(){
   const list=forMonth(month)
   drawSeries(list)
-  const sum=type=>list.reduce((n,r)=>n+(r.art===type?r.cent:0),0)
-  const income=sum('Einnahme'),fixed=sum('Fixkosten'),variable=sum('Ausgabe'),saved=sum('Rücklage')
-  const remaining=income-fixed-variable-saved
+  const {income,fixed,variable,saved,remaining}=summaryOf(list)
   $('balance').replaceChildren(element('div','Monatssaldo'),element('strong',euro(remaining)),
    line('Einnahmen',euro(income)),line('Fixkosten',euro(fixed)),line('Ausgaben',euro(variable)),
    line('Rücklagen',euro(saved)),element('p','Inklusive geplanter Buchungen bis Monatsende.'))
@@ -1294,23 +1335,50 @@ function initFinance(){
   $('nextMonth').disabled=month==='2100-12'
   draw()
  }
- async function load(){
-  const ticket=++request
-  $('moneyError').textContent='Buchungen werden geladen …'
-  $('moneyContent').hidden=true
-  try{
+ async function fetchRows(cancelled){
    const data=[]
    if(demo)data.push(...samples)
    else{
     for(let offset=0;;offset+=500){
      const result=check(await db.from('finanzen').select(columns).eq('gemeinsam',true).order('id').range(offset,offset+499))
-     if(ticket!==request)return
+     if(cancelled())return
      data.push(...result)
      if(result.length<500)break
     }
    }
-   if(ticket!==request)return
-   rows=[...new Map(data.map(r=>[r.id,r])).values()]
+   if(cancelled())return
+   return [...new Map(data.map(r=>[r.id,r])).values()]
+ }
+ let homeTicket=0
+ const figures=$('cashFigures')
+ const privacyKey='familio-hide-cash'
+ try{figures.hidden=localStorage.getItem(privacyKey)==='1'}catch{}
+ refreshCashHome=async()=>{
+  const token=++homeTicket
+  $('cashPrivacy').textContent=figures.hidden?'Anzeigen':'Ausblenden'
+  if(figures.hidden){figures.replaceChildren();return}
+  if(!figures.childElementCount)figures.append(element('p','Finanzen werden geladen …'))
+  const stale=()=>token!==homeTicket||view!=='start'||figures.hidden
+  try{
+   const source=await fetchRows(stale)
+   if(!stale()&&source)homeFigures(source)
+  }catch{
+   if(!stale())figures.replaceChildren(element('p','Beträge nicht verfügbar. Öffne Finanzen zum erneuten Laden.'))
+  }
+ }
+ $('cashPrivacy').onclick=()=>{
+  figures.hidden=!figures.hidden
+  try{localStorage.setItem(privacyKey,figures.hidden?'1':'0')}catch{}
+  refreshCashHome()
+ }
+ async function load(){
+  const ticket=++request
+  $('moneyError').textContent='Buchungen werden geladen …'
+  $('moneyContent').hidden=true
+  try{
+   const result=await fetchRows(()=>ticket!==request)
+   if(ticket!==request||!result)return
+   rows=result
    showMonth(month)
    $('moneyError').textContent=''
    $('moneyContent').hidden=false
@@ -1478,9 +1546,9 @@ function initFinance(){
   $('accessNote').textContent='Prüfe die erkannten Angaben und ergänze leere Felder. Speichern übernimmt die Ausgabe in die gemeinsame Haushaltskasse.'
  })
  $('moneyLink').hidden=$('newMoney').hidden=false
- $('moneyLink').onclick=()=>{navigate('money');load()}
- $('newMoney').onclick=async()=>{
-  $('newMenu').close()
+ $('moneyLink').onclick=()=>{month=monthOf(today());navigate('money');load()}
+ $('cashAdd').onclick=$('newMoney').onclick=async()=>{
+  if($('newMenu').open)$('newMenu').close()
   month=monthOf(today())
   navigate('money')
   await load()
@@ -1493,6 +1561,11 @@ function initFinance(){
  $('reloadMoney').onclick=load
  document.addEventListener('visibilitychange',()=>{
   if(!document.hidden&&view==='money'&&!dialog.open)load()
+ })
+ $('cashHome').hidden=false
+ if(!location.hash.startsWith(prefix))refreshCashHome()
+ document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden&&view==='start')refreshCashHome()
  })
  return readMoneyLink
 }
