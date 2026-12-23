@@ -669,18 +669,18 @@ function dashboard(){
   const day=shift(d,n),b=element('button','')
   const label=fmt(new Date(day),{weekday:'short'}).replace('.','')
   b.append(element('span',label),element('b',Number(day.slice(-2))))
-  if(events.some(e=>e.tag===day))b.classList.add('planned')
+  if(events.some(e=>onDay(e,day)))b.classList.add('planned')
   b.setAttribute('aria-label','Kalender öffnen · '+day)
   b.onclick=()=>jump(day);$('week').append(b)
  }
- const daily=events.filter(e=>e.tag===d)
+ const daily=events.filter(e=>onDay(e,d))
  $('agendaCount').textContent=' · '+daily.length
  $('agenda').replaceChildren()
  if(!daily.length)$('agenda').append(element('p','Heute ist noch kein Termin eingetragen.','empty'))
  for(const e of daily.slice(0,3)){
   const b=element('button','','card'),info=element('div','')
   b.style.setProperty('--dot',eventColor(e))
-  info.append(element('b',e.titel),element('span',[personFor(e)?.name||'Alle',e.ort||e.art].join(' · ')))
+  info.append(element('b',e.titel),element('span',[personFor(e)?.name||'Alle',e.ort||e.art,range(e)].filter(Boolean).join(' · ')))
   b.append(element('strong',e.ganztags?'ganztags':e.zeit.slice(0,5)),info,element('span','›'))
   b.onclick=()=>jump(d);$('agenda').append(b)
  }
@@ -955,17 +955,20 @@ function openStart(){
 }
 
 function show(day){selected=day;render()}
+const lastDay=e=>e.bis||e.tag
+const onDay=(e,d)=>e.tag<=d&&d<=lastDay(e)
+const range=e=>e.bis?'bis '+fmt(new Date(e.bis),{day:'2-digit',month:'2-digit'}):''
 // Suche in Titel, Ort und Person: kommende Termine zuerst, dann vergangene.
 function drawSearch(){
  const q=$('search').value.trim().toLowerCase(),box=$('hits')
  box.replaceChildren()
  if(q.length<2)return
  const found=events.filter(e=>[e.titel,e.ort,personFor(e)?.name].join(' ').toLowerCase().includes(q))
- const now=today(),next=found.filter(e=>e.tag>=now),past=found.filter(e=>e.tag<now).reverse()
+ const now=today(),next=found.filter(e=>lastDay(e)>=now),past=found.filter(e=>lastDay(e)<now).reverse()
  for(const e of [...next,...past].slice(0,20)){
   const b=element('button','','card'),info=element('div','')
   b.style.setProperty('--dot',eventColor(e))
-  info.append(element('b',e.titel),element('span',[personFor(e)?.name||'Alle',e.ort].filter(Boolean).join(' · ')))
+  info.append(element('b',e.titel),element('span',[personFor(e)?.name||'Alle',e.ort,range(e)].filter(Boolean).join(' · ')))
   b.append(element('strong',fmt(new Date(e.tag),{day:'2-digit',month:'2-digit',year:'2-digit'})),info)
   b.onclick=()=>{$('search').value='';filter='';show(e.tag)}
   box.append(b)
@@ -996,7 +999,7 @@ function render(){
   const d=shift(first,i)
   if(i>=28&&i+offset>=35&&(i+offset)%7===0&&d.slice(0,7)!==first.slice(0,7))break
   const b=element('button',Number(d.slice(-2)),[d===selected?'chosen':'',d===today()?'now':'',d.slice(0,7)!==first.slice(0,7)?'muted':''].join(' '))
-  const matches=visible.filter(e=>e.tag===d)
+  const matches=visible.filter(e=>onDay(e,d))
   b.setAttribute('aria-label',d+' · Termine '+matches.length)
   b.setAttribute('aria-pressed',String(d===selected))
   if(matches.length){
@@ -1008,12 +1011,12 @@ function render(){
  }
  for(const id of ['list','future']){
   const future=id==='future',root=$(id);root.replaceChildren()
-  const items=future?visible.filter(e=>e.tag>today()).slice(0,5):visible.filter(e=>e.tag===selected)
+  const items=future?visible.filter(e=>e.tag>today()).slice(0,5):visible.filter(e=>onDay(e,selected))
   if(!items.length)root.append(element('p',future?'Keine weiteren Termine geplant.':'Dieser Tag ist noch frei.','empty'))
   for(const item of items){
    const b=element(writer||future?'button':'div','','card '+item.art)
    b.style.setProperty('--dot',eventColor(item));const details=element('div','')
-   details.append(element('b',item.titel),element('span',[personFor(item)?.name||'Alle',item.art,item.ort].filter(Boolean).join(' · ')))
+   details.append(element('b',item.titel),element('span',[personFor(item)?.name||'Alle',item.art,item.ort,range(item)].filter(Boolean).join(' · ')))
    b.append(element('strong',(future?fmt(new Date(item.tag),{day:'2-digit',month:'2-digit'})+'\n':'')+(item.ganztags?'ganztags':item.zeit.slice(0,5))),details)
    if(writer||future){b.append(element('span','›'));b.onclick=()=>future?show(item.tag):editor(item)}
    root.append(b)
@@ -1130,6 +1133,7 @@ function editor(item){
  $('heading').textContent=item?'Bearbeiten':'Neuer Termin'
  $('title').value=item?.titel||'';$('day').value=item?.tag||selected;$('time').value=item?.zeit.slice(0,5)||'12:00'
  $('allDay').checked=!!item?.ganztags;toggleAllDay()
+ $('until').value=item?.bis||''
  $('place').value=item?.ort||'';$('eventKind').value=item?.art||'Familie'
  $('person').replaceChildren(new Option('Ganze Familie',''),...people.map(p=>new Option(p.name,p.id)))
  $('person').value=item?(item.person||''):filter
@@ -1148,10 +1152,14 @@ async function termError(e){
 }
 $('event').onsubmit=async e=>{
  e.preventDefault()
- const data={person:$('person').value||null,vorlauf:$('lead').value===''?null:Number($('lead').value),titel:$('title').value.trim(),tag:$('day').value,zeit:$('allDay').checked?'09:00':$('time').value,ganztags:$('allDay').checked,ort:$('place').value.trim(),art:$('eventKind').value}
+ const data={person:$('person').value||null,vorlauf:$('lead').value===''?null:Number($('lead').value),titel:$('title').value.trim(),tag:$('day').value,zeit:$('allDay').checked?'09:00':$('time').value,ganztags:$('allDay').checked,bis:$('until').value>$('day').value?$('until').value:null,ort:$('place').value.trim(),art:$('eventKind').value}
  if(!data.titel)return alert('Bitte gib einen Titel ein.')
+ if($('until').value&&$('until').value<data.tag)return alert('Das Enddatum liegt vor dem Beginn.')
  const step=$('repeat').value
- const rows=Array.from({length:step!=='0'?Number($('count').value):1},(_,i)=>({...data,tag:repeatDay(data.tag,step,i)}))
+ const rows=Array.from({length:step!=='0'?Number($('count').value):1},(_,i)=>{
+  const tag=repeatDay(data.tag,step,i)
+  return {...data,tag,bis:data.bis&&shift(tag,(Date.parse(data.bis)-Date.parse(data.tag))/86400000)}
+ })
  e.submitter.disabled=true
  try{
   if(demo){events=events.filter(x=>x.id!==editId);events.push(...rows.map(r=>({...r,id:crypto.randomUUID()})))}
