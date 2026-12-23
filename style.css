@@ -393,3 +393,4 @@ button.moneyLine{width:100%;background:var(--paper);padding:14px;text-align:left
 #start.compactHome #meter{margin-bottom:6px}
 @media(max-width:360px){.layoutRow{grid-template-columns:28px minmax(0,1fr) 36px 36px}#profile .layoutRow .showBlock{font-size:13px;padding:2px;gap:4px}}
 #agendaCount{display:none}#start.compactHome #agendaCount{display:inline}
+#contractFields{min-width:0;margin:1rem 0;border:1px solid #8887;border-radius:16px;padding:12px}#contractFields label{display:grid;gap:6px;margin-top:12px}#contractFields input{min-width:0;width:100%}#contracts .dueContract{border-left:4px solid #ee9055;padding-left:10px}#contracts{overflow-wrap:anywhere}

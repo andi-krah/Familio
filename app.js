@@ -1146,7 +1146,7 @@ function initFinance(){
  const dialog=$('moneyDlg')
  const kind=$('kind')
  const repeat=$('repeatMoney')
- const columns='id,gemeinsam,art,titel,kategorie,cent,tag,intervall,ende,revision,pausen,konto_id,bon_artikel,mit_foto'
+ const columns='id,gemeinsam,art,titel,kategorie,cent,tag,intervall,ende,revision,pausen,konto_id,bon_artikel,mit_foto,vertragspartner,kundennummer,kuendigen_bis'
  function occurrence(row,target){
   const delta=monthIndex(target)-monthIndex(row.tag)
   if(delta<0||delta>0&&(!row.intervall||delta%row.intervall))return null
@@ -1191,7 +1191,41 @@ function initFinance(){
   return total
  }
  const shortDate=d=>fmt(new Date(d),{dateStyle:'short'})
+ $('newContract').onclick=()=>{
+  $('newSeries').click()
+  $('moneyHeading').textContent='Neuer Vertrag'
+  $('provider').required=true
+  $('provider').placeholder='Anbieter eingeben'
+ }
+ function drawContracts(){
+  const now=today(),limit=shift(now,30)
+  const list=$('contractList'),past=$('contractPast')
+  list.replaceChildren()
+  past.replaceChildren()
+  let cost=0,urgent=0,count=0
+  for(const r of rows.filter(r=>r.vertragspartner&&r.intervall&&r.art==='Fixkosten')
+   .sort((a,b)=>(a.kuendigen_bis||'z').localeCompare(b.kuendigen_bis||'z')||a.titel.localeCompare(b.titel,'de'))){
+   const ended=r.ende&&r.ende<now,d=r.kuendigen_bis
+   const status=ended?'Beendet':r.tag>now?'Geplant':paused(r,now)?'Pausiert':'Aktiv'
+   cost+=dates(r,month).length*r.cent
+   if(!ended){
+    count++
+
+    if(d&&d<=limit)urgent++
+   }
+   const note=[r.vertragspartner,intervals[r.intervall],status,r.ende&&'bis '+shortDate(r.ende)]
+   if(d&&!ended)note.push((d<now?'Frist verstrichen am ':'Kündigen bis ')+shortDate(d))
+   const item=line(r.titel,euro(r.cent),note.filter(Boolean).join(' · '),r)
+   if(!ended&&d&&d<=limit)item.classList.add('dueContract')
+   ;(ended?past:list).append(item)
+  }
+  past.hidden=false
+  $('contractArchive').hidden=!past.childElementCount
+  $('contracts').querySelector('summary').textContent='Verträge & Abos'+(urgent?' · '+urgent+' Frist(en) prüfen':'')
+  $('contractSum').textContent=count+' laufend oder geplant · '+monthName(month)+' inkl. beendeter Verträge '+euro(cost)
+ }
  function drawSeries(list){
+  drawContracts()
   const current=today()
   const active=$('seriesList'),past=$('pastSeries')
   active.replaceChildren()
@@ -1671,6 +1705,7 @@ function initFinance(){
   if(kind.value==='Sparziel')repeat.value='0'
   $('endLabel').hidden=repeat.value==='0'
   $('moneyEnd').disabled=$('endLabel').hidden
+  $('contractFields').hidden=$('contractFields').disabled=kind.value!=='Fixkosten'||repeat.value==='0'
   $('pauseBox').hidden=repeat.value==='0'
   $('pauseRows').querySelectorAll('input').forEach(el=>el.disabled=$('pauseBox').hidden)
   $('endSeries').hidden=!editing?.intervall||$('moneyDay').value>today()||!!$('moneyEnd').value&&$('moneyEnd').value<=today()
@@ -1779,6 +1814,11 @@ function initFinance(){
   $('categories').replaceChildren(...[...new Set(['Lebensmittel','Wohnen','Mobilität','Freizeit','Familie','Versicherung','Gehalt','Urlaub','Sonstiges',...rows.map(r=>r.kategorie)])].map(name=>new Option(name,name)))
   $('moneyDay').value=row?.tag||(month===monthOf(today())?today():month+'-01')
   repeat.value=row?.intervall||0
+  $('provider').required=false
+  $('provider').placeholder='Optional bei normalen Fixkosten'
+  $('provider').value=row?.vertragspartner||''
+  $('clientNo').value=row?.kundennummer||''
+  $('deadline').value=row?.kuendigen_bis||''
   $('moneyEnd').value=row?.ende||''
   $('pauseRows').replaceChildren()
   for(const pause of row?.pausen||[])addPause(pause.von,pause.bis)
@@ -1795,6 +1835,15 @@ function initFinance(){
   const data={art:kind.value,titel:$('moneyTitle').value.trim(),kategorie:$('category').value.trim(),
    cent:Math.round(Number(amount.replace(',','.'))*100),tag:$('moneyDay').value,
    intervall:+repeat.value,ende:repeat.value==='0'?null:$('moneyEnd').value||null}
+  if(!remove){
+   const allowed=data.art==='Fixkosten'&&data.intervall
+   data.vertragspartner=allowed&&$('provider').value.trim()||null
+   data.kundennummer=data.vertragspartner&&$('clientNo').value.trim()||null
+   data.kuendigen_bis=data.vertragspartner&&$('deadline').value||null
+   if($('provider').required&&!allowed)return alert('Für einen Vertrag bitte wiederkehrende Fixkosten wählen.')
+   if(allowed&&!data.vertragspartner&&($('provider').required||$('deadline').value||$('clientNo').value.trim()))return alert('Bitte den Anbieter eintragen.')
+   if(row?.vertragspartner&&!data.vertragspartner&&!confirm('Vertragsdaten aus dieser Serie entfernen?'))return
+  }
   data.konto_id=affects(data.art)?$('entryAccount').value||null:null
   if(!remove&&data.konto_id&&!data.intervall&&accounts.find(a=>a.id===data.konto_id).tag>data.tag)return alert('Dieses Konto beginnt erst nach dem Buchungsdatum.')
   data.pausen=data.intervall?Array.from($('pauseRows').children,box=>{
