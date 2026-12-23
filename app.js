@@ -672,6 +672,7 @@ function dashboard(){
   b.onclick=()=>jump(day);$('week').append(b)
  }
  const daily=events.filter(e=>e.tag===d)
+ $('agendaCount').textContent=' · '+daily.length
  $('agenda').replaceChildren()
  if(!daily.length)$('agenda').append(element('p','Heute ist noch kein Termin eingetragen.','empty'))
  for(const e of daily.slice(0,3)){
@@ -797,6 +798,132 @@ for(const btn of ['newCode','removeCode'])$(btn).onclick=async()=>{
   else alert('Einkaufs-Code widerrufen.')
  }catch(e){error(e)}
 }
+function setupDashboard(account){
+ const names={meals:'Essensplan',finance:'Finanzen',calendar:'Heute',tasks:'Aufgaben',shopping:'Einkaufsliste'}
+ const keys=Object.keys(names).filter(k=>writer||k!=='finance')
+ const storage=account?'familio-home-v1:'+url+':'+account:null
+ const defaults=()=>({order:keys.slice(),off:[],compact:false,week:true})
+ let layout=defaults()
+ try{
+  const v=storage&&JSON.parse(localStorage.getItem(storage))
+  if(v&&Array.isArray(v.order)&&Array.isArray(v.off)){
+   layout.order=[...new Set([...v.order.filter(k=>keys.includes(k)),...keys])]
+   layout.off=keys.filter(k=>v.off.includes(k))
+   layout.compact=v.compact===true
+   layout.week=v.week!==false
+  }
+ }catch{}
+ const group=k=>$('dash-'+k)
+ const list=$('layoutList')
+ const links={meals:'foodLink',finance:'moneyLink',calendar:'openCal',tasks:'taskLink',shopping:'openShop'}
+ function display(){
+  $('start').classList.toggle('compactHome',layout.compact)
+  $('week').hidden=!layout.week
+  $('showWeek').checked=layout.week
+  for(const [id,value] of [['compactMode',true],['fullMode',false]])$(id).setAttribute('aria-pressed',String(layout.compact===value))
+  $('hiddenLinks').replaceChildren()
+  for(const k of layout.order){
+   const section=group(k)
+   section.hidden=layout.off.includes(k)
+   $('dashBlocks').append(section)
+   if(section.hidden){
+    const link=element('button',(k==='calendar'?'Kalender':names[k])+' →')
+    link.onclick=()=>{$('hiddenHome').open=false;$(links[k]).click()}
+    $('hiddenLinks').append(link)
+   }
+  }
+  $('hiddenHome').hidden=!layout.off.length
+  $('hiddenCount').textContent='Weitere Bereiche ('+layout.off.length+')'
+ }
+ function commit(){
+  const wasOff=group('finance').hidden
+  display()
+  if(wasOff&&!group('finance').hidden&&view==='start')refreshCashHome?.()
+  try{
+   if(!storage)throw Error()
+   localStorage.setItem(storage,JSON.stringify(layout))
+   $('layoutStatus').textContent='Auf diesem Gerät gespeichert.'
+  }catch{$('layoutStatus').textContent='Nur für diese Sitzung übernommen.'}
+ }
+ function reorder(){
+  layout.order=Array.from(list.children,node=>node.dataset.block)
+  for(const [i,row] of Array.from(list.children).entries()){
+   row.querySelector('.moveUp').disabled=i===0
+   row.querySelector('.moveDown').disabled=i===layout.order.length-1
+  }
+  commit()
+ }
+ function controls(){
+  list.replaceChildren()
+  layout.order.forEach((k,i)=>{
+   const row=element('div','','layoutRow')
+   row.dataset.block=k
+   const handle=element('span','⠿','dragHome')
+   handle.setAttribute('aria-hidden','true')
+   const toggle=element('button',names[k],'showBlock')
+   toggle.setAttribute('aria-pressed',String(!layout.off.includes(k)))
+   toggle.onclick=()=>{
+    if(layout.off.includes(k))layout.off=layout.off.filter(x=>x!==k)
+    else layout.off.push(k)
+    toggle.setAttribute('aria-pressed',String(!layout.off.includes(k)))
+    commit()
+   }
+   row.append(handle,toggle)
+   for(const up of [true,false]){
+    const button=element('button',up?'↑':'↓',up?'moveUp':'moveDown')
+    button.setAttribute('aria-label',names[k]+(up?' nach oben':' nach unten'))
+    button.disabled=up?i===0:i===layout.order.length-1
+    button.onclick=()=>{
+     const other=up?row.previousElementSibling:row.nextElementSibling
+     if(!other)return
+     if(up)other.before(row)
+     else other.after(row)
+     reorder()
+     ;(button.disabled?toggle:button).focus({preventScroll:true})
+    }
+    row.append(button)
+   }
+   handle.onpointerdown=e=>{
+    if(!e.isPrimary||e.button!==0)return
+    list.setPointerCapture(e.pointerId)
+    row.classList.add('moving')
+    const original=[...list.children]
+    list.onpointermove=event=>{
+     if(event.pointerId!==e.pointerId)return
+     const y=event.clientY
+     const bounds=$('profile').getBoundingClientRect()
+     if(y<bounds.top+44)$('profile').scrollTop-=14
+     if(y>bounds.bottom-44)$('profile').scrollTop+=14
+     const before=Array.from(list.children).find(el=>{
+      const r=el.getBoundingClientRect()
+      return el!==row&&y<r.top+r.height/2
+     })
+     if(row.nextElementSibling!==(before||null))list.insertBefore(row,before||null)
+    }
+    list.onpointerup=list.onpointercancel=list.onlostpointercapture=event=>{
+     if(event.pointerId!==e.pointerId)return
+     list.onpointermove=list.onpointerup=list.onpointercancel=list.onlostpointercapture=null
+     row.classList.remove('moving')
+     if(event.type==='pointerup')reorder()
+     else list.replaceChildren(...original)
+    }
+   }
+   list.append(row)
+  })
+ }
+ $('fullMode').onclick=()=>{layout.compact=false;commit()}
+ $('compactMode').onclick=()=>{layout.compact=true;commit()}
+ $('showWeek').onchange=()=>{layout.week=$('showWeek').checked;commit()}
+ $('layoutReset').onclick=()=>{layout=defaults();controls();commit()}
+ $('editHome').onclick=()=>{
+  $('settings').click()
+  $('layoutSettings').open=true
+  $('layoutSettings').scrollIntoView({block:'start'})
+ }
+ display()
+ controls()
+}
+
 function openStart(){
  for(const id of ['quick','detailsBtn','clearDone','goNew'])$(id).hidden=!writer
  $('shopSiri').hidden=demo||!writer
@@ -882,6 +1009,8 @@ async function start(){
  $('login').hidden=true
  $('settings').hidden=false
  openStart()
+ const sessionId=demo?'demo':(await db.auth.getSession()).data.session?.user.id
+ setupDashboard(sessionId)
  $('hello').textContent='Hallo, '+user.name+(demo?' · Demo ohne Speicherung':'')
  $('who').textContent=user.name+' · '+(writer?'Planen':'Lesen')
  $('manage').hidden=!writer;$('push').hidden=demo;$('add').hidden=!writer;$('siri').hidden=demo||!writer
@@ -893,7 +1022,6 @@ async function start(){
   preparePush().catch(()=>{});db.channel('kalender').on('postgres_changes',{event:'*',schema:'public',table:'termine'},refresh).on('postgres_changes',{event:'*',schema:'public',table:'kalenderpersonen'},refresh).on('postgres_changes',{event:'*',schema:'public',table:'einkauf'},loadItems).on('postgres_changes',{event:'*',schema:'public',table:'aufgaben'},loadTasks).on('postgres_changes',{event:'*',schema:'public',table:'rezepte'},loadFood).on('postgres_changes',{event:'*',schema:'public',table:'essensplan'},loadFood).subscribe()
   document.addEventListener('visibilitychange',()=>{if(!document.hidden){refresh();loadItems();loadTasks();loadFood()}})
   setInterval(()=>{if(!document.hidden){refresh();loadItems();loadTasks();loadFood()}},60000)
-  const sessionId=(await db.auth.getSession()).data.session?.user.id
   db.auth.onAuthStateChange((event,session)=>{
    if(event==='SIGNED_OUT'||session?.user.id!==sessionId)location.reload()
   })
@@ -1502,9 +1630,9 @@ function initFinance(){
  refreshCashHome=async()=>{
   const token=++homeTicket
   $('cashPrivacy').textContent=figures.hidden?'Anzeigen':'Ausblenden'
-  if(figures.hidden){figures.replaceChildren();return}
+  if(figures.hidden||$('dash-finance').hidden){figures.replaceChildren();return}
   if(!figures.childElementCount)figures.append(element('p','Finanzen werden geladen …'))
-  const stale=()=>token!==homeTicket||view!=='start'||figures.hidden
+  const stale=()=>token!==homeTicket||view!=='start'||figures.hidden||$('dash-finance').hidden
   try{
    const source=await fetchRows(stale)
    if(!stale()&&source)homeFigures(source)

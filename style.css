@@ -363,3 +363,33 @@ button.moneyLine{width:100%;background:var(--paper);padding:14px;text-align:left
 #bonPanel #bonSum:empty{display:none}
 #bonSum{font-weight:600;color:var(--deep)}
 #bonAdd{width:100%}
+#editHome{width:100%;margin:18px 0 0;background:none;color:var(--brand);border:1px dashed var(--line)}
+#hiddenHome{margin-top:16px}
+#hiddenHome summary{padding:10px 0;color:var(--brand);font-weight:650;cursor:pointer}
+#hiddenLinks{display:flex;flex-wrap:wrap;gap:8px}
+#layoutMode{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;background:var(--bg);border-radius:16px}
+#profile #layoutMode button,#profile .layoutRow button{margin:0;padding:6px;min-width:0;background:transparent;color:var(--sub)}
+#profile #layoutMode [aria-pressed=true]{background:var(--accent);color:white}
+#profile #weekChoice{display:flex;gap:10px;align-items:center;color:var(--ink);min-height:44px}
+#profile #showWeek{accent-color:var(--accent);width:21px;height:21px;min-height:0;margin:0}
+#layoutList{display:grid;gap:6px}
+.layoutRow{display:grid;grid-template-columns:34px minmax(0,1fr) 42px 42px;align-items:center;padding:4px;border-radius:16px;background:var(--bg);border:1px solid var(--line)}
+.dragHome{touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;display:grid;place-items:center;min-height:46px;color:var(--sub);font-size:23px}
+.layoutRow.moving{border-color:var(--brand);background:var(--soft)}
+#profile .layoutRow .showBlock{display:flex;gap:7px;align-items:center;text-align:left;overflow-wrap:anywhere;line-height:1.2}
+.showBlock:before{content:'';flex:none;width:17px;height:17px;border-radius:6px;border:1px solid var(--sub);display:grid;place-items:center}
+#profile .layoutRow .showBlock[aria-pressed=true]{color:var(--ink)}
+.showBlock[aria-pressed=true]:before{content:'✓';background:var(--mint);color:var(--deep);border-color:var(--deep)}
+#profile .layoutRow button:not(.showBlock){font-size:20px;color:var(--brand)}
+.layoutRow button:disabled{opacity:.3}
+#profile #layoutStatus{margin:12px 0 0;font-size:13px}
+#start.compactHome #shortList,#start.compactHome #agenda>.card~.card,#start.compactHome #taskHome .taskRow~.taskRow,#start.compactHome #cashFigures .moneyLine,#start.compactHome #cashAdd,#start.compactHome #menuToday{display:none}
+#start.compactHome #foodLink{margin:8px 0;padding-block:8px}
+#start.compactHome .bar{margin-top:0}
+#start.compactHome .welcome h1{font-size:22px;margin-bottom:8px}
+#start.compactHome #cashHome{margin:8px 0;padding-block:4px 8px}
+#start.compactHome #cashFigures progress{margin-bottom:3px}
+#start.compactHome #agenda>.card~button{display:none}
+#start.compactHome #meter{margin-bottom:6px}
+@media(max-width:360px){.layoutRow{grid-template-columns:28px minmax(0,1fr) 36px 36px}#profile .layoutRow .showBlock{font-size:13px;padding:2px;gap:4px}}
+#agendaCount{display:none}#start.compactHome #agendaCount{display:inline}

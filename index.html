@@ -1,23 +1,32 @@
 <!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#392D8B"><meta name="apple-mobile-web-app-title" content="Familio"><link rel="apple-touch-icon" sizes="180x180" href="familio-180.png"><title>Familio · Familienplaner</title>
-<link rel="manifest" href="manifest.webmanifest?v=familio1"><link rel="icon" href="familio-192.png"><link rel="stylesheet" href="style.css?v=0911"><script type="module" src="app.js?v=0912"></script></head>
+<link rel="manifest" href="manifest.webmanifest?v=familio1"><link rel="icon" href="familio-192.png"><link rel="stylesheet" href="style.css?v=0913"><script type="module" src="app.js?v=0913"></script></head>
 <body><main><header><img src="familio-192.png" width="44" alt=""><b>Familio</b><button hidden id="settings">Einstellungen</button></header>
 <section id="login"><small>FAMILIENKALENDER</small><h1>Schön, dass du da bist.</h1><p>Termine, Aufgaben und Einkäufe für die ganze Familie.</p>
 <form id="auth"><label>E-Mail<input type="email" id="email" autocomplete="username" required></label><label>Passwort<input type="password" id="pass" autocomplete="current-password" required></label><button class="primary">Anmelden</button></form>
 <p id="info"></p><button id="demo">Mit Beispieldaten ansehen</button></section>
 <section hidden id="start">
  <div class="welcome"><small id="dayStamp"></small><h1 id="greet"></h1><div id="week"></div></div>
- <button id="foodLink"><em>🍽️</em><span>Essensplan<small id="menuToday">Was gibt es heute?</small></span>→</button>
- <section id="cashHome" class="panel" hidden aria-label="Haushaltskasse">
+<div id="dashBlocks">
+<div id="dash-meals" hidden> <button id="foodLink"><em>🍽️</em><span>Essensplan<small id="menuToday">Was gibt es heute?</small></span>→</button>
+</div>
+<div id="dash-finance" hidden> <section id="cashHome" class="panel" hidden aria-label="Haushaltskasse">
   <div class="cashHead"><button id="moneyLink" hidden>Finanzen →</button><button id="cashPrivacy" aria-controls="cashFigures">Ausblenden</button></div>
   <div id="cashFigures"><p>Finanzen werden geladen …</p></div>
   <button id="cashAdd">+ Buchung</button>
  </section>
- <div class="bar"><h2>Heute</h2><button id="openCal">Zum Kalender →</button></div>
+</div>
+<div id="dash-calendar" hidden> <div class="bar"><h2>Heute<span id="agendaCount"></span></h2><button id="openCal">Zum Kalender →</button></div>
  <div id="agenda"></div>
- <div class="bar"><h2>Aufgaben</h2><button id="taskLink"></button></div><div class="panel" id="taskHome"></div>
- <div class="bar"><h2>Einkaufsliste</h2><button id="openShop">Zur Liste →</button></div>
+</div>
+<div id="dash-tasks" hidden> <div class="bar"><h2>Aufgaben</h2><button id="taskLink"></button></div><div class="panel" id="taskHome"></div>
+</div>
+<div id="dash-shopping" hidden> <div class="bar"><h2>Einkaufsliste</h2><button id="openShop">Zur Liste →</button></div>
  <div class="panel basket"><div id="totals"></div><progress id="meter" aria-label="Einkaufsfortschritt"></progress><div id="shortList"></div></div>
+</div>
+</div>
+<details id="hiddenHome" hidden><summary id="hiddenCount"></summary><div id="hiddenLinks"></div></details>
+<button id="editHome">Startseite anpassen</button>
  <p id="note"></p>
 </section>
 <section id="money" hidden>
@@ -241,6 +250,14 @@
 <fieldset><legend>Kalenderfarbe</legend><div id="colors"></div></fieldset>
 <button class="primary" id="savePerson">Person hinzufügen</button><button type="button" id="resetPerson" hidden>Neue Person</button><button type="button" id="deletePerson" hidden>Profil entfernen</button></form></dialog>
 <dialog id="profile"><div class="row"><h2>Einstellungen</h2><button class="close">Schließen</button></div><p id="who"></p>
+<details id="layoutSettings"><summary>Startseite anpassen</summary>
+<div id="layoutMode"><button id="fullMode">Ausführlich</button><button id="compactMode">Kompakt</button></div>
+<label id="weekChoice"><input type="checkbox" id="showWeek"> Wochenleiste anzeigen</label>
+<p>Tippe auf einen Bereich, um ihn ein- oder auszublenden. Ziehe ihn am Griff oder nutze die Pfeile.</p>
+<div id="layoutList"></div>
+<p id="layoutStatus" role="status">Die Auswahl gilt für dein Profil auf diesem Gerät.</p>
+<button id="layoutReset">Standard wiederherstellen</button>
+</details>
 <section id="push"><h3>Erinnerungen</h3><p id="pushStatus" role="status"></p><button id="enable" class="primary" hidden>Auf diesem Gerät aktivieren</button><button id="disable" hidden>Deaktivieren</button></section>
 <details id="cookSiri"><summary>Siri · Familio Küche</summary>
 <p>Mit dem Küchen-Code kann Siri Mahlzeiten eintragen. Kopiere den Code, bevor du die Einstellungen schließt.</p>
