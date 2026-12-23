@@ -1,6 +1,6 @@
 <!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#f3f4f9" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#101116" media="(prefers-color-scheme:dark)"><meta name="apple-mobile-web-app-title" content="Familio"><link rel="apple-touch-icon" sizes="180x180" href="familio-180.png"><title>Familio · Familienplaner</title>
-<link rel="manifest" href="manifest.webmanifest?v=familio1"><link rel="icon" href="familio-192.png"><link rel="stylesheet" href="style.css?v=130"><script type="module" src="app.js?v=131"></script></head>
+<meta name="theme-color" content="#f4f5ff" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#10131a" media="(prefers-color-scheme:dark)"><meta name="apple-mobile-web-app-title" content="Familio"><link rel="apple-touch-icon" sizes="180x180" href="familio-180.png"><title>Familio · Familienplaner</title>
+<link rel="manifest" href="manifest.webmanifest?v=familio1"><link rel="icon" href="familio-192.png"><link rel="stylesheet" href="style.css?v=140"><script type="module" src="app.js?v=140"></script></head>
 <body><main><header><img src="familio-192.png" width="44" alt=""><b>Familio</b><button hidden id="settings"><svg aria-hidden="true" viewBox="0 0 24 24" class="symbol"><path d="M4 7H8M14 7H20M4 17H12M18 17H20M14 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0M18 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg>Einstellungen</button></header>
 <section id="login"><small>FAMILIENKALENDER</small><h1>Schön, dass du da bist.</h1><p>Termine, Aufgaben und Einkäufe für die ganze Familie.</p>
 <form id="auth"><label>E-Mail<input type="email" id="email" autocomplete="username" required></label><label>Passwort<input type="password" id="pass" autocomplete="current-password" required></label><button class="primary">Anmelden</button></form>
@@ -229,7 +229,7 @@
  <p id="shoppingState" role="status"></p><div id="groups"></div>
  <div id="bought"><div class="bar"><h2 id="doneTitle"></h2><button id="clearDone">Gekaufte löschen</button></div><div id="checked"></div></div>
 </section>
-<dialog id="newMenu"><div class="row"><h2>Neu hinzufügen</h2><button class="close">Schließen</button></div><button id="newEvent">Termin eintragen</button><button id="newTask">Aufgabe erstellen</button><button id="newMeal">Mahlzeit planen</button><button id="newMoney" hidden>Haushaltskasse</button><button id="newItem">Produkt hinzufügen</button></dialog>
+<dialog class="sheet" id="newMenu"><div class="row"><h2>Neu hinzufügen</h2><button class="close">Schließen</button></div><div class="tileGrid"><button id="newEvent"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10H21M8 3V7M16 3V7M8 15H11"/></svg>Termin</button><button id="newTask"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="18" rx="3"/><path d="M9 2H15V6H9ZM8 13L11 16L16 10"/></svg>Aufgabe</button><button id="newItem"><svg viewBox="0 0 24 24"><path d="M2 4H5L8 16H19L22 7H6"/><circle cx="10" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></svg>Produkt</button><button id="newMeal"><svg aria-hidden="true" class="symbol" viewBox="0 0 24 24"><path d="M4 3V9Q7 14 10 9V3M7 3V21M19 3Q13 7 15 14H19V3V21"/></svg>Mahlzeit</button><button id="newMoney" hidden><svg aria-hidden="true" class="symbol" viewBox="0 0 24 24"><path d="M3 6H21V21H3ZM20 11H15V15H20M4 6L17 2V6"/></svg>Buchung</button><button id="newDish"><svg aria-hidden="true" class="symbol" viewBox="0 0 24 24"><path d="M12 6Q6 3 2 5V20Q6 18 12 21Q18 18 22 20V5Q18 3 12 6V21"/></svg>Rezept</button></div></dialog>
 <dialog id="product"><form id="itemForm">
  <div class="row"><h2 id="itemHeading">Neues Produkt</h2><button type="button" class="close">Schließen</button></div>
  <label>Produkt<input required maxlength="90" id="productName" placeholder="z. B. Bananen"></label>
@@ -239,10 +239,12 @@
 <nav id="tabs" hidden aria-label="Navigation">
  <button id="goStart"><svg viewBox="0 0 24 24"><path d="M3 10 12 3 21 10V21H15V14H9V21H3Z"/></svg>Start</button>
  <button id="goCal"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10H21M8 3V7M16 3V7M8 15H11"/></svg>Kalender</button>
- <button id="goNew"><svg viewBox="0 0 24 24"><path d="M5 12H19M12 5V19"/></svg>Neu</button>
+ 
  <button id="goTasks"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="18" rx="3"/><path d="M9 2H15V6H9ZM8 13L11 16L16 10"/></svg>Aufgaben</button>
  <button id="goShop"><svg viewBox="0 0 24 24"><path d="M2 4H5L8 16H19L22 7H6"/><circle cx="10" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></svg>Einkauf</button>
-</nav>
+<button hidden id="goFood"><svg aria-hidden="true" class="symbol" viewBox="0 0 24 24"><path d="M4 3V9Q7 14 10 9V3M7 3V21M19 3Q13 7 15 14H19V3V21"/></svg>Essensplan</button><button hidden id="goRecipes"><svg aria-hidden="true" class="symbol" viewBox="0 0 24 24"><path d="M12 6Q6 3 2 5V20Q6 18 12 21Q18 18 22 20V5Q18 3 12 6V21"/></svg>Rezepte</button><button hidden id="goMoney"><svg aria-hidden="true" class="symbol" viewBox="0 0 24 24"><path d="M3 6H21V21H3ZM20 11H15V15H20M4 6L17 2V6"/></svg>Finanzen</button><button id="goMore"><svg aria-hidden="true" class="symbol" viewBox="0 0 24 24"><path d="M4 12h1m6 0h1m6 0h1"/></svg>Mehr</button><button id="goNew" aria-label="Neu hinzufügen"><svg viewBox="0 0 24 24"><path d="M5 12H19M12 5V19"/></svg></button></nav>
+<dialog id="moreMenu" class="sheet"><div class="row"><h2>Mehr</h2><button class="close">Schließen</button></div><div id="moreGrid" class="tileGrid"></div></dialog>
+<span id="contractIcon" hidden><svg aria-hidden="true" class="symbol" viewBox="0 0 24 24"><path d="M5 2H15L20 7V22H5ZM9 11H16M9 15H16M15 2V7H20"/></svg></span><span id="navIcon" hidden><svg aria-hidden="true" class="symbol" viewBox="0 0 24 24"><path d="M3 6H21M3 12H21M3 18H21"/></svg></span>
 <section hidden id="home"><small id="hello"></small><h1>Familienkalender</h1>
 <div class="familyLine"><div id="filters" aria-label="Termine filtern"></div><button id="manage" aria-label="Kalenderprofile verwalten">Familie</button></div>
 <div class="panel"><div class="row"><strong id="month"></strong><button id="today">Heute</button><button aria-label="Voriger Monat" id="prev">‹</button><button aria-label="Nächster Monat" id="next">›</button></div><div id="grid"></div></div>
@@ -263,7 +265,7 @@
 <label id="personName">Vorname<input id="first" autocomplete="off" maxlength="48" required></label>
 <fieldset><legend>Kalenderfarbe</legend><div id="colors"></div></fieldset>
 <button class="primary" id="savePerson">Person hinzufügen</button><button type="button" id="resetPerson" hidden>Neue Person</button><button type="button" id="deletePerson" hidden>Profil entfernen</button></form></dialog>
-<dialog id="profile"><div class="row"><h2>Einstellungen</h2><button class="close">Schließen</button></div><p id="who"></p><details id="releaseInfo"><summary>Familio · Version 1.3</summary><p>Unter „Startseite anpassen“ kannst du die Reihenfolge und Ansicht für dieses Gerät festlegen.</p><p>In den Finanzen findest du Verträge und Abos. Öffne eine wiederkehrende Fixkostenbuchung und ergänze den Anbieter, um sie dort aufzunehmen.</p><p>Orange markierte Fristen liegen höchstens 30 Tage in der Zukunft oder sind bereits verstrichen. Prüfe sie direkt in der App.</p></details>
+<dialog id="profile"><div class="row"><h2>Einstellungen</h2><button class="close">Schließen</button></div><p id="who"></p><details id="releaseInfo"><summary>Familio · Version 1.4</summary><p>Unter „Startseite anpassen“ kannst du die Reihenfolge und Ansicht für dieses Gerät festlegen.</p><p>In den Finanzen findest du Verträge und Abos. Öffne eine wiederkehrende Fixkostenbuchung und ergänze den Anbieter, um sie dort aufzunehmen.</p><p>Orange markierte Fristen liegen höchstens 30 Tage in der Zukunft oder sind bereits verstrichen. Prüfe sie direkt in der App.</p></details>
 <details id="backups" hidden><summary>Datensicherung &amp; Export</summary>
 <p>Enthält Kalender, Aufgaben, Einkauf, Rezepte, Essensplan, Konten, Umbuchungen und gemeinsame Buchungen einschließlich Verträgen und Bonartikeln. Ohne Fotos, Zugangsdaten und Geräteeinstellungen.</p>
 <p>Nur auf diesem Gerät. Die letzten sieben Stände bleiben auch nach dem Abmelden im Browser gespeichert. Beim Löschen der Websitedaten gehen sie verloren. Sichere die unverschlüsselte JSON-Datei an einem geschützten Ort.</p>
@@ -281,9 +283,10 @@
 <p id="restoreInfo" role="status" style="white-space:pre-line;margin-top:12px"></p>
 <button type="button" class="primary" id="restoreApply" hidden>Fehlende Einträge ergänzen</button>
 </details>
+<details id="navPrefs"><summary>Menüleiste anpassen</summary><p>Start und Mehr bleiben fest. Wählst du einen belegten Platz, tauschen die Bereiche ihre Position.</p><div id="navSlots"></div><button id="navDefault">Standard wiederherstellen</button><p role="status" id="navMsg"></p></details>
 <details id="layoutSettings"><summary>Startseite anpassen</summary>
 <div id="layoutMode"><button id="fullMode">Ausführlich</button><button id="compactMode">Kompakt</button></div>
-<label id="weekChoice"><input type="checkbox" id="showWeek"> Wochenleiste anzeigen</label>
+<label id="pairChoice"><input type="checkbox" id="pairCards"> Finanzen und Einkauf nebeneinander, wenn sie aufeinander folgen</label><label id="weekChoice"><input type="checkbox" id="showWeek"> Wochenleiste anzeigen</label>
 <p>Tippe auf einen Bereich, um ihn ein- oder auszublenden. Ziehe ihn am Griff oder nutze die Pfeile.</p>
 <div id="layoutList"></div>
 <p id="layoutStatus" role="status">Die Auswahl gilt für dein Profil auf diesem Gerät.</p>

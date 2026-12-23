@@ -457,3 +457,74 @@ dialog .close{color:var(--brand);border-radius:24px;flex-shrink:0}
 #profile #backupDelete{color:var(--warning);margin-bottom:12px}
 #backupChoice{min-width:0}
 #backups button:disabled{opacity:.55}
+
+/* Familio 1.4 */
+:root{--bg:#f4f5ff;--ink:#22203f;--sub:#595974;--accent:#5637b2;--brand:#5135aa;--soft:#e9e5ff;--mint:#c3f1e2;--deep:#11544b;--lilac:#d8ceff;--peach:#ffdfc3;--tile:#332554;--action:#fff;--line:#e6e5f4}
+@media(prefers-color-scheme:dark){
+ :root{--bg:#10131a;--paper:#20252f;--ink:#f7f8ff;--sub:#bbc1d2;--brand:#8befcc;--accent:#5144b8;--soft:#343653;--mint:#1f433e;--deep:#95f5d6;--lilac:#2c2d50;--peach:#44332c;--tile:#fff;--action:#102a25;--line:#343946;--glass:#20252ff5}
+}
+.welcome{background:none;color:var(--ink);box-shadow:none;padding:0;border-radius:0;margin:20px 0}
+.welcome:before{display:none}
+.welcome h1{max-width:100%;font-size:clamp(28px,7vw,34px);letter-spacing:-1px}
+.welcome small{color:var(--sub);text-transform:none;letter-spacing:0;font-size:14px;font-weight:500;max-width:100%}
+#week{gap:6px}
+#week button{color:var(--sub);background:var(--paper);border-radius:22px;font-weight:500}
+#week b{color:var(--ink)}
+#week button:first-child{background:var(--brand);color:var(--action)}#week button:first-child b{color:inherit}
+#week .planned:after{background:currentColor}
+#foodLink{background:var(--peach);color:var(--tile);border:0;margin:0;padding:16px}
+#foodLink small{color:inherit;opacity:.86}
+#foodLink em{background:#ffffff55;color:inherit}
+#dashBlocks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 12px}
+#dashBlocks>div{grid-column:1/-1;min-width:0}
+#dashBlocks .bar{margin:0 0 3px}
+#dashBlocks #cashHome{margin:0;background:var(--lilac);border:0}
+#cashHome #cashAdd{background:var(--paper);color:var(--brand)}
+#dashBlocks #cashHome .cashPeriod,#dashBlocks #cashHome p,#cashHome #cashPrivacy{color:var(--tile);opacity:.86}
+#dash-shopping .basket{background:var(--mint)!important;color:var(--deep);border:0}
+#dash-shopping #totals{color:inherit}
+#dash-shopping .itemName{color:inherit}
+@media(min-width:350px){
+ #dashBlocks.paired #dash-finance,#dashBlocks.paired #dash-shopping{grid-column:auto}
+ .paired #dash-shopping{background:var(--mint);border-radius:21px;padding:12px 14px;position:relative}
+ .paired #dash-shopping .bar h2{font-size:16px;letter-spacing:-.3px;color:var(--deep)}
+ .paired #dash-shopping .bar button{position:absolute;inset:0;width:100%;height:100%;display:block;font-size:0;background:none;text-align:right}
+ .paired #dash-shopping .bar button:after{content:'→';font-size:17px;color:var(--deep);position:absolute;right:13px;top:11px}
+ .paired #dash-shopping .basket{padding:9px 0 0;box-shadow:none}
+ .paired #shortList,.paired #cashHome .cashPeriod,.paired #cashHome .moneyLine,.paired #cashHome .cashMain>div:last-child,.paired #cashHome #cashAdd,.paired #cashHome progress,.paired #cashHome .cashAlert{display:none}
+ .paired #totals{font-size:14px;font-weight:600;line-height:1.55}
+ .paired #meter{margin:10px 0 0;accent-color:var(--deep)}
+ #dashBlocks.paired #cashHome{height:100%;padding:0 14px 12px}
+ .paired #cashHome #moneyLink{font-size:16px;white-space:nowrap}
+ .paired #cashPrivacy{font-size:0;width:32px;min-width:26px;display:grid;place-items:center}
+ .paired #cashPrivacy:before{content:'';width:16px;height:10px;border:1.7px solid currentColor;border-radius:75% 15%;transform:rotate(45deg);background:radial-gradient(circle,currentColor 0 2px,transparent 3px)}
+ .paired #cashHome:has(#cashFigures[hidden]) #cashPrivacy:after{content:'';position:absolute;width:22px;height:2px;transform:rotate(-45deg);background:currentColor}
+ .paired #cashHome .cashMain{color:var(--tile)}
+ .paired #cashHome .cashMain strong{font-size:clamp(16px,4.7vw,21px)}
+ .paired #cashHome #cashFigures p{margin:0;font-size:13px}
+}
+#tabs{--plus:56px;--space:calc(var(--plus) + 10px);width:min(96%,610px);padding:5px calc(var(--space) + 4px) calc(13px + env(safe-area-inset-bottom)) 4px}
+#tabs:not(:has(#goNew:not([hidden]))){--space:0px}
+#tabs:before{right:var(--space);border-radius:32px}
+#tabs button{position:relative;font-size:clamp(9px,2.55vw,12px);min-height:51px;justify-content:center;letter-spacing:-.25px}
+#tabs #goNew{position:absolute;right:0;top:3px;width:var(--plus);height:var(--plus);border-radius:50%;background:var(--brand);color:var(--action);box-shadow:0 5px 15px #1c14552b;padding:0}
+#tabs #goNew svg{background:none;margin:0;box-shadow:none;padding:0;width:28px;height:28px}
+#tabs button[data-count]:not([data-count=""]):after{content:attr(data-count);position:absolute;top:0;right:5%;font-size:10px;line-height:16px;min-width:16px;border-radius:14px;padding:0 2px;background:#b92d54;color:white}
+#tabs #goFood{font-size:clamp(8px,2.25vw,11px)}
+@media(max-width:370px){#tabs{--plus:48px;--space:54px}#tabs #goNew{top:6px}#tabs button{font-size:8.5px}#tabs #goFood{font-size:8px}}
+dialog.sheet{margin:auto auto calc(10px + env(safe-area-inset-bottom));width:min(96%,500px);border:0;padding:16px}
+.sheet:before{content:'';display:block;margin:0 auto 6px;width:40px;height:4px;background:var(--sub);opacity:.4;border-radius:4px}
+.tileGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tileGrid button{min-width:0;text-align:left;background:var(--lilac);color:var(--tile);padding:14px;display:flex;align-items:center;gap:8px;min-height:62px;overflow-wrap:anywhere}
+.tileGrid button:nth-child(3n+2){background:var(--mint);color:var(--deep)}
+.tileGrid button:nth-child(3n){background:var(--peach)}
+.tileGrid svg{width:21px;height:21px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+@media(max-width:390px){.tileGrid button{padding:10px;gap:6px;font-size:13px}}
+@media(max-width:350px){.tileGrid button{flex-direction:column;justify-content:center}}
+#profile #navMsg{margin-top:12px}
+#contracts{scroll-margin-top:16px}
+#tabs #goNew svg{color:inherit}
+#profile #pairChoice{display:flex;align-items:center;gap:10px;color:var(--ink)}
+#profile #pairCards{width:21px;height:21px;min-height:0;margin:0;flex:none}
+@media(min-width:350px){.paired #dash-shopping .bar h2{font-size:clamp(14px,4vw,16px)}.paired #cashHome #cashPrivacy{position:relative}.paired #cashHome .cashMain.deficit{color:#932034}}
+@media(min-width:350px) and (prefers-color-scheme:dark){.paired #cashHome .cashMain.deficit{color:#ffa994}}

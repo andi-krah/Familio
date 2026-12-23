@@ -8,7 +8,7 @@ const fmt=(date,options)=>new Intl.DateTimeFormat('de-DE',{...options,timeZone:'
 const iso=d=>d.toISOString().slice(0,10)
 const shift=(day,n)=>iso(new Date(Date.parse(day)+n*86400000))
 const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin'}).format(new Date())
-let selected=today(), events=[], demo=false,user,editId,editRev,writer,seq=0
+let selected=today(), events=[], demo=false,user,editId,writer,seq=0
 function element(tag,text,cls=''){
  const e=document.createElement(tag);e.className=cls;e.textContent=text;return e
 }
@@ -150,7 +150,7 @@ function initFood(){
   const now=meals.filter(m=>m.tag===today()).sort((a,b)=>slots.indexOf(a.mahlzeit)-slots.indexOf(b.mahlzeit))
   $('menuToday').textContent=now.map(m=>dish(m)?.titel||m.titel).join(' · ')||'Was gibt es heute?'
   $('weekView').hidden=book;$('book').hidden=!book
-  $('recipeTab').className=book?'chosen':'';$('weekTab').className=book?'':'chosen'
+  $('recipeTab').className=book?'chosen':'';markNav();$('weekTab').className=book?'':'chosen'
   $('spanWeek').textContent=short(start)+' – '+short(shift(start,6))
   const todo=these.filter(m=>m.rezept&&!m.uebertragen&&dish(m))
   $('toShop').hidden=!writer;$('toShop').disabled=!ready||!todo.length
@@ -500,6 +500,7 @@ function navigate(page){
   if(page===id)$(btn).setAttribute('aria-current','page')
   else $(btn).removeAttribute('aria-current')
  }
+ markNav()
  window.scrollTo(0,0)
 }
 function jump(d){
@@ -537,6 +538,7 @@ function drawTasks(){
  const pri={Hoch:0,Normal:1,Niedrig:2}
  const sorted=tasks.slice().sort((a,b)=>dueKey(a).localeCompare(dueKey(b))||pri[a.prioritaet]-pri[b.prioritaet]||a.titel.localeCompare(b.titel,'de'))
  const open=sorted.filter(t=>!t.erledigt)
+ navCount('goTasks',taskError?0:open.length)
  taskOptions($('taskFilter'),$('taskFilter').value)
  const chosen=sorted.filter(t=>!$('taskFilter').value||t.person===$('taskFilter').value)
  const pending=chosen.filter(t=>!t.erledigt)
@@ -701,6 +703,7 @@ function itemRow(x){
 }
 function drawItems(){
  const open=items.filter(x=>!x.erledigt),done=items.filter(x=>x.erledigt)
+ navCount('goShop',shopError?0:open.length)
  $('totals').textContent=shopError?'Liste nicht aktuell':open.length+' offen · '+done.length+' gekauft'
  $('meter').max=items.length||1;$('meter').value=done.length
  $('shortList').replaceChildren(...open.slice(0,3).map(itemRow))
@@ -802,7 +805,7 @@ function setupDashboard(account){
  const names={meals:'Essensplan',finance:'Finanzen',calendar:'Heute',tasks:'Aufgaben',shopping:'Einkaufsliste'}
  const keys=Object.keys(names).filter(k=>writer||k!=='finance')
  const storage=account?'familio-home-v1:'+url+':'+account:null
- const defaults=()=>({order:keys.slice(),off:[],compact:false,week:true})
+ const defaults=()=>({order:['finance','shopping','meals','tasks','calendar'].filter(x=>keys.includes(x)),off:[],compact:false,week:true,pair:true})
  let layout=defaults()
  try{
   const v=storage&&JSON.parse(localStorage.getItem(storage))
@@ -810,7 +813,7 @@ function setupDashboard(account){
    layout.order=[...new Set([...v.order.filter(k=>keys.includes(k)),...keys])]
    layout.off=keys.filter(k=>v.off.includes(k))
    layout.compact=v.compact===true
-   layout.week=v.week!==false
+   layout.week=v.week!==false;layout.pair=v.pair===true
   }
  }catch{}
  const group=k=>$('dash-'+k)
@@ -820,6 +823,7 @@ function setupDashboard(account){
   $('start').classList.toggle('compactHome',layout.compact)
   $('week').hidden=!layout.week
   $('showWeek').checked=layout.week
+  $('pairChoice').hidden=!writer; $('pairCards').checked=layout.pair
   for(const [id,value] of [['compactMode',true],['fullMode',false]])$(id).setAttribute('aria-pressed',String(layout.compact===value))
   $('hiddenLinks').replaceChildren()
   for(const k of layout.order){
@@ -832,6 +836,8 @@ function setupDashboard(account){
     $('hiddenLinks').append(link)
    }
   }
+  const shown=layout.order.filter(k=>!layout.off.includes(k))
+  $('dashBlocks').classList.toggle('paired',layout.pair&&shown.includes('finance')&&shown.includes('shopping')&&Math.abs(shown.indexOf('finance')-shown.indexOf('shopping'))===1)
   $('hiddenHome').hidden=!layout.off.length
   $('hiddenCount').textContent='Weitere Bereiche ('+layout.off.length+')'
  }
@@ -914,6 +920,7 @@ function setupDashboard(account){
  $('fullMode').onclick=()=>{layout.compact=false;commit()}
  $('compactMode').onclick=()=>{layout.compact=true;commit()}
  $('showWeek').onchange=()=>{layout.week=$('showWeek').checked;commit()}
+ $('pairCards').onchange=()=>{layout.pair=$('pairCards').checked;commit()}
  $('layoutReset').onclick=()=>{layout=defaults();controls();commit()}
  $('editHome').onclick=()=>{
   $('settings').click()
@@ -1011,6 +1018,7 @@ async function start(){
  openStart()
  const sessionId=demo?'demo':(await db.auth.getSession()).data.session?.user.id
  setupDashboard(sessionId)
+ setupNav(sessionId)
  if(writer&&!demo&&sessionId)setupBackups(sessionId)
  $('hello').textContent='Hallo, '+user.name+(demo?' · Demo ohne Speicherung':'')
  $('who').textContent=user.name+' · '+(writer?'Planen':'Lesen')
@@ -1072,7 +1080,7 @@ for(const id of ['generate','revoke'])$(id).onclick=async()=>{
 document.querySelectorAll('.close').forEach(b=>b.onclick=()=>b.closest('dialog').close())
 $('repeat').onchange=()=>{$('number').hidden=$('count').disabled=!Number($('repeat').value)}
 function editor(item){
- editId=item?.id;editRev=item?.revision;$('event').reset()
+ editId=item?.id;$('event').reset()
  $('heading').textContent=item?'Bearbeiten':'Neuer Termin'
  $('title').value=item?.titel||'';$('day').value=item?.tag||selected;$('time').value=item?.zeit.slice(0,5)||'12:00'
  $('place').value=item?.ort||'';$('eventKind').value=item?.art||'Familie'
@@ -1082,11 +1090,6 @@ function editor(item){
  $('series').hidden=!!item;$('remove').hidden=!item;$('repeat').onchange();$('edit').showModal()
 }
 $('add').onclick=()=>editor()
-async function termError(e){
- if(e.code!=='PGRST116')return error(e)
- await refresh()
- alert('Dieser Termin wurde inzwischen geändert oder gelöscht. Deine Aktion wurde nicht gespeichert. Bitte schließe das Fenster und öffne den Termin neu.')
-}
 $('event').onsubmit=async e=>{
  e.preventDefault()
  const data={person:$('person').value||null,vorlauf:$('lead').value===''?null:Number($('lead').value),titel:$('title').value.trim(),tag:$('day').value,zeit:$('time').value,ort:$('place').value.trim(),art:$('eventKind').value}
@@ -1096,18 +1099,18 @@ $('event').onsubmit=async e=>{
  e.submitter.disabled=true
  try{
   if(demo){events=events.filter(x=>x.id!==editId);events.push(...rows.map(r=>({...r,id:crypto.randomUUID()})))}
-  else if(editId)check(await db.from('termine').update(data).eq('id',editId).eq('revision',editRev).select().single())
+  else if(editId)check(await db.from('termine').update(data).eq('id',editId).select().single())
   else check(await db.from('termine').insert(rows))
   $('edit').close();if(filter&&data.person&&filter!==data.person)filter='';selected=data.tag;await refresh()
- }catch(err){await termError(err)}finally{e.submitter.disabled=false}
+ }catch(err){error(err)}finally{e.submitter.disabled=false}
 }
 $('remove').onclick=async()=>{
  if(!confirm('Diesen einzelnen Termin löschen?'))return
  try{
   if(demo)events=events.filter(x=>x.id!==editId)
-  else check(await db.from('termine').delete().eq('id',editId).eq('revision',editRev).select().single())
+  else check(await db.from('termine').delete().eq('id',editId).select().single())
   $('edit').close();await refresh()
- }catch(e){await termError(e)}
+ }catch(e){error(e)}
 }
 if(!db){$('auth').hidden=true;$('info').textContent='Zum Verbinden bitte config.js ausfüllen. Die Demo funktioniert sofort.'}
 else try{if(check(await db.auth.getSession()).session)await start()}catch(e){$('info').textContent=e.message}
@@ -1987,7 +1990,7 @@ function initFinance(){
   $('accessNote').textContent='Prüfe die erkannten Angaben und ergänze leere Felder. Speichern übernimmt die Ausgabe in die gemeinsame Haushaltskasse.'
  })
  $('moneyLink').hidden=$('newMoney').hidden=false
- $('moneyLink').onclick=()=>{month=monthOf(today());navigate('money');load()}
+ $('moneyLink').onclick=()=>{month=monthOf(today());navigate('money');return load()}
  $('cashAdd').onclick=$('newMoney').onclick=async()=>{
   if($('newMenu').open)$('newMenu').close()
   month=monthOf(today())
@@ -2326,4 +2329,79 @@ function setupBackups(uid){
  document.addEventListener('visibilitychange',daily)
  setInterval(daily,3600000)
  daily()
+}
+
+function navCount(id,n){
+ const b=$(id)
+ b.dataset.count=n?String(Math.min(n,99))+(n>99?'+':''):''
+ b.setAttribute('aria-label',b.textContent.trim()+(n?', '+n+' offen':''))
+}
+function markNav(){
+ const key={start:'goStart',home:'goCal',tasks:'goTasks',shop:'goShop',food:$('recipeTab').classList.contains('chosen')?'goRecipes':'goFood',money:'goMoney'}[view]
+ for(const b of $('tabs').children)b.removeAttribute('aria-current')
+ if(key)$($(key).hidden?'goMore':key).setAttribute('aria-current','page')
+}
+function setupNav(uid){
+ const key='familio-nav-v1:'+url+':'+uid
+ const defaults=['goCal','goTasks','goShop']
+ const ids=[...defaults,'goFood','goRecipes',...(writer?['goMoney']:[])]
+ let active=defaults.slice()
+ try{
+  const saved=JSON.parse(localStorage.getItem(key))
+  if(Array.isArray(saved))active=[...new Set([...saved.filter(x=>ids.includes(x)),...defaults])].slice(0,3)
+ }catch{}
+ $('goFood').onclick=()=>$('foodLink').click()
+ $('goRecipes').onclick=()=>{$('foodLink').click();$('recipeTab').click()}
+ $('goMoney').onclick=()=>$('moneyLink').click()
+ $('goMore').onclick=()=>$('moreMenu').showModal()
+ $('newDish').onclick=()=>{$('newMenu').close();$('goRecipes').click();$('addRecipe').click()}
+ function renderNav(){
+  for(const id of [...ids,'goMoney'])$(id).hidden=!active.includes(id)
+  $('goMore').before(...active.map($))
+  markNav()
+  const menu=$('moreGrid')
+  menu.replaceChildren()
+  function tile(id,label,action){
+   const b=element('button','')
+   b.append($(id).querySelector('svg').cloneNode(true),label)
+   b.onclick=()=>{$('moreMenu').close();action()}
+   menu.append(b)
+  }
+  for(const id of ids)if(!active.includes(id))tile(id,$(id).textContent,()=>$(id).click())
+  if(writer)tile('contractIcon','Verträge',async()=>{
+   await $('moneyLink').onclick()
+   if(view==='money'&&!$('moneyContent').hidden&&!$('contracts').hidden){
+    $('contracts').open=true
+    $('contracts').scrollIntoView({block:'start'})
+   }
+  })
+  tile('settings','Einstellungen',()=>$('settings').click())
+  tile('navIcon','Leiste ändern',()=>{
+   $('settings').click()
+   $('navPrefs').open=true
+   $('profile').scrollTop=0
+  })
+  const slots=$('navSlots')
+  slots.replaceChildren()
+  active.forEach((value,i)=>{
+   const label=element('label','Platz '+(i+1)),select=document.createElement('select')
+   for(const id of ids)select.add(new Option($(id).textContent,id))
+   select.value=value
+   select.onchange=()=>{
+    const j=active.indexOf(select.value)
+    if(j>=0)active[j]=value
+    active[i]=select.value
+    saveNav()
+    slots.querySelectorAll('select')[i].focus()
+   }
+   label.append(select);slots.append(label)
+  })
+ }
+ function saveNav(){
+  renderNav()
+  try{localStorage.setItem(key,JSON.stringify(active));$('navMsg').textContent='Auf diesem Gerät gespeichert.'}
+  catch{$('navMsg').textContent='Nur für diese Sitzung geändert.'}
+ }
+ $('navDefault').onclick=()=>{active=defaults.slice();saveNav()}
+ renderNav()
 }
