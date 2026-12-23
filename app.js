@@ -1068,6 +1068,7 @@ async function start(){
  $('hello').textContent='Hallo, '+user.name+(demo?' · Demo ohne Speicherung':'')
  $('who').textContent=user.name+' · '+(writer?'Planen':'Lesen')
  $('manage').hidden=!writer;$('push').hidden=demo;$('add').hidden=!writer;$('siri').hidden=demo||!writer
+ $('calAbo').hidden=demo
  if(demo){
   people=['Alex','Sam','Mia'].map((name,i)=>({name,id:String(i+1),farbe:palette[i][0]}))
   events=['Gemeinsam frühstücken','Training','Abholen','Spieleabend'].map((titel,i)=>({titel,person:[null,'1','3','2'][i],vorlauf:30,tag:shift(today(),[0,0,2,4][i]),zeit:['09:30','16:00','13:00','18:30'][i],art:['Familie','Freizeit','Betreuung','Familie'][i],id:String(i),ort:''}))
@@ -1114,7 +1115,16 @@ $('settings').onclick=()=>{
  $('state').textContent=user.aktiv?'Siri-Zugang aktiv.':'Noch kein Siri-Zugang.'
  $('profile').showModal();if(!demo)pushState()
 }
-$('profile').onclose=()=>{$('cookCode').value='';clearTaskCode();forgetCode();$('token').value='';$('secret').hidden=true}
+$('profile').onclose=()=>{$('aboUrl').value='';$('aboBox').hidden=true;$('cookCode').value='';clearTaskCode();forgetCode();$('token').value='';$('secret').hidden=true}
+for(const id of ['aboNew','aboOff'])$(id).onclick=async()=>{
+ if(!confirm('Ein bisheriger Abo-Link wird ungültig. Fortfahren?'))return
+ try{
+  const code=check(await db.rpc('kalender_abo',{aktivieren:id==='aboNew'}))
+  $('aboBox').hidden=!code
+  $('aboUrl').value=code?url+'/functions/v1/kalender?code='+code:''
+  if(!code)alert('Abo-Link widerrufen.')
+ }catch(e){error(e)}
+}
 for(const id of ['generate','revoke'])$(id).onclick=async()=>{
  if(!confirm('Der bisherige Siri-Code verliert seine Gültigkeit. Fortfahren?'))return
  try{
