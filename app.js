@@ -1011,6 +1011,7 @@ async function start(){
  openStart()
  const sessionId=demo?'demo':(await db.auth.getSession()).data.session?.user.id
  setupDashboard(sessionId)
+ if(writer&&!demo&&sessionId)setupBackups(sessionId)
  $('hello').textContent='Hallo, '+user.name+(demo?' · Demo ohne Speicherung':'')
  $('who').textContent=user.name+' · '+(writer?'Planen':'Lesen')
  $('manage').hidden=!writer;$('push').hidden=demo;$('add').hidden=!writer;$('siri').hidden=demo||!writer
@@ -2133,4 +2134,128 @@ function setupReceipt(review){
    }
   }
  }
+}
+
+function setupBackups(uid){
+ const scope='familio-backup-v1:'+url+':'+uid
+ const auto=$('backupAuto'),now=$('backupNow'),choice=$('backupChoice'),download=$('backupExport'),clear=$('backupDelete'),status=$('backupStatus')
+ $('backups').hidden=false
+ let busy=false,store
+ const sources={
+  kalenderpersonen:'*',termine:'*',aufgaben:'*',einkauf:'*',
+  rezepte:'id,titel,portionen,einheit,zutaten,anleitung,revision',essensplan:'*',
+  familio_konten:'*',familio_umbuchungen:'*',
+  finanzen:'id,gemeinsam,art,titel,kategorie,cent,tag,intervall,ende,revision,pausen,konto_id,bon_artikel'
+ }
+ async function verify(){
+  if((await db.auth.getSession()).data.session?.user.id!==uid||check(await db.rpc('mein_profil'))?.rolle!=='planen')throw Error('Profil')
+ }
+ function transaction(mode,action){
+  return new Promise((resolve,reject)=>{
+   const tx=store.transaction('copies',mode)
+   tx.onabort=()=>reject(tx.error)
+   const result=action(tx.objectStore('copies'))
+   tx.oncomplete=()=>resolve(result?.result)
+  })
+ }
+ async function list(){
+  const keys=await transaction('readonly',s=>s.getAllKeys())
+  choice.replaceChildren(...keys.reverse().map(k=>new Option(new Date(k).toLocaleString('de-DE',{timeZone:'Europe/Berlin'}),k)))
+  if(!keys.length)choice.add(new Option('Noch keine Sicherung',''))
+ }
+ async function run(task){
+  if(busy)return
+  busy=true
+  for(const el of [auto,now,download,clear,choice])el.disabled=true
+  try{
+   if(!store){
+    store=await new Promise((resolve,reject)=>{
+     const req=indexedDB.open(scope,1)
+     req.onupgradeneeded=()=>req.result.createObjectStore('copies')
+     req.onsuccess=()=>resolve(req.result)
+     req.onerror=()=>reject(req.error)
+    })
+    await list()
+   }
+   await task()
+  }catch{
+   status.textContent='Vorgang fehlgeschlagen. Prüfe Verbindung, Freigabe und Gerätespeicher und versuche es erneut.'
+  }finally{
+   busy=false
+   auto.disabled=now.disabled=false
+   choice.disabled=download.disabled=clear.disabled=!choice.value
+  }
+ }
+ async function save(){
+  status.textContent='Sicherung läuft …'
+  await verify()
+  const data={}
+  for(const [table,fields] of Object.entries(sources)){
+   let cols=table==='finanzen'?fields+',vertragspartner,kundennummer,kuendigen_bis':fields
+   const rows=data[table]=[]
+   for(;;){
+    let q=db.from(table).select(cols)
+    if(table==='finanzen')q=q.eq('gemeinsam',true)
+    const result=await q.order('id').range(rows.length,rows.length+499)
+    if(table==='finanzen'&&cols!==fields&&!rows.length&&result.error?.code==='42703'&&/vertragspartner/.test(result.error.message)){
+     cols=fields
+     continue
+    }
+    const page=check(result)
+    rows.push(...page)
+    if(page.length<500)break
+   }
+  }
+  await verify()
+  const stamp=new Date().toISOString()
+  const snapshot={format:'Familio-1.2',created:stamp,data}
+  await transaction('readwrite',s=>{
+   s.put(snapshot,stamp)
+   const keys=s.getAllKeys()
+   keys.onsuccess=()=>keys.result.slice(0,-7).forEach(k=>s.delete(k))
+  })
+  await list()
+  status.textContent='Gesichert · '+Object.values(data).reduce((n,a)=>n+a.length,0)+' Einträge'
+ }
+ function daily(){
+  if(document.hidden||!auto.checked||busy)return
+  run(async()=>{
+   await list()
+   if(!choice.value||new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin'}).format(new Date(choice.value))!==today())await save()
+  })
+ }
+ now.onclick=()=>run(save)
+ download.onclick=()=>run(async()=>{
+  await verify()
+  const copy=await transaction('readonly',s=>s.get(choice.value))
+  if(!copy)throw Error('Stand fehlt')
+  const link=document.createElement('a')
+  link.download='Familio-'+copy.created.replace(/:/g,'-')+'.json'
+  link.href=URL.createObjectURL(new Blob([JSON.stringify(copy,null,2)],{type:'application/json'}))
+  document.body.append(link)
+  link.click()
+  link.remove()
+  setTimeout(()=>URL.revokeObjectURL(link.href),60000)
+  status.textContent='Download angefordert. Prüfe die Datei in deinen Downloads.'
+ })
+ clear.onclick=()=>{
+  if(confirm('Alle lokalen Sicherungen dieses Profils auf diesem Gerät löschen und die Automatik ausschalten? Die Daten in Familio bleiben erhalten.'))run(async()=>{
+   localStorage.removeItem(scope)
+   auto.checked=false
+   await transaction('readwrite',s=>s.clear())
+   await list()
+   status.textContent='Lokale Sicherungen gelöscht.'
+  })
+ }
+ auto.onchange=()=>{
+  try{localStorage.setItem(scope,auto.checked?'1':'0')}
+  catch{auto.checked=!auto.checked;status.textContent='Einstellung konnte nicht gespeichert werden.';return}
+  status.textContent=auto.checked?'Automatik aktiviert.':'Automatik ausgeschaltet.'
+  daily()
+ }
+ try{auto.checked=localStorage.getItem(scope)==='1'}catch{}
+ $('backups').ontoggle=()=>{if($('backups').open)run(list)}
+ document.addEventListener('visibilitychange',daily)
+ setInterval(daily,3600000)
+ daily()
 }
