@@ -1,6 +1,6 @@
 <!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f4f5ff" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#10131a" media="(prefers-color-scheme:dark)"><meta name="apple-mobile-web-app-title" content="Familio"><link rel="apple-touch-icon" sizes="180x180" href="familio-180.png"><title>Familio · Familienplaner</title>
-<link rel="manifest" href="manifest.webmanifest?v=familio1"><link rel="icon" href="familio-192.png"><link rel="stylesheet" href="style.css?v=140"><script type="module" src="app.js?v=148"></script></head>
+<link rel="manifest" href="manifest.webmanifest?v=150"><link rel="icon" href="familio-192.png"><link rel="stylesheet" href="style.css?v=140"><script src="de.js?v=150"></script><script src="uk.js?v=150"></script><script type="module" src="app.js?v=150"></script></head>
 <body><main><header><img src="familio-192.png" width="44" alt=""><b>Familio</b><button hidden id="settings"><svg aria-hidden="true" viewBox="0 0 24 24" class="symbol"><path d="M4 7H8M14 7H20M4 17H12M18 17H20M14 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0M18 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg>Einstellungen</button></header>
 <section id="login"><small>FAMILIENKALENDER</small><h1>Schön, dass du da bist.</h1><p>Termine, Aufgaben und Einkäufe für die ganze Familie.</p>
 <form id="auth"><label>E-Mail<input type="email" id="email" autocomplete="username" required></label><label>Passwort<input type="password" id="pass" autocomplete="current-password" required></label><button class="primary">Anmelden</button></form>
@@ -83,7 +83,7 @@
 <form id="bankForm">
 <div id="bankFields">
 <label>Kontoname<input id="bankName" maxlength="50" placeholder="z. B. Familienkonto"></label>
-<label>Kontoart<select id="bankKind"><option>Girokonto</option><option>Bargeld</option><option>Sparkonto</option></select></label>
+<label>Kontoart<select id="bankKind"><option value="Girokonto">Girokonto</option><option value="Bargeld">Bargeld</option><option value="Sparkonto">Sparkonto</option></select></label>
 <p>Trage den Stand zu Beginn des Starttags ein. Zugeordnete Buchungen zählen ab diesem Tag. Das Startdatum bleibt nach dem Speichern fest.</p>
 </div>
 <div id="moveFields">
@@ -104,7 +104,7 @@
 <p hidden id="voiceReview"></p>
 <form id="moneyForm">
 <p id="accessNote">Alle mit der Rolle „Planen“ können diesen Eintrag sehen und bearbeiten.</p>
-<label>Art<select id="kind"><option>Ausgabe</option><option>Einnahme</option><option>Fixkosten</option><option>Rücklage</option><option>Budget</option><option>Sparziel</option></select></label>
+<label>Art<select id="kind"><option value="Ausgabe">Ausgabe</option><option value="Einnahme">Einnahme</option><option value="Fixkosten">Fixkosten</option><option value="Rücklage">Rücklage</option><option value="Budget">Budget</option><option value="Sparziel">Sparziel</option></select></label>
 <p id="kindHint"></p>
 <label id="kontoLabel">Konto<select id="entryAccount"></select><small>Nur Buchungen ab Kontostart zählen zum Kontostand. Bei Serien gilt die Auswahl für alle Termine.</small></label>
 <label>Bezeichnung<input id="moneyTitle" maxlength="80" required placeholder="z. B. Wocheneinkauf"></label>
@@ -216,7 +216,7 @@
 <div class="row"><h2 id="taskHeading">Neue Aufgabe</h2><button class="close" type="button">Schließen</button></div>
 <label>Was ist zu tun?<input id="taskTitle" maxlength="120" required placeholder="z. B. Mülltonne rausstellen"></label>
 <label>Für wen?<select id="taskPerson"></select></label>
-<label>Priorität<select id="taskPriority"><option>Normal</option><option>Hoch</option><option>Niedrig</option></select></label>
+<label>Priorität<select id="taskPriority"><option value="Normal">Normal</option><option value="Hoch">Hoch</option><option value="Niedrig">Niedrig</option></select></label>
 <div class="row"><label>Fällig am<input type="date" min="2000-01-01" max="2100-12-31" id="taskDate"></label><label>Um (Berlin)<input type="time" id="taskTime"></label></div>
 <label>Erinnerung für alle angemeldeten Geräte<select id="taskLead"><option value="">Keine</option><option value="0">Zur Fälligkeit</option><option value="5">5 Minuten vorher</option><option value="15">15 Minuten vorher</option><option value="30">30 Minuten vorher</option><option value="60">Eine Stunde vorher</option><option value="1440">Einen Tag vorher</option></select></label>
 <div id="taskSeries"><label>Wiederholung<select id="taskRepeat"><option value="0">Einmalig</option><option value="1">Täglich</option><option value="7">Wöchentlich</option><option value="14">Alle zwei Wochen</option></select></label>
@@ -257,7 +257,7 @@
 <label>Bis (optional, für mehrere Tage)<input type="date" id="until" max="2100-12-31"></label>
 <label><input type="checkbox" id="allDay" style="width:auto;margin-right:8px">Ganztägig (Erinnerung zählt ab 9 Uhr)</label>
 <label>Ort<input id="place" maxlength="120"></label>
-<label>Kategorie<select id="eventKind"><option>Familie</option><option>Betreuung</option><option>Schule</option><option>Freizeit</option><option>Sonstiges</option></select></label>
+<label>Kategorie<select id="eventKind"><option value="Familie">Familie</option><option value="Betreuung">Betreuung</option><option value="Schule">Schule</option><option value="Freizeit">Freizeit</option><option value="Sonstiges">Sonstiges</option></select></label>
 <label>Für wen?<select id="person"></select></label>
 <label>Erinnerung für angemeldete Geräte<select id="lead"><option value="">Keine</option><option value="0">Zum Beginn</option><option value="5">5 Minuten vorher</option><option value="10">10 Minuten vorher</option><option value="15">15 Minuten vorher</option><option value="30">30 Minuten vorher</option><option value="60">1 Stunde vorher</option><option value="120">2 Stunden vorher</option><option value="1440">24 Stunden vorher</option></select></label>
 <div id="series"><label>Wiederholung<select id="repeat"><option value="0">Einmalig</option><option value="7">Wöchentlich</option><option value="14">Alle zwei Wochen</option><option value="month">Monatlich</option><option value="year">Jährlich (z. B. Geburtstag)</option></select></label><label hidden id="number">Anzahl inkl. erstem Termin<input type="number" id="count" min="2" max="52" value="4"></label></div>
@@ -268,7 +268,10 @@
 <label id="personName">Vorname<input id="first" autocomplete="off" maxlength="48" required></label>
 <fieldset><legend>Kalenderfarbe</legend><div id="colors"></div></fieldset>
 <button class="primary" id="savePerson">Person hinzufügen</button><button type="button" id="resetPerson" hidden>Neue Person</button><button type="button" id="deletePerson" hidden>Profil entfernen</button></form></dialog>
-<dialog id="profile"><div class="row"><h2>Einstellungen</h2><button class="close">Schließen</button></div><p id="who"></p><details id="releaseInfo"><summary>Familio · Version 1.4</summary><p>Unter „Startseite anpassen“ kannst du die Reihenfolge und Ansicht für dieses Gerät festlegen.</p><p>In den Finanzen findest du Verträge und Abos. Öffne eine wiederkehrende Fixkostenbuchung und ergänze den Anbieter, um sie dort aufzunehmen.</p><p>Orange markierte Fristen liegen höchstens 30 Tage in der Zukunft oder sind bereits verstrichen. Prüfe sie direkt in der App.</p></details>
+<dialog id="profile"><div class="row"><h2>Einstellungen</h2><button class="close">Schließen</button></div><p id="who"></p><details id="languageSettings"><summary>Sprache &amp; Region</summary>
+<label>Sprache<select id="language"><option lang="de" value="de">Deutsch</option><option lang="uk" value="uk">Українська</option></select></label>
+<p id="languageStatus" role="status"></p></details>
+<details id="releaseInfo"><summary>Familio · Version 1.5</summary><p>Die Sprache kannst du unter „Sprache &amp; Region“ ändern.</p><p>In den Finanzen findest du Verträge und Abos. Öffne eine wiederkehrende Fixkostenbuchung und ergänze den Anbieter, um sie dort aufzunehmen.</p><p>Orange markierte Fristen liegen höchstens 30 Tage in der Zukunft oder sind bereits verstrichen. Prüfe sie direkt in der App.</p></details>
 <details id="backups" hidden><summary>Datensicherung &amp; Export</summary>
 <p>Enthält Kalender, Aufgaben, Einkauf, Rezepte, Essensplan, Konten, Umbuchungen und gemeinsame Buchungen einschließlich Verträgen und Bonartikeln. Ohne Fotos, Zugangsdaten und Geräteeinstellungen.</p>
 <p>Nur auf diesem Gerät. Die letzten sieben Stände bleiben auch nach dem Abmelden im Browser gespeichert. Beim Löschen der Websitedaten gehen sie verloren. Sichere die unverschlüsselte JSON-Datei an einem geschützten Ort.</p>
