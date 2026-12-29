@@ -1,8 +1,11 @@
-import {setupFamily} from './family.js?v=161'
+import {periods,report,deadlineState} from './reports.js?v=170'
+import {parseReceipt,enhanceReceipt} from './receipt.js?v=170'
+let deadlineCount=0
+import {setupFamily} from './family.js?v=170'
 let familyHub
-import * as offline from './offline-store.js?v=161'
-import {tr,countLabel,locale,setupLanguage,onLanguageChange} from './i18n.js?v=161'
-import {setup as setupScan, recognizePage, receiptLines} from "./scan.js?v=161"
+import * as offline from './offline-store.js?v=170'
+import {tr,countLabel,locale,setupLanguage,onLanguageChange} from './i18n.js?v=170'
+import {setup as setupScan, recognizePage, receiptLines} from "./scan.js?v=170"
 import {createClient} from './sdk.js'
 import {url,key} from './config.js'
 let offlineOwner
@@ -1142,7 +1145,7 @@ async function start(){
   }
  }
  initFood();initTasks()
- familyHub=setupFamily({db:demo?null:db,uid:sessionId,writer,today,shift,render,getEvents:()=>events,getTasks:()=>tasks})
+ familyHub=setupFamily({db:demo?null:db,uid:sessionId,writer,today,shift,render,getEvents:()=>events,getTasks:()=>tasks,openContracts,getDeadlines:()=>deadlineCount})
  familyHub.load()
  if(demo)registerExamples(tasks,['titel'])
  render()
@@ -1349,6 +1352,63 @@ function initFinance(){
   }
   return total
  }
+ function updateDeadlines(source){
+  const now=today()
+  deadlineCount=source.filter(row=>{
+   const days=deadlineState(row,now)
+   return days!==null&&days>=0&&days<=30
+  }).length
+  familyHub?.drawAlerts()
+ }
+ async function loadDeadlineCount(){
+  if(demo)return updateDeadlines(samples)
+  if(!contractsReady)return
+  const now=today()
+  const {count,error}=await db.from('finanzen').select('id',{head:true,count:'exact'})
+   .eq('gemeinsam',true).eq('art','Fixkosten').gt('intervall',0).not('vertragspartner','is',null)
+   .gte('kuendigen_bis',now).lte('kuendigen_bis',shift(now,30)).or('ende.is.null,ende.gte.'+now)
+  if(!error){deadlineCount=count;familyHub?.drawAlerts()}
+ }
+ const reportRange=$('reportRange')
+ let reportMonth=month
+ function moveReport(step){
+  const range=reportRange.value
+  const delta=step*(range==='year'?12:Number(range))
+  const index=Math.max(2000*12,Math.min(2100*12+11,monthIndex(reportMonth)+delta))
+  reportMonth=iso(new Date(Date.UTC(Math.floor(index/12),index%12,1))).slice(0,7)
+  drawReport()
+ }
+ function drawReport(){
+  const keys=periods(reportMonth,reportRange.value)
+  const {months,totals}=report(keys,rows,dates)
+  $('reportPeriod').textContent=reportRange.value==='year'?reportMonth.slice(0,4):monthName(keys[0])+' – '+monthName(keys.at(-1))
+  $('reportPrev').disabled=keys[0]==='2000-01'
+  $('reportNext').disabled=keys.at(-1)==='2100-12'
+  $('reportTotals').replaceChildren(line(tr('Einnahmen'),euro(totals.income)),line(tr('Ausgaben'),euro(totals.expenses)),
+   line(tr('Rücklagen'),euro(totals.saved)),line(tr('Saldo'),euro(totals.net)))
+  const peak=Math.max(1,...months.flatMap(m=>[m.income,m.expenses]))
+  const box=$('reportRows')
+  box.replaceChildren()
+  for(const m of months){
+   const b=element('button','','periodRow')
+   b.setAttribute('aria-pressed',String(m.key===month))
+   b.append(element('strong',monthName(m.key)),element('b',euro(m.net),m.net<0?'negative':''))
+   for(const field of ['income','expenses']){
+    const track=element('span','','reportTrack'),bar=element('i','',field)
+    bar.style.width=100*m[field]/peak+'%'
+    track.append(bar)
+    b.append(track,element('span',euro(m[field])))
+   }
+   if(m.saved)b.append(element('small',tr('Rücklagen')),element('small',euro(m.saved)))
+   b.setAttribute('aria-label',[monthName(m.key),tr('Einnahmen'),euro(m.income),tr('Ausgaben'),euro(m.expenses),tr('Rücklagen'),euro(m.saved),tr('Saldo'),euro(m.net)].join(' '))
+   b.onclick=()=>{ $('report').open=false;showMonth(m.key);$('balance').scrollIntoView({block:'start'}) }
+   box.append(b)
+  }
+ }
+ $('reportPrev').onclick=()=>moveReport(-1)
+ $('reportNext').onclick=()=>moveReport(1)
+ reportRange.onchange=()=>{reportMonth=month;drawReport()}
+ $('report').ontoggle=()=>{if($('report').open){reportMonth=month;drawReport()}}
  const shortDate=d=>fmt(new Date(d),{dateStyle:'short'})
  $('newContract').onclick=()=>{
   $('newSeries').click()
@@ -1362,6 +1422,7 @@ function initFinance(){
   $('contracts').hidden=!contractsReady
   if(!contractsReady)return
   const now=today(),limit=shift(now,30)
+  updateDeadlines(rows)
   const list=$('contractList'),past=$('contractPast')
   list.replaceChildren()
   past.replaceChildren()
@@ -1381,6 +1442,23 @@ function initFinance(){
    const item=line(r.titel,euro(r.cent),note.filter(Boolean).join(' · '),r)
    if(!ended&&d&&d<=limit)item.classList.add('dueContract')
    ;(ended?past:list).append(item)
+   const days=deadlineState(r,now)
+   if(days!==null&&days>=0){
+    const reminder=element('button',tr('Erinnerungsaufgabe anlegen'),'deadlineButton')
+    reminder.onclick=()=>{
+     taskForm()
+     $('taskTitle').value=tr('Kündigungsfrist prüfen')+' · '+shortDate(d)
+     $('taskPerson').value=''
+     const target=shift(d,-Number($('noticeDays').value))
+     $('taskDate').value=target<today()?today():target
+     const time=berlinTime()
+     $('taskTime').value=$('taskDate').value===today()&&time>='09:00'?'':'09:00'
+     $('taskLead').value=$('taskTime').value?'0':''
+     taskFields()
+     if(!$('taskTime').value)$('taskTime').focus()
+    }
+    list.append(reminder)
+   }
   }
   past.hidden=false
   $('contractArchive').hidden=!past.childElementCount
@@ -1709,6 +1787,7 @@ function initFinance(){
   const list=forMonth(month)
   drawAccounts(list)
   drawSeries(list)
+  if($('report').open){reportMonth=month;drawReport()}
   const {income,fixed,variable,saved,remaining}=summaryOf(list)
   $('balance').replaceChildren(element('div',tr('Monatssaldo')),element('strong',euro(remaining)),
    line(tr('Einnahmen'),euro(income)),line(tr('Fixkosten'),euro(fixed)),line(tr('Ausgaben'),euro(variable)),
@@ -1718,6 +1797,9 @@ function initFinance(){
   const limits=$('limits')
   limits.replaceChildren()
   const goals=rows.filter(r=>r.art==='Sparziel'&&monthOf(r.tag)<=month)
+  $('goalList').replaceChildren()
+  $('goalCount').textContent=' · '+goals.length
+  if(!goals.length)$('goalList').append(element('p',tr('Noch keine Sparziele für diesen Monat.')))
   for(const r of list.filter(r=>r.art==='Budget').concat(goals)){
    const value=r.art==='Budget'?totals.get(group(r))||0:savings(r)
    const label=line(r.titel,euro(value)+' / '+euro(r.cent),tr(r.art)+' · '+categoryLabel(r.kategorie),r)
@@ -1727,7 +1809,24 @@ function initFinance(){
    bar.setAttribute('aria-label',r.titel)
    label.firstChild.append(bar)
    if(value>r.cent&&r.art==='Budget')label.firstChild.append(element('small',euro(value-r.cent)+tr(' über Budget')))
-   limits.append(label)
+   if(r.art==='Sparziel'){
+    const box=element('div','','goalCard')
+    const pct=new Intl.NumberFormat(locale,{style:'percent',maximumFractionDigits:1,roundingMode:'floor'}).format(value/r.cent)
+    const remaining=Math.max(0,r.cent-value)
+    const status=remaining?tr('Noch {amount}').replace('{amount}',euro(remaining)):tr('Ziel erreicht')
+    const add=element('button',tr('+ Rücklage'),'goalDeposit')
+    add.onclick=()=>{
+     open()
+     kind.value='Rücklage'
+     kind.onchange()
+     $('category').value=categoryLabel(r.kategorie)
+     $('moneyTitle').value=r.titel
+     if($('moneyDay').value<r.tag)$('moneyDay').value=r.tag
+     $('amount').focus()
+    }
+    box.append(label,element('strong',pct+' · '+status),add)
+    $('goalList').append(box)
+   }else limits.append(label)
   }
   const entries=$('entries')
   entries.replaceChildren()
@@ -1833,12 +1932,12 @@ function initFinance(){
  refreshCashHome=async()=>{
   const token=++homeTicket
   $('cashPrivacy').textContent=figures.hidden?tr('Anzeigen'):tr('Ausblenden')
-  if(figures.hidden||$('dash-finance').hidden){figures.replaceChildren();return}
+  if(figures.hidden||$('dash-finance').hidden){figures.replaceChildren();await loadDeadlineCount();return}
   if(!figures.childElementCount)figures.append(element('p',tr('Finanzen werden geladen …')))
   const stale=()=>token!==homeTicket||view!=='start'||figures.hidden||$('dash-finance').hidden
   try{
    const source=await fetchRows(stale)
-   if(!stale()&&source)homeFigures(source)
+   if(!stale()&&source){homeFigures(source);updateDeadlines(source)}
   }catch{
    if(!stale())figures.replaceChildren(element('p',tr('Beträge nicht verfügbar. Öffne Finanzen zum erneuten Laden.')))
   }
@@ -2151,6 +2250,7 @@ function initFinance(){
  $('nextMonth').onclick=()=>showMonth(monthOf(shift(month+'-01',32)))
  $('monthNow').onclick=()=>showMonth(monthOf(today()))
  $('addMoney').onclick=()=>open()
+ $('newGoal').onclick=()=>{open();kind.value='Sparziel';kind.onchange()}
  $('reloadMoney').onclick=load
  document.addEventListener('visibilitychange',()=>{
   if(!document.hidden&&view==='money'&&!dialog.open&&!bank.open)load()
@@ -2167,35 +2267,6 @@ function initFinance(){
  return readMoneyLink
 }
 
-function bonItems(lines){
- const result=[]
- let fuel='',pending=''
- for(const raw of lines){
-  const line=raw.replace(/^[*#\s]+|[*#\s]+$/g,'').trim()
-  if(/^(?:gesamt|summe|endsumme|endbetrag|total|zu zahlen|zahlbetrag|betrag\s*:|kundenbeleg|kartenzahlung|visa\b|mastercard\b)/i.test(line))break
-  if(/zwischen.?summe|mwst|ust\d|steuer|\b(?:netto|brutto)(?:-?(?:betrag|summe|umsatz|warenwert))?(?=\s*(?:[:=€\d]|eur\b|$))|rückgeld|gegeben|barzahlung|\bpro liter|\d+\s*%\s*(?:ust|mwst)/i.test(line))continue
-  if(/zapfpunkt|zapfsäule/i.test(line)){
-   fuel=line.split(/zapfpunkt|zapfsäule/i)[0].trim()
-   continue
-  }
-  // Separate Mengenzeilen erläutern den Positionspreis und sind keine weiteren Artikel.
-  if(/^(?:\d+\s+)?\d+(?:[.,]\d+)?\s*(?:st(?:k|[üu]ck|ueck)?\.?|kg|g|l|liter|ml|packung|pcs)?\s*(?:[x×*·@à]|je|zu)\s*(?:€|EUR)?\s*\d+[.,]\s*\d{2,3}\s*(?:€|EUR)?(?:\s*\/\s*(?:kg|l|stk\.?))?\s*[A-D]?$/i.test(line))continue
-  const m=line.match(/^(.*?)\s*(?:EUR|€)?\s*(-?\s*(?:\d{1,3}(?:\.\d{3})+|\d{1,7})[.,]\d{2})(-?)\s*(?:EUR|€)?\s*[A-D]?$/i)
-  if(!m){
-   pending=/^[\p{L}][\p{L}\d .&-]{2,65}$/u.test(line)?line:''
-   continue
-  }
-  let name=m[1].trim()||pending
-  pending=''
-  if(fuel&&/liter|\bl\b/i.test(name)){name=fuel+' · '+name;fuel=''}
-  if(!/\p{L}/u.test(name)||/^(?:bar\b|ec\b|tel\b|datum|steuer|wechselgeld|karte\b|ersparnis|zahlart|girocard|gegeben)|\d\s*[x×*]$/i.test(name))continue
-  let cent=Number(m[2].replace(/[.,\s]/g,''))
-  if(m[3]||/rabatt|coupon/i.test(name))cent=-Math.abs(cent)
-  result.push({name:name.slice(0,100),cent})
-  if(result.length>=200)break
- }
- return result
-}
 function bonPhoto(canvas){
  const small=document.createElement('canvas')
  for(const [size,q] of [[1900,.82],[1550,.70],[1100,.60],[750,.5]]){
@@ -2208,40 +2279,6 @@ function bonPhoto(canvas){
  }
  return ''
 }
-function parseReceipt(lines){
- const text=lines.join('\n')
- const header=lines.slice(0,6).join(' ')
- const store=/krimphoff.*schulte/i.test(header)?'Krimphoff & Schulte':header.match(/\b(ALDI(?: NORD| SÜD)?|LIDL|REWE|EDEKA|PENNY|NETTO|KAUFLAND|MARKTKAUF|FAMILA|ROSSMANN|DM|MÜLLER|ARAL|SHELL|JET|ESSO|TOTALENERGIES|AVIA|BUDNI|GLOBUS|NORMA|KODI|OBI|BAUHAUS|HORNBACH|IKEA)\b/i)?.[0]
- const title=store||lines.slice(0,3).find(l=>/^[\p{L} &.'-]{3,80}$/u.test(l)&&!/kassenbon|quittung|willkommen|beleg|rechnung/i.test(l))||''
- let category=''
- if(store)category=/^(aral|shell)$/i.test(store)?'Mobilität':/^(rossmann|dm|müller)$/i.test(store)?'Drogerie':'Lebensmittel'
- if(/zapfpunkt|zapfsäule|super e10|diesel.*liter/i.test(text)||/^(jet|esso|totalenergies|avia|krimphoff)/i.test(store||''))category='Mobilität'
- if(/^(obi|bauhaus|hornbach|ikea|kodi)$/i.test(store||''))category='Wohnen'
- if(/^budni$/i.test(store||''))category='Drogerie'
- let date=''
- for(const match of text.matchAll(/\b(\d{1,2})[./-](\d{1,2})[./-](20\d\d|\d\d)\b/g)){
-  const day=match[1].padStart(2,'0'),month=match[2].padStart(2,'0')
-  const candidate=match[3].padStart(4,'20')+'-'+month+'-'+day
-  const parsed=new Date(candidate)
-  if(Number.isFinite(+parsed)&&iso(parsed)===candidate){date=candidate;break}
- }
- const totals=new Set()
- const fallback=new Set()
- const totalLabel=/^(?:summe|gesamt(?:betrag|summe)?|endbetrag|total|zu zahlen|zahlbetrag|endsumme)(?:\s*brutto)?$|^brutto\s*(?:summe|betrag|gesamt)$/i
- for(const line of lines){
-  const match=line.match(/^\s*[*#=\s]*([a-zäöüß ]+?)\s*[:*=\s]*(?:EUR|€)?\s*((?:\d{1,3}(?:\.\d{3})+|\d{1,7})[,.]\d{2})\s*(?:EUR|€)?\s*[*=]*$/i)
-  if(!match)continue
-  const label=match[1].trim().replace(/\s+/g,' ')
-  const value=match[2].slice(0,-3).replaceAll('.','')+','+match[2].slice(-2)
-  if(totalLabel.test(label))totals.add(value)
-  else if(/^betrag$/i.test(label))fallback.add(value)
- }
- // A card receipt can show only a partial payment.
- const amounts=totals.size?totals:fallback
- const amount=amounts.size===1?[...amounts][0]:''
- return {text,title,category,date,amount,items:bonItems(lines)}
-}
-
 function setupReceipt(review){
  const dlg=$('receiptDlg')
  const status=$('receiptStatus')
@@ -2277,9 +2314,27 @@ function setupReceipt(review){
     ctx.fillRect(0,0,canvas.width,canvas.height)
     ctx.drawImage(img,0,0,canvas.width,canvas.height)
     status.textContent=tr('Texterkennung wird geladen …')
-    const items=await recognizePage(canvas,controller.signal,()=>{status.textContent=tr('Kassenbon wird gelesen …')})
+    const items=await recognizePage(canvas,controller.signal,()=>{status.textContent=tr('Kassenbon wird gelesen …')}).catch(err=>{
+     if(err.message==='OCR'&&!controller.signal.aborted)return []
+     throw err
+    })
     if(controller.signal.aborted||!dlg.open)return
-    const result=parseReceipt(receiptLines(items))
+    let result=parseReceipt(receiptLines(items))
+    if(!result.amount||!result.date){
+     status.textContent=tr('Kontrast wird verbessert …')
+     try{
+      const retry=await recognizePage(enhanceReceipt(canvas),controller.signal,()=>{})
+      const second=parseReceipt(receiptLines(retry))
+      if(result.amount&&(second.conflict||(second.amount&&second.amount!==result.amount)))result.amount=''
+      else if(!result.amount&&!result.conflict&&second.amount)result.amount=second.amount
+      if(!result.date)result.date=second.date
+      if(!result.title)result.title=second.title
+      if(!result.category)result.category=second.category
+      if(!result.items.length)result.items=second.items
+      result.text+='\n\n'+second.text
+     }catch{}
+     if(controller.signal.aborted||!dlg.open)return
+    }
     if(!result.date&&!result.amount){
      status.textContent=tr('Kein Datum oder Endbetrag erkannt. Fotografiere den unteren Bonabschnitt erneut oder erfasse die Ausgabe von Hand.')
      return
@@ -2494,6 +2549,13 @@ function markNav(){
  for(const b of $('tabs').children)b.removeAttribute('aria-current')
  if(key)$($(key).hidden?'goMore':key).setAttribute('aria-current','page')
 }
+async function openContracts(){
+   await $('moneyLink').onclick()
+   if(view==='money'&&!$('moneyContent').hidden&&!$('contracts').hidden){
+    $('contracts').open=true
+    $('contracts').scrollIntoView({block:'start'})
+   }
+}
 function setupNav(uid){
  const key='familio-nav-v1:'+url+':'+uid
  const defaults=['goCal','goTasks','goShop']
@@ -2522,13 +2584,7 @@ function setupNav(uid){
    menu.append(b)
   }
   for(const id of ids)if(!active.includes(id))tile(id,$(id).textContent,()=>$(id).click())
-  if(writer)tile('contractIcon',tr('Verträge'),async()=>{
-   await $('moneyLink').onclick()
-   if(view==='money'&&!$('moneyContent').hidden&&!$('contracts').hidden){
-    $('contracts').open=true
-    $('contracts').scrollIntoView({block:'start'})
-   }
-  })
+  if(writer)tile('contractIcon',tr('Verträge'),openContracts)
   tile('settings',tr('Einstellungen'),()=>$('settings').click())
   tile('navIcon',tr('Leiste ändern'),()=>{
    $('settings').click()

@@ -575,3 +575,26 @@ dialog .row>h2, #profile summary, #tabs button{overflow-wrap:anywhere;min-width:
 .familyCheck{display:flex;align-items:center;gap:12px;min-height:44px}
 .familyCheck input{flex:none;width:22px;height:22px;min-height:0;margin:0}
 #familyEditor textarea{resize:vertical}
+
+/* Berichte der gemeinsamen Haushaltskasse */
+#report,#goals{overflow-wrap:anywhere}
+#report .row{margin-top:14px}
+#report .row button{flex:none;min-width:44px}
+#reportPeriod{flex:1;text-align:center}
+#report p,#goals p,#contracts p{font-size:14px}
+#reportTotals{background:var(--mint);color:var(--deep);padding:8px 14px;border-radius:16px}
+#reportTotals .moneyLine:last-child{border-top:1px solid currentColor;font-weight:700}
+.reportLegend{display:flex;flex-wrap:wrap;gap:12px;margin:16px 0;font-size:14px}
+.reportLegend span:before{content:'';display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
+.reportLegend span:first-child:before,.reportTrack .income{background:#159f80}
+.reportLegend span:last-child:before,.reportTrack .expenses{background:#9973eb}
+.periodRow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;width:100%;margin:7px 0;gap:5px 10px;text-align:left;background:var(--bg);color:var(--ink);font-size:14px;font-weight:450;font-variant-numeric:tabular-nums;padding:12px;border:1px solid transparent}
+.periodRow>:nth-child(even){text-align:right}
+.periodRow[aria-pressed=true]{border-color:var(--brand)}
+.periodRow small{letter-spacing:0;text-transform:none}
+.reportTrack{height:8px;border-radius:5px;overflow:hidden;background:var(--line)}
+.reportTrack i{display:block;height:100%;border-radius:5px}
+.goalCard{margin-top:12px;padding:12px;background:var(--bg);border-radius:18px}
+.goalCard strong{display:block;color:var(--deep);font-size:15px;margin:10px 0}
+.goalDeposit,.deadlineButton{color:var(--brand);min-height:44px;background:var(--paper);font-size:14px}
+.deadlineButton{background:var(--soft);margin-bottom:10px}

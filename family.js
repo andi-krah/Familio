@@ -1,4 +1,4 @@
-import {tr,locale,onLanguageChange} from './i18n.js?v=161'
+import {tr,locale,onLanguageChange} from './i18n.js?v=170'
 const $=id=>document.getElementById(id)
 const node=(tag,text,cls='')=>{
  const el=document.createElement(tag)
@@ -22,7 +22,7 @@ export function nextBirthday(born,day){
  const date=anniversary(born,year)
  return date>=day?date:anniversary(born,year+1)
 }
-export function setupFamily({db,uid,writer,today,shift,render,getEvents,getTasks}){
+export function setupFamily({db,uid,writer,today,shift,render,getEvents,getTasks,openContracts,getDeadlines}){
  const demo=!db
  let rows=[],ready=demo,editing=null,kind='note',ticket=0,busy=false
  let prefs={lead:1,board:true,agenda:true,seen:null}
@@ -148,6 +148,8 @@ export function setupFamily({db,uid,writer,today,shift,render,getEvents,getTasks
    if(count)alerts.push(tr('Termine heute: {n}').replace('{n}',count))
    if(tasks)alerts.push(tr('Fällige Aufgaben: {n}').replace('{n}',tasks))
   }
+  const deadlines=getDeadlines()
+  if(deadlines)alerts.push(tr('Kündigungsfristen in den nächsten 30 Tagen: {n}').replace('{n}',deadlines))
   counts={board:prefs.board?unread.length:0,birthday:prefs.lead<0?0:birthdays().filter(r=>nextBirthday(r.born,now)<=shift(now,prefs.lead)).length,alert:alerts.length}
   updateHub()
   const todayRows=[]
@@ -159,6 +161,10 @@ export function setupFamily({db,uid,writer,today,shift,render,getEvents,getTasks
   if(counts.board)todayRows.push(todayRow('board',counts.board===1?tr('Neue Familiennachricht'):tr('Neue Pinnwandeinträge: {n}').replace('{n}',counts.board)))
   $('familyToday').replaceChildren(...todayRows)
   $('alertList').replaceChildren(...alerts.map(a=>node('li',a)))
+  if(deadlines){
+   const button=action(tr('Verträge & Abos'),()=>{hub.close();openContracts()})
+   $('alertList').lastElementChild.append(document.createElement('br'),button)
+  }
   if(!alerts.length)$('alertList').append(node('li',tr('Keine aktuellen Hinweise.')))
  }
  async function preferences(changes){

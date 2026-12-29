@@ -1,0 +1,27 @@
+import assert from 'node:assert/strict'
+import {periods,report,deadlineState} from '../reports.js'
+import {parseReceipt} from '../receipt.js'
+const keys=periods('2026-02','year')
+assert.equal(keys.length,12)
+assert.equal(keys[11],'2026-12')
+assert.deepEqual(periods('2026-02','3'),['2025-12','2026-01','2026-02'])
+const rows=['Einnahme','Fixkosten','Ausgabe','Rücklage','Sparziel','Budget'].map((art,i)=>({art,cent:[10000,1500,250,500,9999,5000][i]}))
+rows.push({art:'Einnahme',cent:500000,gemeinsam:false})
+const {totals}=report(keys,rows,(_,key)=>key==='2026-01'?['2026-01-03']:[])
+assert.deepEqual(totals,{income:10000,expenses:1750,saved:500,net:7750})
+const r={art:'Fixkosten',vertragspartner:'Beispiel',intervall:1,kuendigen_bis:'2028-03-01'}
+assert.equal(deadlineState(r,'2028-02-28'),2)
+assert.equal(deadlineState({...r,ende:'2027-10-01'},'2028-02-28'),null)
+assert.equal(deadlineState({...r,gemeinsam:false},'2028-02-28'),null)
+const receipt=parseReceipt(['REWE','29. 02. 2028','Milch 2, 5O A','Rabatt 0,50','Summe:','2,00 EUR','Gegeben 10,00'])
+assert.equal(receipt.date,'2028-02-29')
+assert.equal(receipt.amount,'2,00')
+assert.deepEqual(receipt.items,[{name:'Milch',cent:250},{name:'Rabatt',cent:-50}])
+assert.equal(parseReceipt(['Total 2,50','Summe 3,50']).amount,'')
+assert.equal(parseReceipt(['2026-03-01','Zu bezahlen: 1 200,50 €']).amount,'1200,50')
+assert.equal(parseReceipt(['2026-03-01']).date,'2026-03-01')
+assert.equal(parseReceipt(['31.02.2026']).date,'')
+assert.equal(parseReceipt(['Zwischensumme 9,00','Kartenzahlung 3,00']).amount,'')
+assert.equal(parseReceipt(['LIDL','5UMME 25,OO']).amount,'25,00')
+assert.equal(parseReceipt(['Brötchen 1,20','2 x 0,60','SUMME 1,20']).items.length,1)
+console.log('Finanzen und Bontexte OK')

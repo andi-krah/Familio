@@ -54,7 +54,7 @@ with sync_playwright() as pw:
             page.click('#profile .close')
             assert 'Anna' not in page.text_content('#alertList')
             assert page.evaluate("""async()=>{
-              const f=await import('./family.js?v=161')
+              const f=await import('./family.js?v=170')
               return f.nextBirthday('2000-02-29','2027-01-01')==='2027-02-28'&&f.nextBirthday('2000-02-29','2027-03-01')==='2028-02-29'
             }""")
             assert 'Anna' not in page.inner_text('#familyToday')
@@ -109,6 +109,52 @@ with sync_playwright() as pw:
         page.click('#saveMoney')
         page.wait_for_selector('#moneyDlg',state='hidden')
         assert '35,00' in page.inner_text('#balance')
+        page.click('#report summary')
+        page.wait_for_selector('.periodRow')
+        assert page.locator('.periodRow').count()==12
+        assert '35,00' in page.inner_text('#reportTotals')
+        for length in (3,6,12):
+            page.select_option('#reportRange',str(length))
+            assert page.locator('.periodRow').count()==length
+        page.click('#reportPrev')
+        page.click('#reportNext')
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        page.locator('.periodRow').last.click()
+        if width==375:
+            page.click('#goals summary')
+            page.click('#newGoal')
+            page.fill('#moneyTitle','Urlaub')
+            page.fill('#category','Reise')
+            page.fill('#amount','500')
+            page.click('#saveMoney')
+            page.click('.goalDeposit')
+            assert page.input_value('#category')=='Reise'
+            page.fill('#amount','125')
+            page.click('#saveMoney')
+            page.wait_for_function("document.querySelector('.goalCard progress')?.value===12500")
+            assert '25' in page.inner_text('.goalCard strong')
+            page.click('#contracts > summary')
+            page.click('#newContract')
+            page.fill('#moneyTitle','Testvertrag')
+            page.fill('#provider','Anbieter')
+            page.fill('#amount','50')
+            page.fill('#category','Verträge')
+            from datetime import date,timedelta
+            start=date.fromisoformat(page.input_value('#moneyDay'))
+            page.fill('#deadline',str(start+timedelta(days=14)))
+            page.click('#saveMoney')
+            page.click('.deadlineButton')
+            assert page.input_value('#taskDate')==str(start+timedelta(days=7))
+            assert page.input_value('#taskLead')=='0'
+            assert 'Anbieter' not in page.input_value('#taskTitle')
+            page.click('#taskDialog .close')
+            assert '30' in page.text_content('#alertList')
+            page.click('#goStart')
+            page.click('#alertShortcut')
+            page.click('#alertList button')
+            page.wait_for_selector('#contractList')
+            page.click('#report > summary')
+            assert '210,00' in page.inner_text('#reportTotals')
         assert not errors, errors
         print(lang, 'OK')
         page.close()
@@ -116,7 +162,7 @@ with sync_playwright() as pw:
     page.route('https://**', lambda route: route.abort())
     page.goto(url)
     assert page.evaluate("""async()=>{
-      const {setupLanguage,tr,countLabel}=await import('./i18n.js?v=161')
+      const {setupLanguage,tr,countLabel}=await import('./i18n.js?v=170')
       const data={a:'uk'}
       const db={from:()=>({
         select:()=>({eq:(_,id)=>({maybeSingle:async()=>({data:data[id]?{language:data[id]}:null})})}),
@@ -134,7 +180,7 @@ with sync_playwright() as pw:
       return data.b==='uk'&&data.a==='uk'&&tr('Ausgabe')==='Ausgabe'
     }""")
     page.evaluate("""async()=>{
-      const store=await import('./offline-store.js?v=161')
+      const store=await import('./offline-store.js?v=170')
       const a=store.activate('a',true)
       await store.sync(a,[{id:'1',produkt:'Schule'}])
       const b=store.activate('b',false)
@@ -151,9 +197,9 @@ with sync_playwright() as pw:
     assert page.locator('h1').inner_text() == 'Покупки (без мережі)'
     assert page.locator('#list').inner_text() == 'Schule'
     page.check('#list input')
-    assert page.evaluate("""async()=>{const s=await import('./offline-store.js?v=161');return s.snapshot(s.current()).ticks}""") == ['1']
+    assert page.evaluate("""async()=>{const s=await import('./offline-store.js?v=170');return s.snapshot(s.current()).ticks}""") == ['1']
     assert page.evaluate("""async()=>{
-      const s=await import('./offline-store.js?v=161')
+      const s=await import('./offline-store.js?v=170')
       const owner=s.current(), list=[{id:'1',produkt:'Schule'}]
       try{await s.sync(owner,list,async()=>{throw Error('offline')})}catch{}
       if(!s.snapshot(owner).ticks.includes('1'))return false
