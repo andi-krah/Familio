@@ -242,7 +242,7 @@ globalThis.familio_de = {
   "Person hinzufügen": "Person hinzufügen",
   "Neue Person": "Neue Person",
   "Profil entfernen": "Profil entfernen",
-  "Familio · Version 1.6": "Familio · Version 1.6",
+  "Familio · Version 1.6.1": "Familio · Version 1.6.1",
   "Die Sprache kannst du unter „Sprache & Region“ ändern.": "Die Sprache kannst du unter „Sprache & Region“ ändern.",
   "In den Finanzen findest du Verträge und Abos. Öffne eine wiederkehrende Fixkostenbuchung und ergänze den Anbieter, um sie dort aufzunehmen.": "In den Finanzen findest du Verträge und Abos. Öffne eine wiederkehrende Fixkostenbuchung und ergänze den Anbieter, um sie dort aufzunehmen.",
   "Orange markierte Fristen liegen höchstens 30 Tage in der Zukunft oder sind bereits verstrichen. Prüfe sie direkt in der App.": "Orange markierte Fristen liegen höchstens 30 Tage in der Zukunft oder sind bereits verstrichen. Prüfe sie direkt in der App.",
@@ -803,7 +803,6 @@ globalThis.familio_de = {
   "Neue Pinnwandeinträge": "Neue Pinnwandeinträge",
   "Heutige Termine und fällige Aufgaben auf der Startseite": "Heutige Termine und fällige Aufgaben auf der Startseite",
   "Für Geburtstage und Pinnwand zuerst unten die Erinnerungen aktivieren. Der Zusatzversand muss eingerichtet sein.": "Für Geburtstage und Pinnwand zuerst unten die Erinnerungen aktivieren. Der Zusatzversand muss eingerichtet sein.",
-  "Neu auf der Startseite sind Geburtstage, Familienpinnwand und persönliche Hinweise.": "Neu auf der Startseite sind Geburtstage, Familienpinnwand und persönliche Hinweise.",
   "Familienbereich nicht verfügbar. Verbindung und Einrichtung für Version 1.6 prüfen.": "Familienbereich nicht verfügbar. Verbindung und Einrichtung für Version 1.6 prüfen.",
   "Alter beim Geburtstag: {n}": "Alter beim Geburtstag: {n}",
   "Diesen Eintrag für die Familie löschen?": "Diesen Eintrag für die Familie löschen?",
@@ -817,5 +816,10 @@ globalThis.familio_de = {
   "Zusatzversand einschalten": "Zusatzversand einschalten",
   "Zusatzversand ausschalten": "Zusatzversand ausschalten",
   "Eine Geburtstagserinnerung wartet in Familio.": "Eine Geburtstagserinnerung wartet in Familio.",
-  "Es gibt Neuigkeiten auf der Familienpinnwand.": "Es gibt Neuigkeiten auf der Familienpinnwand."
+  "Es gibt Neuigkeiten auf der Familienpinnwand.": "Es gibt Neuigkeiten auf der Familienpinnwand.",
+  "Die Symbole neben der Begrüßung öffnen Pinnwand, Geburtstage und Hinweise.": "Die Symbole neben der Begrüßung öffnen Pinnwand, Geburtstage und Hinweise.",
+  "Keine aktuellen Hinweise.": "Keine aktuellen Hinweise.",
+  "{name} wird heute {n}!": "{name} wird heute {n}!",
+  "Neue Familiennachricht": "Neue Familiennachricht",
+  "Heute hat {name} Geburtstag!": "Heute hat {name} Geburtstag!"
 }

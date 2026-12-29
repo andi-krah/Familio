@@ -1,8 +1,8 @@
-import {setupFamily} from './family.js?v=160'
+import {setupFamily} from './family.js?v=161'
 let familyHub
-import * as offline from './offline-store.js?v=160'
-import {tr,countLabel,locale,setupLanguage,onLanguageChange} from './i18n.js?v=160'
-import {setup as setupScan, recognizePage, receiptLines} from "./scan.js?v=160"
+import * as offline from './offline-store.js?v=161'
+import {tr,countLabel,locale,setupLanguage,onLanguageChange} from './i18n.js?v=161'
+import {setup as setupScan, recognizePage, receiptLines} from "./scan.js?v=161"
 import {createClient} from './sdk.js'
 import {url,key} from './config.js'
 let offlineOwner
@@ -860,7 +860,7 @@ function setupDashboard(account){
  const names={meals:'Essensplan',finance:'Finanzen',calendar:'Heute',tasks:'Aufgaben',shopping:'Einkaufsliste'}
  const keys=Object.keys(names).filter(k=>writer||k!=='finance')
  const storage=account?'familio-home-v1:'+url+':'+account:null
- const defaults=()=>({order:['finance','shopping','meals','tasks','calendar'].filter(x=>keys.includes(x)),off:[],compact:false,week:true,pair:true})
+ const defaults=()=>({order:['calendar','finance','shopping','meals','tasks'].filter(x=>keys.includes(x)),off:[],compact:false,week:true,pair:true})
  let layout=defaults()
  try{
   const v=storage&&JSON.parse(localStorage.getItem(storage))

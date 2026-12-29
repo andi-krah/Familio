@@ -21,19 +21,23 @@ with sync_playwright() as pw:
         errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
         page.set_default_timeout(3000)
+        page.emulate_media(color_scheme='dark' if width in (320,375) else 'light')
         page.goto(url)
         assert page.locator('html').get_attribute('lang') == ('uk' if lang == 'uk-UA' else 'de'), errors
         page.click('#demo')
         page.wait_for_timeout(200)
         assert not errors, errors
         if width==375:
-            page.evaluate("addPost.closest('details').open=true")
+            assert page.evaluate("dashBlocks.firstElementChild.id==='dash-calendar'")
+            page.click('#boardShortcut')
             page.click('#addPost')
             page.fill('#postBody','Schule <b>Familie</b>')
             page.check('#postPinned')
             page.click('#familySave')
             assert 'Schule <b>Familie</b>' in page.inner_text('#boardPosts')
-            page.evaluate("addBirthday.closest('details').open=true")
+            page.click('#familyHub .close')
+            assert page.is_visible('#familyToday .board')
+            page.click('#birthdayShortcut')
             page.click('#addBirthday')
             page.fill('#birthName','Anna')
             day=page.evaluate('birthDate.max')
@@ -42,15 +46,21 @@ with sync_playwright() as pw:
             assert str(int(day[:4])-2000) in page.inner_text('#birthdays')
             assert 'Anna' in page.text_content('#list')
             assert 'Anna' in page.text_content('#alertList')
-            page.click('#settings')
-            page.evaluate('alertSettings.open=true')
+            page.click('#familyHub .close')
+            assert 'Anna' in page.inner_text('#familyToday')
+            page.click('#alertShortcut')
+            page.click('#alertOptions')
             page.select_option('#birthdayLead','-1')
             page.click('#profile .close')
             assert 'Anna' not in page.text_content('#alertList')
             assert page.evaluate("""async()=>{
-              const f=await import('./family.js?v=160')
+              const f=await import('./family.js?v=161')
               return f.nextBirthday('2000-02-29','2027-01-01')==='2027-02-28'&&f.nextBirthday('2000-02-29','2027-03-01')==='2028-02-29'
             }""")
+            assert 'Anna' not in page.inner_text('#familyToday')
+            page.click('#familyToday .board')
+            page.click('#markBoard')
+            assert not page.is_visible('#familyToday .board')
             page.click('#boardPosts button')
             page.fill('#postBody','Änderung')
             page.click('#familySave')
@@ -59,6 +69,7 @@ with sync_playwright() as pw:
             page.once('dialog',lambda dialog:dialog.accept())
             page.click('#familyDelete')
             assert 'Änderung' not in page.inner_text('#boardPosts')
+            page.click('#familyHub .close')
         page.evaluate("goShop.click();quickName.value='Schule';quick.requestSubmit()")
         for code in ['uk','de','uk']:
             page.click('#settings')
@@ -105,7 +116,7 @@ with sync_playwright() as pw:
     page.route('https://**', lambda route: route.abort())
     page.goto(url)
     assert page.evaluate("""async()=>{
-      const {setupLanguage,tr,countLabel}=await import('./i18n.js?v=160')
+      const {setupLanguage,tr,countLabel}=await import('./i18n.js?v=161')
       const data={a:'uk'}
       const db={from:()=>({
         select:()=>({eq:(_,id)=>({maybeSingle:async()=>({data:data[id]?{language:data[id]}:null})})}),
@@ -123,7 +134,7 @@ with sync_playwright() as pw:
       return data.b==='uk'&&data.a==='uk'&&tr('Ausgabe')==='Ausgabe'
     }""")
     page.evaluate("""async()=>{
-      const store=await import('./offline-store.js?v=160')
+      const store=await import('./offline-store.js?v=161')
       const a=store.activate('a',true)
       await store.sync(a,[{id:'1',produkt:'Schule'}])
       const b=store.activate('b',false)
@@ -140,9 +151,9 @@ with sync_playwright() as pw:
     assert page.locator('h1').inner_text() == 'Покупки (без мережі)'
     assert page.locator('#list').inner_text() == 'Schule'
     page.check('#list input')
-    assert page.evaluate("""async()=>{const s=await import('./offline-store.js?v=160');return s.snapshot(s.current()).ticks}""") == ['1']
+    assert page.evaluate("""async()=>{const s=await import('./offline-store.js?v=161');return s.snapshot(s.current()).ticks}""") == ['1']
     assert page.evaluate("""async()=>{
-      const s=await import('./offline-store.js?v=160')
+      const s=await import('./offline-store.js?v=161')
       const owner=s.current(), list=[{id:'1',produkt:'Schule'}]
       try{await s.sync(owner,list,async()=>{throw Error('offline')})}catch{}
       if(!s.snapshot(owner).ticks.includes('1'))return false

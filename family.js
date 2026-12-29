@@ -1,4 +1,4 @@
-import {tr,locale,onLanguageChange} from './i18n.js?v=160'
+import {tr,locale,onLanguageChange} from './i18n.js?v=161'
 const $=id=>document.getElementById(id)
 const node=(tag,text,cls='')=>{
  const el=document.createElement(tag)
@@ -27,6 +27,42 @@ export function setupFamily({db,uid,writer,today,shift,render,getEvents,getTasks
  let rows=[],ready=demo,editing=null,kind='note',ticket=0,busy=false
  let prefs={lead:1,board:true,agenda:true,seen:null}
  const dialog=$('familyEditor')
+ const hub=$('familyHub')
+ const sections={board:'Familienpinnwand',birthday:'Geburtstage',alert:'Benachrichtigungen'}
+ let panel='board',counts={}
+ function updateHub(){
+  for(const [key,label] of Object.entries(sections)){
+   const button=$(key+'Shortcut')
+   const count=counts[key]||0
+   const text=tr(label)+(count?' · '+count:'')
+   button.setAttribute('aria-label',text)
+   button.title=tr(label)
+   button.classList.toggle('hasNotice',count>0)
+   $(key+'Panel').hidden=panel!==key
+   if(panel===key)$('hubTitle').textContent=tr(label)
+  }
+  $('markBoard').hidden=panel==='birthday'||!counts.board
+ }
+ function openHub(key){
+  panel=key
+  updateHub()
+  hub.showModal()
+  hub.scrollTop=0
+ }
+ for(const key of Object.keys(sections))$(key+'Shortcut').onclick=()=>openHub(key)
+ $('alertOptions').onclick=()=>{
+  hub.close()
+  $('settings').click()
+  $('alertSettings').open=true
+  $('alertSettings').scrollIntoView({block:'start'})
+ }
+ function todayRow(key,text){
+  const button=action('',()=>openHub(key))
+  button.className='todayRow '+key
+  const icon=$(key+'Shortcut').querySelector('svg').cloneNode(true)
+  button.append(icon,node('span',text),node('span','›','arrow'))
+  return button
+ }
  const date=d=>new Date(d).toLocaleDateString(locale,{dateStyle:'medium',timeZone:'UTC'})
  const checked=res=>{if(res.error)throw res.error;return res.data}
  const table=()=>db.from('familio_posts')
@@ -92,8 +128,6 @@ export function setupFamily({db,uid,writer,today,shift,render,getEvents,getTasks
   $('familyStatus').textContent=ready?'':error()
   $('addBirthday').hidden=$('addPost').hidden=!writer||!ready
   $('familyPrefs').disabled=!ready||busy
-  $('birthdayCount').textContent=dates.length?' · '+dates.length:''
-  $('boardCount').textContent=posts.length?' · '+posts.length:''
   $('birthdays').replaceChildren(...dates.map(([r,d])=>card(r,title(r,d),date(d))))
   $('boardPosts').replaceChildren(...posts.map(r=>card(r,(r.pinned?'📌 ':'')+new Date(r.created).toLocaleString(locale,{dateStyle:'medium',timeStyle:'short'}),r.body)))
   if(!dates.length&&ready)$('birthdays').textContent=tr('Noch keine Geburtstage.')
@@ -114,10 +148,18 @@ export function setupFamily({db,uid,writer,today,shift,render,getEvents,getTasks
    if(count)alerts.push(tr('Termine heute: {n}').replace('{n}',count))
    if(tasks)alerts.push(tr('Fällige Aufgaben: {n}').replace('{n}',tasks))
   }
-  $('familyAlerts').hidden=!alerts.length
+  counts={board:prefs.board?unread.length:0,birthday:prefs.lead<0?0:birthdays().filter(r=>nextBirthday(r.born,now)<=shift(now,prefs.lead)).length,alert:alerts.length}
+  updateHub()
+  const todayRows=[]
+  if(prefs.lead>=0)for(const r of occurrences(now)){
+   const age=Number(now.slice(0,4))-Number(r.born.slice(0,4))
+   const text=tr(age?'{name} wird heute {n}!':'Heute hat {name} Geburtstag!').replace('{n}',age).replace('{name}',()=>r.body)
+   todayRows.push(todayRow('birthday',text))
+  }
+  if(counts.board)todayRows.push(todayRow('board',counts.board===1?tr('Neue Familiennachricht'):tr('Neue Pinnwandeinträge: {n}').replace('{n}',counts.board)))
+  $('familyToday').replaceChildren(...todayRows)
   $('alertList').replaceChildren(...alerts.map(a=>node('li',a)))
-  $('alertCount').textContent=' · '+alerts.length
-  $('markBoard').hidden=!prefs.board||!unread.length
+  if(!alerts.length)$('alertList').append(node('li',tr('Keine aktuellen Hinweise.')))
  }
  async function preferences(changes){
   if(busy||!ready)return
