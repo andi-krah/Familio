@@ -15,8 +15,8 @@ Thread(target=server.serve_forever, daemon=True).start()
 url = f'http://127.0.0.1:{server.server_port}/'
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=shutil.which('chromium'))
-    for lang in ['de-DE', 'uk-UA', 'fr-FR']:
-        page = browser.new_page(locale=lang, viewport={'width': 390, 'height': 844})
+    for lang,width in [('de-DE',320),('uk-UA',375),('fr-FR',390),('uk-UA',430)]:
+        page = browser.new_page(locale=lang, viewport={'width': width, 'height': 844})
         page.route('https://**', lambda route: route.abort())
         errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
@@ -32,6 +32,7 @@ with sync_playwright() as pw:
             page.evaluate("languageSettings.open=true")
             page.select_option('#language', code)
             assert not errors, errors
+            assert page.evaluate('profile.scrollWidth<=profile.clientWidth+1'), (width,code)
             assert page.locator('#kind option').first.get_attribute('value') == 'Ausgabe'
             assert page.locator('#kind option').first.text_content() == ('Витрата' if code=='uk' else 'Ausgabe')
             assert page.locator('#mSlot option').first.get_attribute('value') == 'Frühstück'
@@ -40,6 +41,7 @@ with sync_playwright() as pw:
                 page.evaluate("id=>document.getElementById(id).click()",button)
                 page.wait_for_timeout(30)
                 assert not errors, errors
+                assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), (width,button,code)
             assert 'Schule' in page.locator('#groups').text_content()
             assert ('Спагеті' in page.locator('#samples').text_content()) == (code=='uk')
             assert ('Здати склотару' in page.locator('#taskList').text_content()) == (code=='uk')
@@ -70,7 +72,7 @@ with sync_playwright() as pw:
     page.route('https://**', lambda route: route.abort())
     page.goto(url)
     assert page.evaluate("""async()=>{
-      const {setupLanguage,tr}=await import('./i18n.js?v=150')
+      const {setupLanguage,tr,countLabel}=await import('./i18n.js?v=151')
       const data={a:'uk'}
       const db={from:()=>({
         select:()=>({eq:(_,id)=>({maybeSingle:async()=>({data:data[id]?{language:data[id]}:null})})}),
@@ -82,21 +84,41 @@ with sync_playwright() as pw:
       if(language.value!=='de'||data.b!=='de')return false
       language.value='uk'
       await language.onchange()
+      const labels=[1,2,5,11,21].map(n=>countLabel(n,'Tag'))
+      if(labels.join('/')!=='1 день/2 дні/5 днів/11 днів/21 день')return false
       delete familio_uk.Ausgabe
       return data.b==='uk'&&data.a==='uk'&&tr('Ausgabe')==='Ausgabe'
     }""")
     page.evaluate("""async()=>{
-      localStorage.setItem('familio-offline-list',JSON.stringify([{id:'1',produkt:'Schule'}]))
+      const store=await import('./offline-store.js?v=151')
+      const a=store.activate('a',true)
+      await store.sync(a,[{id:'1',produkt:'Schule'}])
+      const b=store.activate('b',false)
+      if(store.snapshot(a).items.length||store.snapshot(b).items.length||store.toggle(b,'1',true))throw Error('Kontentrennung')
+      store.activate('a',true)
+      await caches.open('familio-offline-v150')
       await navigator.serviceWorker.register('./familio-sw.js')
       await navigator.serviceWorker.ready
     }""")
     page.wait_for_function('!!navigator.serviceWorker.controller')
+    assert not page.evaluate("caches.has('familio-offline-v150')")
     page.context.set_offline(True)
     page.reload()
     assert page.locator('h1').inner_text() == 'Покупки (без мережі)'
     assert page.locator('#list').inner_text() == 'Schule'
     page.check('#list input')
-    assert page.evaluate("localStorage.getItem('familio-offline-ticks')") == '["1"]'
+    assert page.evaluate("""async()=>{const s=await import('./offline-store.js?v=151');return s.snapshot(s.current()).ticks}""") == ['1']
+    assert page.evaluate("""async()=>{
+      const s=await import('./offline-store.js?v=151')
+      const owner=s.current(), list=[{id:'1',produkt:'Schule'}]
+      try{await s.sync(owner,list,async()=>{throw Error('offline')})}catch{}
+      if(!s.snapshot(owner).ticks.includes('1'))return false
+      let sent=[]
+      await s.sync(owner,list,async ids=>sent.push(...ids))
+      if(sent.join()!=='1'||s.snapshot(owner).ticks.length||s.snapshot(owner).items.length)return false
+      s.disconnect(owner)
+      return !s.current()
+    }""")
     print('Konten, Fallback und Offline-Liste OK')
     browser.close()
 server.shutdown()

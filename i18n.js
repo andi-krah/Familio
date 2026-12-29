@@ -82,3 +82,8 @@ export async function setupLanguage(db,uid){
   finally{select.disabled=false}
  }
 }
+
+export function countLabel(n,key){
+ const form=new Intl.PluralRules(locale).select(n)
+ return n.toLocaleString(locale)+' '+tr(key+'.'+form)
+}
