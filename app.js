@@ -1,11 +1,19 @@
-import {tr,locale,setupLanguage,onLanguageChange} from './i18n.js?v=150'
-import {setup as setupScan, recognizePage, receiptLines} from "./scan.js?v=150"
+import * as offline from './offline-store.js?v=151'
+import {tr,countLabel,locale,setupLanguage,onLanguageChange} from './i18n.js?v=151'
+import {setup as setupScan, recognizePage, receiptLines} from "./scan.js?v=151"
 import {createClient} from './sdk.js'
 import {url,key} from './config.js'
+let offlineOwner
 const $=id=>document.getElementById(id)
 const configured=/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url)&&key.startsWith('sb_publishable_')&&!key.includes('HIER')
 const db=configured?createClient(url,key,{auth:{detectSessionInUrl:false,storageKey:'familie-'+url}}):null
-const fmt=(date,options)=>new Intl.DateTimeFormat(locale,{...options,timeZone:'UTC'}).format(date)
+const formats=new Map()
+onLanguageChange(()=>formats.clear())
+function fmt(date,options){
+ const key=JSON.stringify(options)
+ if(!formats.has(key))formats.set(key,new Intl.DateTimeFormat(locale,{...options,timeZone:'UTC'}))
+ return formats.get(key).format(date)
+}
 const iso=d=>d.toISOString().slice(0,10)
 const shift=(day,n)=>iso(new Date(Date.parse(day)+n*86400000))
 const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin'}).format(new Date())
@@ -74,7 +82,7 @@ $('member').onsubmit=e=>{e.preventDefault();changePerson(false)}
 $('deletePerson').onclick=()=>changePerson(true)
 async function preparePush(){
  if(!('serviceWorker' in navigator))return
- registration=await navigator.serviceWorker.register('./familio-sw.js',{scope:'./'})
+ registration=await navigator.serviceWorker.register('./familio-sw.js',{scope:'./',updateViaCache:'none'})
 }
 const pushMessage=text=>{$('pushStatus').textContent=text}
 async function pushState(){
@@ -175,7 +183,7 @@ function initFood(){
   $('spanWeek').textContent=short(start)+' – '+short(shift(start,6))
   const todo=these.filter(m=>m.rezept&&!m.uebertragen&&dish(m))
   $('toShop').hidden=!writer;$('toShop').disabled=!ready||!todo.length
-  $('toShop').textContent=todo.length?tr('Zutaten übernehmen · ')+todo.length+(todo.length===1?tr(' Rezept'):tr(' Rezepte')):tr('Keine offenen Rezeptzutaten')
+  $('toShop').textContent=todo.length?tr('Zutaten übernehmen · ')+countLabel(todo.length,'Rezept'):tr('Keine offenen Rezeptzutaten')
   $('toShop').onclick=()=>basket(todo)
   $('daysFood').replaceChildren()
   for(let i=0;i<7;i++){
@@ -743,8 +751,9 @@ function drawItems(){
   const msg=tr(shopError)||(done.length?tr('Alles eingekauft!'):tr('Noch keine Produkte auf der Liste.'))
   $('shortList').append(element('p',msg));$('groups').append(element('p',msg,'empty'))
  }
- for(const [name] of categories){
-  const rows=open.filter(x=>category(x)===name)
+ const grouped=new Map(categories.map(([name])=>[name,[]]))
+ for(const x of open)(grouped.get(category(x))||grouped.get('Sonstiges')).push(x)
+ for(const [name,rows] of grouped){
   if(rows.length){
    const box=element('section','','goods')
    box.append(element('h3',tr(name)),...rows.map(itemRow));$('groups').append(box)
@@ -772,13 +781,9 @@ async function loadItems(){
 // Offline gesetzte Haken übertragen und die offene Liste für später merken.
 async function syncOffline(list){
  try{
-  const ticks=JSON.parse(localStorage.getItem('familio-offline-ticks'))||[]
-  if(writer&&ticks.length){
-   for(let i=0;i<ticks.length;i+=75)check(await db.from('einkauf').update({erledigt:true}).in('id',ticks.slice(i,i+75)).eq('erledigt',false))
-   for(const x of list)if(ticks.includes(x.id))x.erledigt=true
-   localStorage.removeItem('familio-offline-ticks')
-  }
-  localStorage.setItem('familio-offline-list',JSON.stringify(list.filter(x=>!x.erledigt).map(({id,produkt,menge})=>({id,produkt,menge}))))
+  await offline.sync(offlineOwner,list,async ids=>{
+   check(await db.from('einkauf').update({erledigt:true}).in('id',ids).eq('erledigt',false))
+  })
  }catch(e){console.warn(e)}
 }
 function productForm(x){
@@ -797,7 +802,7 @@ async function saveItem(action,x){
  try{
   if(action==='clear'){
    const ids=items.filter(i=>i.erledigt).map(i=>i.id)
-   if(!ids.length||!confirm(tr('Alle ')+ids.length+tr(' angezeigten gekauften Produkte löschen?')))return false
+   if(!ids.length||!confirm(tr('Gekaufte Produkte löschen? Anzahl: {n}').replace('{n}',ids.length)))return false
    if(demo)items=items.filter(i=>!i.erledigt)
    else for(let i=0;i<ids.length;i+=75)check(await db.from('einkauf').delete().eq('erledigt',true).in('id',ids.slice(i,i+75)))
   }else{
@@ -1092,6 +1097,7 @@ async function start(){
  if(!user){await db.auth.signOut({scope:'local'});throw new DisplayError(tr('Profil fehlt. Bitte die Freigabe in Supabase prüfen.'))}
  writer=user.rolle==='planen'
  const sessionId=demo?'demo':(await db.auth.getSession()).data.session?.user.id
+ if(!demo)offlineOwner=offline.activate(sessionId,writer)
  await setupLanguage(demo?null:db,sessionId)
  $('login').hidden=true
  $('settings').hidden=false
@@ -1113,7 +1119,7 @@ async function start(){
   document.addEventListener('visibilitychange',()=>{if(!document.hidden){refresh();loadItems();loadTasks();loadFood()}})
   setInterval(()=>{if(!document.hidden){refresh();loadItems();loadTasks();loadFood()}},60000)
   db.auth.onAuthStateChange((event,session)=>{
-   if(event==='SIGNED_OUT'||session?.user.id!==sessionId)location.reload()
+   if(event==='SIGNED_OUT'||session?.user.id!==sessionId){offline.disconnect(offlineOwner);location.reload()}
   })
  }
  let readMoneyLink
@@ -1153,9 +1159,9 @@ $('auth').onsubmit=async e=>{
  finally{button.disabled=false}
 }
 $('logout').onclick=async()=>{if(!demo){
- try{localStorage.removeItem('familio-offline-list');localStorage.removeItem('familio-offline-ticks')}catch{}
  try{await deactivate()}catch{}
  try{check(await db.auth.signOut({scope:'local'}))}catch(e){return error(e)}
+ offline.disconnect(offlineOwner)
  }location.reload()}
 $('settings').onclick=()=>{
  $('endpoint').value=url+'/rest/v1/rpc/siri_termin';$('api').value=key
@@ -1370,7 +1376,7 @@ function initFinance(){
   }
   past.hidden=false
   $('contractArchive').hidden=!past.childElementCount
-  $('contracts').querySelector('summary').textContent=tr('Verträge & Abos')+(urgent?' · '+urgent+(urgent===1?tr(' Frist prüfen'):tr(' Fristen prüfen')):'')
+  $('contracts').querySelector('summary').textContent=tr('Verträge & Abos')+(urgent?' · '+tr('Fristen prüfen')+' ('+urgent+')':'')
   $('contractSum').textContent=count+ tr(' laufend oder geplant · ')+monthName(month)+tr(' gesamt ')+euro(cost)
  }
  function drawSeries(list){
@@ -1508,7 +1514,7 @@ function initFinance(){
   const daily=dailyLimit(remaining,left)
   const hero=element('div','','planHero')
   hero.append(element('div',tr('Tagesbudget')),element('strong',euro(daily)),
-   element('div',(left===1?tr('1 Tag'):left+tr(' Tage'))+(current?tr(' inkl. heute'):tr(' im Monat'))))
+   element('div',countLabel(left,'Tag')+(current?tr(' inkl. heute'):tr(' im Monat'))))
   box.append(hero)
   if(current)box.append(line(tr('Saldo bis heute'),euro(remaining-income+fixed+out+saved)))
   box.append(line(tr('Geplante Einnahmen'),euro(income)),line(tr('Anstehende Fixkosten'),euro(-fixed)))
@@ -2337,7 +2343,7 @@ function setupBackups(uid){
     info.textContent=tr('Stand vom ')+new Date(snapshot.created).toLocaleString(locale)+'\n'+(count?tr('Fehlende Einträge\n')+lines.join('\n'):tr('Alle IDs sind bereits vorhanden.'))
     if(count&&$('profile').open){
      pending=additions
-     apply.textContent=count+tr(' fehlende Einträge ergänzen')
+     apply.textContent=tr('Fehlende Einträge ergänzen')+' ('+count+')'
      apply.hidden=false
     }
    }catch(e){info.textContent=e.code==='PGRST202'?tr('Bitte zuerst das SQL-Update 1.3 ausführen.'):tr('Prüfung fehlgeschlagen. Datei, SQL-Update und Verbindung prüfen.')}
@@ -2352,7 +2358,7 @@ function setupBackups(uid){
   info.textContent=tr('Wiederherstellung läuft …')
   try{
    const result=await restoreRpc(payload,true)
-   alert(Object.values(result).reduce((n,a)=>n+a.length,0)+tr(' Einträge ergänzt. Familio lädt neu.'))
+   alert(tr('Ergänzte Einträge: {n}. Familio lädt neu.').replace('{n}',Object.values(result).reduce((n,a)=>n+a.length,0)))
    location.reload()
   }catch(e){
    info.textContent=e.code==='23505'?tr('Namens- oder Terminkonflikt. Die Datenbank hat den gesamten Import zurückgesetzt.'):tr('Import nicht bestätigt. Bitte erneut prüfen, bevor du es wieder versuchst.')
@@ -2425,7 +2431,7 @@ function setupBackups(uid){
    keys.onsuccess=()=>keys.result.slice(0,-7).forEach(k=>s.delete(k))
   })
   await list()
-  status.textContent=tr('Gesichert · ')+Object.values(data).reduce((n,a)=>n+a.length,0)+tr(' Einträge')
+  status.textContent=tr('Gesichert · ')+countLabel(Object.values(data).reduce((n,a)=>n+a.length,0),'Eintrag')
  }
  function daily(){
   if(document.hidden||!auto.checked||busy)return

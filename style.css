@@ -528,3 +528,19 @@ dialog.sheet{margin:auto auto calc(10px + env(safe-area-inset-bottom));width:min
 #profile #pairCards{width:21px;height:21px;min-height:0;margin:0;flex:none}
 @media(min-width:350px){.paired #dash-shopping .bar h2{font-size:clamp(14px,4vw,16px)}.paired #cashHome #cashPrivacy{position:relative}.paired #cashHome .cashMain.deficit{color:#932034}}
 @media(min-width:350px) and (prefers-color-scheme:dark){.paired #cashHome .cashMain.deficit{color:#ffa994}}
+
+/* Lange Beschriftungen auf schmalen Geräten und im Querformat. */
+dialog .row>h2, #profile summary, #tabs button{overflow-wrap:anywhere;min-width:0}
+#languageSettings select{min-height:44px}
+#languageStatus:empty{display:none}
+@media(max-width:375px){
+ header{gap:6px}
+ #settings{padding:10px 8px;min-height:44px}
+ dialog .row:has(>.close){flex-wrap:wrap}
+ dialog .row>.close{margin-inline-start:auto}
+ #profile button{white-space:normal;overflow-wrap:anywhere}
+}
+@media(orientation:landscape) and (max-height:500px){
+ main{padding-inline:max(16px,env(safe-area-inset-left),env(safe-area-inset-right))}
+ dialog{max-height:92dvh}
+}

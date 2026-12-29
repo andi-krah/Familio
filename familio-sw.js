@@ -1,8 +1,8 @@
-importScripts('./de.js?v=150','./uk.js?v=150')
-const CACHE='familio-offline-v150'
-const assets=['offline.html','de.js?v=150','uk.js?v=150','i18n.js?v=150'].map(path=>new URL(path,self.registration.scope).href)
+importScripts('./de.js?v=151','./uk.js?v=151')
+const CACHE='familio-offline-v151'
+const assets=['offline.html','offline-store.js?v=151','de.js?v=151','uk.js?v=151','i18n.js?v=151'].map(path=>new URL(path,self.registration.scope).href)
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
- await caches.delete('familio-offline-v1')
+ await Promise.all(['familio-offline-v1','familio-offline-v150'].map(name=>caches.delete(name)))
  await self.clients.claim()
 })()))
 const OFFLINE=new URL('offline.html',self.registration.scope).href
@@ -12,6 +12,7 @@ self.addEventListener('install',event=>event.waitUntil((async()=>{
 })()))
 // Nur beim Öffnen der App ohne Netz die Offline-Liste zeigen.
 self.addEventListener('fetch',event=>{
+ if(event.request.method!=='GET')return
  if(assets.includes(event.request.url)){
   event.respondWith(caches.open(CACHE).then(async cache=>await cache.match(event.request)||fetch(event.request)))
   return
