@@ -242,7 +242,7 @@ globalThis.familio_uk = {
   "Person hinzufügen": "Додати людину",
   "Neue Person": "Нова людина",
   "Profil entfernen": "Видалити профіль",
-  "Familio · Version 1.6": "Familio · Версія 1.6",
+  "Familio · Version 1.6.1": "Familio · Версія 1.6.1",
   "Die Sprache kannst du unter „Sprache & Region“ ändern.": "Змінити мову можна в розділі «Мова й регіон».",
   "In den Finanzen findest du Verträge und Abos. Öffne eine wiederkehrende Fixkostenbuchung und ergänze den Anbieter, um sie dort aufzunehmen.": "У фінансах є договори й підписки. Щоб додати договір, відкрийте регулярну постійну витрату та вкажіть постачальника.",
   "Orange markierte Fristen liegen höchstens 30 Tage in der Zukunft oder sind bereits verstrichen. Prüfe sie direkt in der App.": "Помаранчеві терміни спливають протягом 30 днів або вже минули. Перевірте їх у застосунку.",
@@ -803,7 +803,6 @@ globalThis.familio_uk = {
   "Neue Pinnwandeinträge": "Нові дописи на дошці",
   "Heutige Termine und fällige Aufgaben auf der Startseite": "Сьогоднішні події та завдання на сьогодні й прострочені завдання на головній сторінці",
   "Für Geburtstage und Pinnwand zuerst unten die Erinnerungen aktivieren. Der Zusatzversand muss eingerichtet sein.": "Для днів народження й дошки спочатку ввімкніть нагадування нижче. Потрібне налаштування додаткових сповіщень на сервері.",
-  "Neu auf der Startseite sind Geburtstage, Familienpinnwand und persönliche Hinweise.": "На головній сторінці з’явилися дні народження, сімейна дошка й особисті нагадування.",
   "Familienbereich nicht verfügbar. Verbindung und Einrichtung für Version 1.6 prüfen.": "Сімейний розділ недоступний. Перевірте з’єднання й налаштування версії 1.6.",
   "Alter beim Geburtstag: {n}": "Вік у день народження: {n}",
   "Diesen Eintrag für die Familie löschen?": "Видалити цей запис для всієї родини?",
@@ -817,5 +816,10 @@ globalThis.familio_uk = {
   "Zusatzversand einschalten": "Увімкнути додаткові сповіщення",
   "Zusatzversand ausschalten": "Вимкнути додаткові сповіщення",
   "Eine Geburtstagserinnerung wartet in Familio.": "У Familio є нагадування про день народження.",
-  "Es gibt Neuigkeiten auf der Familienpinnwand.": "На сімейній дошці є новини."
+  "Es gibt Neuigkeiten auf der Familienpinnwand.": "На сімейній дошці є новини.",
+  "Die Symbole neben der Begrüßung öffnen Pinnwand, Geburtstage und Hinweise.": "Значки біля привітання відкривають дошку, дні народження й сповіщення.",
+  "Keine aktuellen Hinweise.": "Нових сповіщень немає.",
+  "{name} wird heute {n}!": "{name} сьогодні виповнюється {n}!",
+  "Neue Familiennachricht": "Нове сімейне повідомлення",
+  "Heute hat {name} Geburtstag!": "Сьогодні день народження у {name}!"
 }

@@ -545,12 +545,27 @@ dialog .row>h2, #profile summary, #tabs button{overflow-wrap:anywhere;min-width:
  dialog{max-height:92dvh}
 }
 
-#familyHub{display:grid;gap:8px;margin:12px 0 18px}
-#familyHub details,.familyCard{border-radius:18px;background:var(--paper);padding:12px 15px;box-shadow:var(--shadow);overflow-wrap:anywhere}
-#familyHub details:nth-of-type(2){background:var(--mint);color:var(--deep)}
-#familyHub details:nth-of-type(3){background:var(--soft)}
-#familyHub summary{font-weight:700;cursor:pointer}
-#familyHub details[open] summary{margin-bottom:12px}
+.greeting,.shortcuts{display:flex;align-items:center;gap:6px}
+.greeting{justify-content:space-between;margin:3px 0 14px}
+.welcome .greeting #greet{min-width:0;margin:0;overflow-wrap:anywhere;font-size:clamp(23px,6.6vw,32px)}
+.shortcuts{flex:none}
+.shortcuts button{position:relative;display:grid;place-items:center;width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;background:var(--paper);border:1px solid var(--line);color:var(--sub)}
+.shortcuts .symbol,.todayRow .symbol{width:23px;height:23px;flex:none}
+#boardShortcut,.todayRow.board svg{color:var(--deep)}
+#birthdayShortcut,.todayRow.birthday svg{color:#7050b8}
+@media(prefers-color-scheme:dark){#birthdayShortcut,.todayRow.birthday svg{color:#d8baff}}
+.shortcuts .hasNotice:after{content:"";position:absolute;top:-2px;right:1px;border-radius:50%;width:9px;height:9px;background:var(--brand);border:2px solid var(--bg)}
+#birthdayShortcut.hasNotice:after{background:currentColor}
+@media(max-width:360px){.shortcuts{gap:1px}.welcome .greeting #greet{font-size:21px}}
+#familyToday:not(:empty){border-radius:18px;border:1px solid var(--line);background:var(--paper);margin-bottom:8px;overflow:hidden}
+.todayRow{display:flex;align-items:center;gap:12px;padding:12px 14px;min-height:50px;width:100%;text-align:left;color:var(--ink);background:none;border-radius:0;font-size:15px;overflow-wrap:anywhere}
+.todayRow+.todayRow{border-top:1px solid var(--line)}
+.todayRow .arrow{margin-inline-start:auto}
+#familyToday:not(:empty)+#agenda .empty{display:none}
+.familyCard{border-radius:18px;background:var(--bg);padding:12px 15px;overflow-wrap:anywhere}
+#familyHub h2{overflow-wrap:anywhere}
+#familyHub button{overflow-wrap:anywhere}
+#markBoard{margin-top:12px}
 #familyHub ul{padding-inline-start:18px}
 #familyHub button,.familyCard button{font-size:14px;min-height:44px}
 .familyCard{color:var(--ink);margin:8px 0}
