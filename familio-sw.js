@@ -1,8 +1,8 @@
-importScripts('./de.js?v=151','./uk.js?v=151')
-const CACHE='familio-offline-v151'
-const assets=['offline.html','offline-store.js?v=151','de.js?v=151','uk.js?v=151','i18n.js?v=151'].map(path=>new URL(path,self.registration.scope).href)
+importScripts('./de.js?v=160','./uk.js?v=160')
+const CACHE='familio-offline-v160'
+const assets=['offline.html','offline-store.js?v=160','de.js?v=160','uk.js?v=160','i18n.js?v=160'].map(path=>new URL(path,self.registration.scope).href)
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
- await Promise.all(['familio-offline-v1','familio-offline-v150'].map(name=>caches.delete(name)))
+ await Promise.all(['familio-offline-v1','familio-offline-v150','familio-offline-v151'].map(name=>caches.delete(name)))
  await self.clients.claim()
 })()))
 const OFFLINE=new URL('offline.html',self.registration.scope).href
@@ -21,12 +21,12 @@ self.addEventListener('fetch',event=>{
  event.respondWith(fetch(event.request).catch(async()=>await (await caches.open(CACHE)).match(OFFLINE)||Response.error()))
 })
 self.addEventListener('push',event=>{
- let test=false
- try{test=event.data.json().test===true}catch{}
+ let test=false,type
+ try{const data=event.data.json();test=data.test===true;type=data.type}catch{}
  event.waitUntil((async()=>{
   const cache=await caches.open('familio-settings')
   const lang=await (await cache.match(new URL('language',self.registration.scope)))?.text()
-  const key=test?'Erinnerungen sind auf diesem Gerät aktiv.':'Ein Termin oder eine Aufgabe steht an. Öffne Familio für Details.'
+  const key=type==='birthday'?'Eine Geburtstagserinnerung wartet in Familio.':type==='board'?'Es gibt Neuigkeiten auf der Familienpinnwand.':test?'Erinnerungen sind auf diesem Gerät aktiv.':'Ein Termin oder eine Aufgabe steht an. Öffne Familio für Details.'
   return self.registration.showNotification('Familio',{
   body:(lang==='uk'&&self.familio_uk[key])||self.familio_de[key]||key,
   icon:new URL('familio-192.png',self.registration.scope).href

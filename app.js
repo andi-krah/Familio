@@ -1,6 +1,8 @@
-import * as offline from './offline-store.js?v=151'
-import {tr,countLabel,locale,setupLanguage,onLanguageChange} from './i18n.js?v=151'
-import {setup as setupScan, recognizePage, receiptLines} from "./scan.js?v=151"
+import {setupFamily} from './family.js?v=160'
+let familyHub
+import * as offline from './offline-store.js?v=160'
+import {tr,countLabel,locale,setupLanguage,onLanguageChange} from './i18n.js?v=160'
+import {setup as setupScan, recognizePage, receiptLines} from "./scan.js?v=160"
 import {createClient} from './sdk.js'
 import {url,key} from './config.js'
 let offlineOwner
@@ -92,6 +94,7 @@ async function pushState(){
   if(!registration)await preparePush()
   if(!registration?.pushManager||!('Notification' in window))return pushMessage(tr('Öffne Familio auf dem iPhone über das Symbol auf dem Home-Bildschirm. Dieses Browserfenster unterstützt kein Web Push.'))
   const sub=await registration.pushManager.getSubscription()
+  familyHub?.device(sub)
   $('disable').hidden=!sub
   if(Notification.permission==='denied')return pushMessage(tr('Mitteilungen sind blockiert. Erlaube sie in den Geräteeinstellungen für Familio.'))
   const res=await db.rpc('familio_key')
@@ -120,7 +123,7 @@ $('enable').onclick=async()=>{
 async function deactivate(){
  const sub=await registration?.pushManager.getSubscription()
  if(!sub)return
- try{check(await db.rpc('familio_abo',{daten:sub.toJSON(),aktiv:false}))}
+ try{await familyHub?.forget(sub);check(await db.rpc('familio_abo',{daten:sub.toJSON(),aktiv:false}))}
  finally{await sub.unsubscribe()}
 }
 $('disable').onclick=async()=>{try{await deactivate();await pushState();pushMessage(tr('Erinnerungen auf diesem Gerät deaktiviert.'))}catch(e){pushMessage(message(e))}}
@@ -572,6 +575,7 @@ function taskRow(t,d){
  row.append(tick,btn);return row
 }
 function drawTasks(){
+ familyHub?.drawAlerts()
  const d=today(), now=d+' '+berlinTime(), late=t=>dueKey(t)<now
  const pri={Hoch:0,Normal:1,Niedrig:2}
  const sorted=tasks.slice().sort((a,b)=>dueKey(a).localeCompare(dueKey(b))||pri[a.prioritaet]-pri[b.prioritaet]||a.titel.localeCompare(b.titel,locale))
@@ -1044,9 +1048,10 @@ function render(){
   const matches=visible.filter(e=>onDay(e,d))
   b.setAttribute('aria-label',d+tr(' · Termine ')+matches.length)
   b.setAttribute('aria-pressed',String(d===selected))
-  if(matches.length){
+  if(matches.length||familyHub?.occurrences(d).length){
    const dots=element('span','','dots')
-   for(const color of [...new Set(matches.map(eventColor))].slice(0,3))dots.append(circle(color))
+   if(familyHub?.occurrences(d).length)dots.append(circle('#db7397'))
+   for(const color of [...new Set(matches.map(eventColor))].slice(0,3-dots.childElementCount))dots.append(circle(color))
    b.append(dots)
   }
   b.onclick=()=>show(d);grid.append(b)
@@ -1054,7 +1059,8 @@ function render(){
  for(const id of ['list','future']){
   const future=id==='future',root=$(id);root.replaceChildren()
   const items=future?visible.filter(e=>e.tag>today()).slice(0,5):visible.filter(e=>onDay(e,selected))
-  if(!items.length)root.append(element('p',future?tr('Keine weiteren Termine geplant.'):tr('Dieser Tag ist noch frei.'),'empty'))
+  if(!future&&familyHub)root.append(...familyHub.dayCards(selected))
+  if(!items.length&&!root.childElementCount)root.append(element('p',future?tr('Keine weiteren Termine geplant.'):tr('Dieser Tag ist noch frei.'),'empty'))
   for(const item of items){
    const b=element(writer||future?'button':'div','','card '+item.art)
    b.style.setProperty('--dot',eventColor(item));const details=element('div','')
@@ -1136,6 +1142,8 @@ async function start(){
   }
  }
  initFood();initTasks()
+ familyHub=setupFamily({db:demo?null:db,uid:sessionId,writer,today,shift,render,getEvents:()=>events,getTasks:()=>tasks})
+ familyHub.load()
  if(demo)registerExamples(tasks,['titel'])
  render()
  onLanguageChange(()=>{
