@@ -1,11 +1,11 @@
-import {periods,report,deadlineState} from './reports.js?v=170'
-import {parseReceipt,enhanceReceipt} from './receipt.js?v=170'
+import {periods,report,deadlineState} from './reports.js?v=171'
+import {parseReceipt,enhanceReceipt,suggestCategory,allocation} from './receipt.js?v=171'
 let deadlineCount=0
-import {setupFamily} from './family.js?v=170'
+import {setupFamily} from './family.js?v=171'
 let familyHub
-import * as offline from './offline-store.js?v=170'
-import {tr,countLabel,locale,setupLanguage,onLanguageChange} from './i18n.js?v=170'
-import {setup as setupScan, recognizePage, receiptLines} from "./scan.js?v=170"
+import * as offline from './offline-store.js?v=171'
+import {tr,countLabel,locale,setupLanguage,onLanguageChange} from './i18n.js?v=171'
+import {setup as setupScan, recognizePage, receiptLines} from "./scan.js?v=171"
 import {createClient} from './sdk.js'
 import {url,key} from './config.js'
 let offlineOwner
@@ -1533,7 +1533,12 @@ function initFinance(){
   const totals=new Map()
   for(const r of list){
    if(r.art!=='Ausgabe'&&r.art!=='Fixkosten')continue
-   totals.set(group(r),(totals.get(group(r))||0)+r.cent)
+   const parts=allocation(r.bon_artikel,r.cent)
+   if(!parts)totals.set(group(r),(totals.get(group(r))||0)+r.cent)
+   else for(const [category,cent] of parts){
+    const key=group({kategorie:category})
+    totals.set(key,(totals.get(key)||0)+cent)
+   }
   }
   return totals
  }
@@ -1832,12 +1837,13 @@ function initFinance(){
   entries.replaceChildren()
   for(const r of list){
    if(r.art==='Budget')continue
-   const info=[fmt(new Date(r.date),{day:'2-digit',month:'2-digit'}),tr(r.art),categoryLabel(r.kategorie),r.bon_artikel?tr('Beleg'):null,affects(r.art)&&accounts.length?accountName(r.konto_id):null,tr(intervals[r.intervall])]
+   const info=[fmt(new Date(r.date),{day:'2-digit',month:'2-digit'}),tr(r.art),allocation(r.bon_artikel,r.cent)?tr('Aufgeteilt'):categoryLabel(r.kategorie),r.bon_artikel?tr('Beleg'):null,affects(r.art)&&accounts.length?accountName(r.konto_id):null,tr(intervals[r.intervall])]
    entries.append(line(r.titel,euro(r.art==='Einnahme'?r.cent:-r.cent),info.filter(Boolean).join(' · '),r))
   }
   if(!entries.childElementCount)entries.append(element('p',tr('Für diesen Monat gibt es noch keine Buchungen.')))
   const previous=expenses(forMonth(monthOf(shift(month+'-01',-1))))
   const names=new Map(rows.map(r=>[group(r),categoryLabel(r.kategorie)]))
+  for(const name of categories)names.set(name.toLowerCase(),categoryLabel(name))
   drawStats(totals,previous,names)
  }
  function drawStats(totals,previous,names){
@@ -1987,7 +1993,7 @@ function initFinance(){
  }
  let scanPhoto='',savedBon,bonToken=0
  const bonList=$('bonList')
- function bonRow(name='',cent=null){
+ function bonRow(name='',cent=null,category='',fuel=null){
   if(bonList.childElementCount>=200)return alert(tr('Maximal 200 Artikel pro Beleg.'))
   const box=element('div','','bonItem')
   const field=(title,value)=>{
@@ -2007,22 +2013,48 @@ function initFinance(){
   del.type='button'
   del.setAttribute('aria-label',tr('Artikel entfernen'))
   del.onclick=()=>{box.remove();checkBon()}
-  box.append(del)
+  const select=document.createElement('select')
+  select.setAttribute('aria-label',tr('Artikelkategorie'))
+  for(const key of categories)if(key!=='Gehalt')select.add(new Option(categoryLabel(key),key))
+  const suggest=()=>suggestCategory(label.value,categoryValue($('category').value.trim()))
+  const label=box.firstChild
+  const assign=value=>{
+   if(!Array.from(select.options).some(o=>o.value===value))select.add(new Option(categoryLabel(value),value))
+   select.value=value
+  }
+  assign(category||suggest())
+  let manual=!!category
+  select.onchange=()=>{manual=true;checkBon()}
+  label.oninput=()=>{if(!manual)assign(suggest())}
+  box.fuel=fuel
+  box.append(del,select)
   bonList.append(box)
  }
  function readBon(){
   return Array.from(bonList.children,box=>{
    const [label,price]=box.querySelectorAll('input')
    const raw=price.value.trim()
-   return {name:label.value.trim(),cent:/^-?\d{1,7}([.,]\d{1,2})?$/.test(raw)?Math.round(Number(raw.replace(',','.'))*100):NaN}
+   const meta=box.fuel?{fuel:box.fuel}:{}
+   if($('splitBon').checked)meta.category=box.querySelector('select').value
+   return {...meta,name:label.value.trim(),cent:/^-?\d{1,7}([.,]\d{1,2})?$/.test(raw)?Math.round(Number(raw.replace(',','.'))*100):NaN}
   })
  }
  function checkBon(){
   if($('bonPanel').hidden)return
+  const allowed=['Ausgabe','Fixkosten'].includes(kind.value)
+  $('splitLabel').hidden=!allowed
+  if(!allowed)$('splitBon').checked=false
+  bonList.classList.toggle('split',$('splitBon').checked)
   const items=readBon()
+  const fuel=items.find(i=>i.fuel)?.fuel
+  const decimal=(n,d)=>new Intl.NumberFormat(locale,{minimumFractionDigits:d,maximumFractionDigits:3}).format(n)
+  $('fuelInfo').textContent=fuel?decimal(fuel.liters,2)+tr(' Liter · ')+decimal(fuel.price,3)+tr(' €/Liter'):''
   const sum=items.reduce((s,i)=>s+i.cent,0)
   const total=Math.round(Number($('amount').value.replace(',','.'))*100)
   $('bonCount').textContent=items.length+tr(' Artikel · bearbeiten')
+  const parts=allocation(items,total)
+  $('splitInfo').textContent=!$('splitBon').checked?'':parts?
+   Array.from(parts,([key,value])=>categoryLabel(key)+' '+euro(value)).join(' · '):tr('Preise und Rabatte prüfen oder Aufteilung ausschalten.')
   const difference=total-sum
   const note=$('bonSum')
   note.classList.toggle('warning',!items.length||!Number.isFinite(difference)||difference!==0)
@@ -2046,7 +2078,16 @@ function initFinance(){
   if(scanPhoto)$('bonImage').src=scanPhoto
   bonList.replaceChildren()
   $('bonLines').open=false
-  for(const item of scan?.items||row?.bon_artikel||[])bonRow(item.name,item.cent)
+  const items=scan?.items||row?.bon_artikel||[]
+  const fuelItem=items.find(i=>/liter|super e10|diesel/i.test(i.name))||items[0]
+  for(const item of items)bonRow(item.name,item.cent,item.category,item.fuel||(item===fuelItem?scan?.fuel:null))
+  const suggested=scan&&allocation(items.map((item,i)=>({
+   ...item,category:bonList.children[i].querySelector('select').value
+  })),Math.round(Number(scan.amount.replace(',','.'))*100))
+  $('splitBon').checked=!!(row?.bon_artikel?.some(i=>i.category)||suggested?.size>1)
+  if(suggested?.size===1)$('category').value=categoryLabel(suggested.keys().next().value)
+  if(suggested?.size>1&&!$('category').value)$('category').value=categoryLabel('Sonstiges')
+  $('bonLines').open=!!scan&&!!items.length
   if(enabled)checkBon()
  }
  $('bonPreview').ontoggle=async()=>{
@@ -2060,6 +2101,10 @@ function initFinance(){
    $('bonImage').src=src
    $('bonStatus').textContent=''
   }catch{if(token===bonToken)$('bonStatus').textContent=tr('Foto konnte nicht geladen werden. Bitte aktualisieren.')}
+ }
+ $('splitBon').onchange=()=>{
+  if($('splitBon').checked)$('bonLines').open=true
+  checkBon()
  }
  $('bonAdd').onclick=()=>{bonRow();checkBon();bonList.lastElementChild?.firstChild.focus()}
  for(const id of ['bonList','moneyDay','amount'])$(id).addEventListener('input',checkBon)
@@ -2130,6 +2175,7 @@ function initFinance(){
    checkBon()
    const items=readBon()
    if(items.some(i=>!i.name||!Number.isFinite(i.cent)))return alert(tr('Bitte die Artikelnamen und Preise prüfen.'))
+   if($('splitBon').checked&&!allocation(items,data.cent))return alert(tr('Preise und Rabatte prüfen oder Aufteilung ausschalten.'))
    if($('bonDupe').textContent&&!confirm($('bonDupe').textContent+tr(' Trotzdem speichern?')))return
    if(items.length&&items.reduce((n,i)=>n+i.cent,0)!==data.cent&&!confirm(tr('Die Artikelsumme weicht ab. Trotzdem den eingegebenen Gesamtbetrag buchen?')))return
    data.bon_artikel=items
@@ -2166,6 +2212,7 @@ function initFinance(){
  $('deleteMoney').onclick=()=>save(true)
  repeat.onchange=$('moneyDay').onchange=$('moneyEnd').onchange=options
  kind.onchange=()=>{
+  checkBon()
   if(!editing)repeat.value=['Fixkosten','Budget'].includes(kind.value)?'1':'0'
   options()
  }
@@ -2327,6 +2374,7 @@ function setupReceipt(review){
       const second=parseReceipt(receiptLines(retry))
       if(result.amount&&(second.conflict||(second.amount&&second.amount!==result.amount)))result.amount=''
       else if(!result.amount&&!result.conflict&&second.amount)result.amount=second.amount
+      if(!result.fuel)result.fuel=second.fuel
       if(!result.date)result.date=second.date
       if(!result.title)result.title=second.title
       if(!result.category)result.category=second.category

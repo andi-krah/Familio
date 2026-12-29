@@ -72,7 +72,7 @@ export function parseReceipt(raw){
  // A card receipt can show only a partial payment.
  const amounts=totals.size?totals:fallback
  const amount=amounts.size===1?[...amounts][0]:''
- return {text,title,category,date,amount,conflict:amounts.size>1,items:bonItems(lines)}
+ return {text,title,category,date,amount,fuel:fuelInfo(lines),conflict:amounts.size>1,items:bonItems(lines)}
 }
 
 
@@ -98,4 +98,35 @@ export function enhanceReceipt(source){
  for(let i=0;i<pixels.length;i+=4)pixels[i]=pixels[i+1]=pixels[i+2]=(pixels[i]-lo)*scale
  ctx.putImageData(image,0,0)
  return canvas
+}
+
+// Technische Kategorien bleiben sprachunabhängig.
+export function suggestCategory(name,store){
+ if(/\b(?:super(?: plus| e[15]0?)?|diesel|benzin|e10|e5|adblue|kraftstoff)\b/i.test(name))return 'Mobilität'
+ if(/\b(?:elfa|pod|tabak|zigaretten|vape)\b/i.test(name))return 'Sonstiges'
+ if(/\b(?:brot|milch|wasser|cola|kaffee|brötchen|butter|käse|bananen|schokolade|snickers|croissant|sandwich)\b/i.test(name))return 'Lebensmittel'
+ if(/\b(?:shampoo|zahnpasta|duschgel|seife|deo|windeln)\b/i.test(name))return 'Drogerie'
+ return store==='Mobilität'?'Sonstiges':store||'Sonstiges'
+}
+
+export function fuelInfo(lines){
+ const text=lines.join(' ')
+ const volume=text.match(/\b(\d{1,4}[.,]\d{1,3})\s*(?:liter|l)\b/i)
+ const unit=text.match(/\b(\d{1,2}[.,]\d{2,3})\s*(?:EUR|€)?\s*(?:pro|\/)\s*(?:liter|l)\b/i)
+ if(!volume||!unit)return null
+ return {liters:Number(volume[1].replace(',','.')),price:Number(unit[1].replace(',','.'))}
+}
+
+// Nur vollständige, centgenaue Aufteilungen dürfen die Hauptkategorie ersetzen.
+export function allocation(items,total){
+ if(!items?.length)return null
+ const parts=new Map()
+ let sum=0
+ for(const item of items){
+  if(typeof item.category!=='string'||!item.category.trim()||!Number.isSafeInteger(item.cent))return null
+  sum+=item.cent
+  parts.set(item.category,(parts.get(item.category)||0)+item.cent)
+ }
+ if(sum!==total||[...parts.values()].some(n=>n<0))return null
+ return parts
 }
