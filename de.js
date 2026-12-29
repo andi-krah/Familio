@@ -242,7 +242,7 @@ globalThis.familio_de = {
   "Person hinzufügen": "Person hinzufügen",
   "Neue Person": "Neue Person",
   "Profil entfernen": "Profil entfernen",
-  "Familio · Version 1.7": "Familio · Version 1.7",
+  "Familio · Version 1.7.1": "Familio · Version 1.7.1",
   "Die Sprache kannst du unter „Sprache & Region“ ändern.": "Die Sprache kannst du unter „Sprache & Region“ ändern.",
   "In den Finanzen findest du Verträge und Abos. Öffne eine wiederkehrende Fixkostenbuchung und ergänze den Anbieter, um sie dort aufzunehmen.": "In den Finanzen findest du Verträge und Abos. Öffne eine wiederkehrende Fixkostenbuchung und ergänze den Anbieter, um sie dort aufzunehmen.",
   "Orange markierte Fristen liegen höchstens 30 Tage in der Zukunft oder sind bereits verstrichen. Prüfe sie direkt in der App.": "Orange markierte Fristen liegen höchstens 30 Tage in der Zukunft oder sind bereits verstrichen. Prüfe sie direkt in der App.",
@@ -850,5 +850,12 @@ globalThis.familio_de = {
   "Kündigungsfrist prüfen": "Kündigungsfrist prüfen",
   "Kündigungsfristen in den nächsten 30 Tagen: {n}": "Kündigungsfristen in den nächsten 30 Tagen: {n}",
   "Kontrast wird verbessert …": "Kontrast wird verbessert …",
-  "Neu in den Finanzen sind Jahresberichte, Sparfortschritt, Kündigungshinweise und eine verbesserte Bonerkennung.": "Neu in den Finanzen sind Jahresberichte, Sparfortschritt, Kündigungshinweise und eine verbesserte Bonerkennung."
+  "Neu in den Finanzen sind Jahresberichte, Sparfortschritt, Kündigungshinweise und eine verbesserte Bonerkennung.": "Neu in den Finanzen sind Jahresberichte, Sparfortschritt, Kündigungshinweise und eine verbesserte Bonerkennung.",
+  "Artikelkategorie": "Artikelkategorie",
+  "Aufgeteilt": "Aufgeteilt",
+  " Liter · ": " Liter · ",
+  " €/Liter": " €/Liter",
+  "Nach Artikelkategorien aufteilen": "Nach Artikelkategorien aufteilen",
+  "Preise und Rabatte prüfen oder Aufteilung ausschalten.": "Preise und Rabatte prüfen oder Aufteilung ausschalten.",
+  "Neu sind Artikelkategorien und Tankangaben auf Kassenbons.": "Neu sind Artikelkategorien und Tankangaben auf Kassenbons."
 }

@@ -242,7 +242,7 @@ globalThis.familio_uk = {
   "Person hinzufügen": "Додати людину",
   "Neue Person": "Нова людина",
   "Profil entfernen": "Видалити профіль",
-  "Familio · Version 1.7": "Familio · Версія 1.7",
+  "Familio · Version 1.7.1": "Familio · Версія 1.7.1",
   "Die Sprache kannst du unter „Sprache & Region“ ändern.": "Змінити мову можна в розділі «Мова й регіон».",
   "In den Finanzen findest du Verträge und Abos. Öffne eine wiederkehrende Fixkostenbuchung und ergänze den Anbieter, um sie dort aufzunehmen.": "У фінансах є договори й підписки. Щоб додати договір, відкрийте регулярну постійну витрату та вкажіть постачальника.",
   "Orange markierte Fristen liegen höchstens 30 Tage in der Zukunft oder sind bereits verstrichen. Prüfe sie direkt in der App.": "Помаранчеві терміни спливають протягом 30 днів або вже минули. Перевірте їх у застосунку.",
@@ -850,5 +850,12 @@ globalThis.familio_uk = {
   "Kündigungsfrist prüfen": "Перевірити строк розірвання договору",
   "Kündigungsfristen in den nächsten 30 Tagen: {n}": "Строки розірвання договорів протягом 30 днів: {n}",
   "Kontrast wird verbessert …": "Підвищення контрастності …",
-  "Neu in den Finanzen sind Jahresberichte, Sparfortschritt, Kündigungshinweise und eine verbesserte Bonerkennung.": "У фінансах з’явилися річні звіти, прогрес заощаджень, нагадування про розірвання договорів і покращене розпізнавання чеків."
+  "Neu in den Finanzen sind Jahresberichte, Sparfortschritt, Kündigungshinweise und eine verbesserte Bonerkennung.": "У фінансах з’явилися річні звіти, прогрес заощаджень, нагадування про розірвання договорів і покращене розпізнавання чеків.",
+  "Artikelkategorie": "Категорія товару",
+  "Aufgeteilt": "Розподілено",
+  " Liter · ": " л · ",
+  " €/Liter": " €/л",
+  "Nach Artikelkategorien aufteilen": "Розподілити за категоріями товарів",
+  "Preise und Rabatte prüfen oder Aufteilung ausschalten.": "Перевірте ціни та знижки або вимкніть розподіл.",
+  "Neu sind Artikelkategorien und Tankangaben auf Kassenbons.": "Нові можливості — категорії товарів і дані про пальне в чеках."
 }

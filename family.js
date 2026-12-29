@@ -1,4 +1,4 @@
-import {tr,locale,onLanguageChange} from './i18n.js?v=170'
+import {tr,locale,onLanguageChange} from './i18n.js?v=171'
 const $=id=>document.getElementById(id)
 const node=(tag,text,cls='')=>{
  const el=document.createElement(tag)

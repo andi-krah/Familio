@@ -25,3 +25,12 @@ assert.equal(parseReceipt(['Zwischensumme 9,00','Kartenzahlung 3,00']).amount,''
 assert.equal(parseReceipt(['LIDL','5UMME 25,OO']).amount,'25,00')
 assert.equal(parseReceipt(['Brötchen 1,20','2 x 0,60','SUMME 1,20']).items.length,1)
 console.log('Finanzen und Bontexte OK')
+import {allocation,suggestCategory} from '../receipt.js'
+const tank=parseReceipt(['JET','Pod 8,00 EUR','Super E10 Zapfpunkt: 01','30,00 Liter 54,00 EUR','1,800 EUR pro Liter','Gesamt Brutto 62,00 EUR','Gesamt Netto 52,10 EUR','VISA 62,00 EUR'])
+assert.deepEqual(tank.fuel,{liters:30,price:1.8})
+const parts=tank.items.map(i=>({...i,category:suggestCategory(i.name,tank.category)}))
+assert.deepEqual([...allocation(parts,6200)],[['Sonstiges',800],['Mobilität',5400]])
+assert.equal(allocation(parts,6300),null)
+assert.equal(allocation(tank.items,6200),null)
+assert.equal(allocation([...parts,{category:'Wohnen',cent:-100}],6100),null)
+assert.equal(allocation([...parts,{category:'Mobilität',cent:-100}],6100).get('Mobilität'),5300)
