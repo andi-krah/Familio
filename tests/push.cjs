@@ -17,6 +17,12 @@ run('familio-sw.js')
 assert.deepEqual(Object.keys(context.familio_de).sort(),Object.keys(context.familio_uk).sort())
 async function check(){
  for(lang of ['de','uk',undefined]){
+  for(const [type,key] of [['birthday','Eine Geburtstagserinnerung wartet in Familio.'],['board','Es gibt Neuigkeiten auf der Familienpinnwand.']]){
+   let result
+   handlers.push({data:{json:()=>({type})},waitUntil:promise=>{result=promise}})
+   await result
+   assert.equal(notification.body,lang==='uk'?context.familio_uk[key]:key)
+  }
   for(const test of [true,false]){
    let result
    handlers.push({data:{json:()=>({test})},waitUntil:promise=>{result=promise}})
