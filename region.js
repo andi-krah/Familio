@@ -1,4 +1,5 @@
-import {tr,locale,onLanguageChange} from './i18n.js?v=200'
+import {bridges} from './review.js?v=210'
+import {tr,locale,onLanguageChange} from './i18n.js?v=210'
 const $=id=>document.getElementById(id)
 const states={BW:'Baden-Württemberg',BY:'Bayern',BE:'Berlin',BB:'Brandenburg',HB:'Bremen',HH:'Hamburg',HE:'Hessen',MV:'Mecklenburg-Vorpommern',NI:'Niedersachsen',NW:'Nordrhein-Westfalen',RP:'Rheinland-Pfalz',SL:'Saarland',SN:'Sachsen',ST:'Sachsen-Anhalt',SH:'Schleswig-Holstein',TH:'Thüringen'}
 const condition=n=>n===0?'☀️ '+tr('Klar'):n<=2?'🌤️ '+tr('Leicht bewölkt'):n===3?'☁️ '+tr('Bewölkt'):n<=48?'🌫️ '+tr('Nebel'):n>=95?'⛈️ '+tr('Gewitter'):n>=71&&n<=77||n>=85?'❄️ '+tr('Schnee'):'🌧️ '+tr('Regen')
@@ -82,10 +83,19 @@ export function setupRegion({uid,today,jump,render,selected,node,button,date}){
  const year=()=>Number($('regionYear').value)
  const list=y=>holidays.get(Number(y))||[]
  function drawDates(){
+  const bridgeBox=$('bridgeList')
+  bridgeBox.replaceChildren()
+  const suggestions=list(year()).filter(h=>h.from)
+  if(suggestions.length){
+   bridgeBox.append(node('h3',tr('Brückentage')),node('p',tr('Vorschläge für eine Arbeitswoche von Montag bis Freitag. Kein gesetzlicher Feiertag.')))
+   for(const h of suggestions)bridgeBox.append(button('🌉 '+date(h.start)+' · '+tr('Urlaubstag')+' · '+tr('Frei von')+' '+date(h.from)+' – '+date(h.to),()=>{
+    $('regionDlg').close();jump(h.start)
+   }))
+  }
   const box=$('regionDates')
   box.replaceChildren()
   if(!state)return
-  for(const h of list(year()))box.append(button(h.icon+' '+tr(h.title)+' · '+date(h.start)+(h.start===h.end?'':' – '+date(h.end)),()=>{
+  for(const h of list(year()).filter(h=>!h.from))box.append(button(h.icon+' '+tr(h.title)+' · '+date(h.start)+(h.start===h.end?'':' – '+date(h.end)),()=>{
    $('regionDlg').close();jump(h.start)
   }))
  }
@@ -97,11 +107,12 @@ export function setupRegion({uid,today,jump,render,selected,node,button,date}){
   if(year()===y)$('regionStatus').textContent=tr('Wird geladen …')
   try{
    const sets=await Promise.all(['PublicHolidays','SchoolHolidays'].map(type=>api('https://openholidaysapi.org/'+type,{
-    countryIsoCode:'DE',subdivisionCode:'DE-'+state,languageIsoCode:'DE',validFrom:y+'-01-01',validTo:y+'-12-31'
+    countryIsoCode:'DE',subdivisionCode:'DE-'+state,languageIsoCode:'DE',validFrom:type==='PublicHolidays'?(y-1)+'-12-24':y+'-01-01',validTo:type==='PublicHolidays'?(y+1)+'-01-08':y+'-12-31'
    })))
    if(token!==regionTicket)return
    const data=sets.flatMap((entries,i)=>entries.map(h=>({start:h.startDate,end:h.endDate,icon:i?'🎒':'📅',title:h.name[0].text}))).sort((a,b)=>a.start.localeCompare(b.start))
-   holidays.set(y,data)
+   const included=data.filter(h=>h.end>=y+'-01-01'&&h.start<=y+'-12-31')
+   holidays.set(y,[...included,...bridges(sets[0],y)])
    if(year()===y)$('regionStatus').textContent=data.length?'':tr('Keine passenden Einträge.')
    drawDates();render()
   }catch{
@@ -136,5 +147,11 @@ export function setupRegion({uid,today,jump,render,selected,node,button,date}){
  drawWeather()
  refreshWeather()
  ensure(year())
- return {open,ensure,weather,dates:day=>list(day.slice(0,4)).filter(h=>h.start<=day&&h.end>=day)}
+ return {open,ensure,weather,nextBridge:()=>{
+  const now=today(),y=Number(now.slice(0,4))
+  const next=list(y).find(h=>h.from&&h.start>=now)
+  if(next)return next
+  if(state&&holidays.has(y))ensure(y+1)
+  return list(y+1).find(h=>h.from)
+ },dates:day=>list(day.slice(0,4)).filter(h=>h.start<=day&&h.end>=day)}
 }

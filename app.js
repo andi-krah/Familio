@@ -1,16 +1,20 @@
-import {setupHousehold} from './household.js?v=200'
+import {monthlyUsage} from './review.js?v=210'
+import {setupWidgets} from './widgets.js?v=210'
+import {setupDocuments} from './documents.js?v=210'
+let openReview,openDocuments
+import {setupHousehold} from './household.js?v=210'
 let household,foodSearch=()=>[],financeSearch=async()=>[]
-import {receipts,logbook,prices,thresholds,keyFor} from './insights.js?v=200'
-import {setupMembers} from './members.js?v=200'
+import {receipts,logbook,prices,thresholds,keyFor} from './insights.js?v=210'
+import {setupMembers} from './members.js?v=210'
 let budgetWarnings=[]
-import {periods,report,deadlineState} from './reports.js?v=200'
-import {parseReceipt,enhanceReceipt,suggestCategory,allocation} from './receipt.js?v=200'
+import {periods,report,deadlineState} from './reports.js?v=210'
+import {parseReceipt,enhanceReceipt,suggestCategory,allocation} from './receipt.js?v=210'
 let deadlineCount=0
-import {setupFamily} from './family.js?v=200'
+import {setupFamily} from './family.js?v=210'
 let familyHub
-import * as offline from './offline-store.js?v=200'
-import {tr,countLabel,locale,setupLanguage,onLanguageChange} from './i18n.js?v=200'
-import {setup as setupScan, recognizePage, receiptLines} from "./scan.js?v=200"
+import * as offline from './offline-store.js?v=210'
+import {tr,countLabel,locale,setupLanguage,onLanguageChange} from './i18n.js?v=210'
+import {setup as setupScan, recognizePage, receiptLines} from "./scan.js?v=210"
 import {createClient} from './sdk.js'
 import {url,key} from './config.js'
 let offlineOwner
@@ -887,6 +891,7 @@ function setupDashboard(account){
   if(v&&Array.isArray(v.order)&&Array.isArray(v.off)){
    layout.order=[...new Set([...v.order.filter(k=>keys.includes(k)),...keys])]
    layout.off=keys.filter(k=>v.off.includes(k))
+   layout.cards=v.cards;layout.enabled=v.enabled
    layout.compact=v.compact===true
    if(['sea','berry','forest','apricot'].includes(v.tone))layout.tone=v.tone
    if(['tight','wide'].includes(v.space))layout.space=v.space
@@ -894,10 +899,12 @@ function setupDashboard(account){
    layout.week=v.week!==false;layout.pair=v.pair===true
   }
  }catch{}
+ const widgets=setupWidgets({writer,layout:()=>layout,commit})
  const group=k=>$('dash-'+k)
  const list=$('layoutList')
  const links={meals:'foodLink',finance:'moneyLink',calendar:'openCal',tasks:'taskLink',shopping:'openShop'}
  function display(){
+  widgets()
   $('start').classList.toggle('compactHome',layout.compact)
   document.documentElement.dataset.tone=layout.tone
   for(const b of $('accents').children)b.setAttribute('aria-pressed',String(b.dataset.tone===layout.tone))
@@ -927,7 +934,7 @@ function setupDashboard(account){
  function commit(){
   const wasOff=group('finance').hidden
   display()
-  if(wasOff&&!group('finance').hidden&&view==='start')refreshCashHome?.()
+  if(wasOff!==group('finance').hidden&&view==='start')refreshCashHome?.()
   try{
    if(!storage)throw Error()
    localStorage.setItem(storage,JSON.stringify(layout))
@@ -1150,6 +1157,8 @@ async function start(){
  $('login').hidden=true
  $('settings').hidden=false
  openStart()
+ openDocuments=setupDocuments({db:demo?null:db,uid:sessionId,writer,check})
+ $('docsHome').onclick=openDocuments
  setupDashboard(sessionId)
  setupNav(sessionId)
  if(writer&&!demo&&sessionId)setupBackups(sessionId)
@@ -1478,7 +1487,7 @@ function initFinance(uid){
   button.disabled=true
   button.textContent=tr('PDF wird erstellt …')
   try{
-   const {financePDF}=await import('./pdf/export.js?v=200')
+   const {financePDF}=await import('./pdf/export.js?v=210')
    const blob=await financePDF({title,period,totals,sections,tr,euro,stamp:fmt(new Date(),{dateStyle:'long'})})
    if(view!=='money'||document.querySelector('dialog[open]')||lang!==locale)return
    pdfFile=new File([blob],filename,{type:'application/pdf'})
@@ -1780,6 +1789,76 @@ function initFinance(uid){
   return {income,fixed,variable,saved,remaining}
  }
  function dailyLimit(remaining,left){return Math.floor(Math.max(0,remaining)/left)}
+ const lastMonth=()=>monthOf(shift(monthOf(today())+'-01',-1))
+ let reviewKey=lastMonth(),reviewSource=[],reviewTicket=0
+ const reviewDialog=$('reviewDlg')
+ function reviewCard(source){
+  const key=lastMonth()
+  const box=$('reviewHome')
+  box.hidden=false
+  box.replaceChildren(element('strong',tr('Monatsrückblick')+' · '+monthName(key)))
+  if(!source||figures.hidden||$('dash-finance').hidden)return
+  const {remaining}=summaryOf(forMonth(key,source))
+  box.append(element('small',tr('Saldo')+' · '+euro(remaining)))
+ }
+ function drawReview(){
+  const key=reviewKey
+  const day=today()
+  $('reviewMonth').textContent=monthName(key)
+  $('reviewBack').disabled=key<='2000-01'
+  $('reviewNext').disabled=key>=monthOf(day)
+  const entries=m=>forMonth(m,reviewSource).filter(r=>r.date<=day&&r.gemeinsam===true)
+  const list=entries(key)
+  const {income,variable,fixed,saved,remaining}=summaryOf(list)
+  const surplus=income-fixed-variable
+  const box=$('reviewData')
+  const hero=element('article','','reviewHero')
+  hero.append(element('div',tr('Überschuss vor Rücklagen')),element('strong',euro(surplus)))
+  if(income>0)hero.append(element('p',tr('Sparquote')+' · '+new Intl.NumberFormat(locale,{style:'percent',maximumFractionDigits:1}).format(surplus/income)))
+  box.replaceChildren(hero,element('p',tr('Gemeinsame Buchungen bis heute. Die Sparquote zeigt den Anteil der Einnahmen nach Abzug der Ausgaben.')))
+  box.append(line(tr('Einnahmen'),euro(income)),line(tr('Ausgaben inkl. Fixkosten'),euro(fixed+variable)),line(tr('Rücklagen'),euro(saved)),line(tr('Saldo'),euro(remaining)))
+  const previous=monthOf(shift(key+'-01',-1))
+  const prior=entries(previous).filter(r=>key!==monthOf(day)||r.date.slice(8)<=day.slice(8))
+  if(prior.some(r=>['Fixkosten','Ausgabe'].includes(r.art))){
+   const last=summaryOf(prior)
+   const delta=variable+fixed-last.fixed-last.variable
+   box.append(line(tr('Ausgabenänderung'),(delta>0?'+':'')+euro(delta),key===monthOf(day)?tr('Gleicher Zeitraum im Vormonat'):monthName(previous)))
+  }
+  const names=new Map([...list.map(r=>r.kategorie),...categories].map(k=>[k.trim().toLowerCase(),categoryLabel(k)]))
+  const top=[...expenses(list)].sort((a,b)=>b[1]-a[1]).slice(0,3)
+  if(top.length)box.append(element('h3',tr('Größte Ausgabenkategorien')))
+  for(const [k,v] of top)box.append(line(names.get(k)||k,euro(v)))
+  box.append(element('h3',tr('Energie & Wasser')))
+  const meters=household.meters()
+  const usage=monthlyUsage(meters||[],key,day)
+  if(!usage.length)box.append(element('p',tr(meters?'Keine vergleichbaren Ablesungen.':'Zählerdaten nicht verfügbar.')))
+  for(const u of usage){
+   const label=tr({power:'Strom',water:'Wasser',gas:'Gas'}[u.code])
+   const value=(u.estimate?'≈ ':'')+u.value.toLocaleString(locale,{maximumFractionDigits:3})+(u.code==='power'?' kWh':' m³')
+   box.append(line(u.name,u.days?value:'–',[label,u.days+' / '+u.total+' '+tr('Tage'),u.reset?tr('Zählerstand prüfen'):''].filter(Boolean).join(' · ')))
+  }
+  if(usage.length)box.append(element('p',tr('Nur Tage zwischen Ablesungen zählen. ≈ bedeutet anteilig nach Tagen geschätzt.')))
+ }
+ openReview=async(key=lastMonth())=>{
+  const token=++reviewTicket
+  reviewKey=key>monthOf(today())?monthOf(today()):key
+  $('reviewBack').disabled=$('reviewNext').disabled=true
+  $('reviewMonth').textContent=monthName(reviewKey)
+  $('reviewData').textContent=tr('Wird geladen …')
+  reviewDialog.showModal()
+  reviewDialog.scrollTop=0
+  try{
+   const [source]=await Promise.all([fetchRows(()=>token!==reviewTicket),household.refresh()])
+   if(token!==reviewTicket||!reviewDialog.open)return
+   reviewSource=source
+   drawReview()
+  }catch{if(token===reviewTicket)$('reviewData').textContent=tr('Daten nicht verfügbar. Bitte erneut versuchen.')}
+ }
+ reviewDialog.onclose=()=>{reviewTicket++;reviewSource=[];$('reviewData').replaceChildren()}
+ $('reviewHome').onclick=()=>openReview()
+ $('reviewSelected').onclick=()=>openReview(month)
+ $('reviewBack').onclick=()=>{reviewKey=monthOf(shift(reviewKey+'-01',-1));drawReview()}
+ $('reviewNext').onclick=()=>{reviewKey=monthOf(shift(reviewKey+'-01',32));drawReview()}
  function homeFigures(source){
   const day=today(),target=monthOf(day)
   const list=forMonth(target,source)
@@ -1822,7 +1901,7 @@ function initFinance(uid){
   const upcoming=type=>future.reduce((sum,r)=>sum+(r.art===type?r.cent:0),0)
   const fixed=upcoming('Fixkosten'),income=upcoming('Einnahme')
   const out=upcoming('Ausgabe'),saved=upcoming('Rücklage')
-  box.replaceChildren(element('h2',past?tr('Monatsrückblick'):tr('Finanzprognose')))
+  box.replaceChildren(element('h2',past?tr('Monatsergebnis'):tr('Finanzprognose')))
   const warn=message=>box.append(element('p',message,'planWarning'))
   if(remaining<0)warn((past?tr('Fehlbetrag im Monat'):tr('Geplanter Fehlbetrag zum Monatsende'))+' · '+euro(-remaining))
   for(const r of list.filter(r=>r.art==='Budget')){
@@ -2021,6 +2100,7 @@ function initFinance(uid){
  }
  function draw(){
   const list=forMonth(month)
+  $('reviewSelected').hidden=month>monthOf(today())
   drawInsights()
   currentWarnings(rows)
   $('budgetAlerts').replaceChildren(...warnings(list.filter(r=>r.date<=today())).map(t=>element('p',t,'planWarning')))
@@ -2183,6 +2263,7 @@ function initFinance(uid){
  try{figures.hidden=localStorage.getItem(privacyKey)==='1'}catch{}
  refreshCashHome=async()=>{
   const token=++homeTicket
+  reviewCard()
   $('cashPrivacy').textContent=figures.hidden?tr('Anzeigen'):tr('Ausblenden')
   if(figures.hidden||$('dash-finance').hidden){figures.replaceChildren()
    try{
@@ -2194,7 +2275,7 @@ function initFinance(uid){
   const stale=()=>token!==homeTicket||view!=='start'||figures.hidden||$('dash-finance').hidden
   try{
    const source=await fetchRows(stale)
-   if(!stale()&&source){currentWarnings(source);homeFigures(source);updateDeadlines(source)}
+   if(!stale()&&source){currentWarnings(source);reviewCard(source);homeFigures(source);updateDeadlines(source)}
   }catch{
    if(!stale())figures.replaceChildren(element('p',tr('Beträge nicht verfügbar. Öffne Finanzen zum erneuten Laden.')))
   }
@@ -2969,6 +3050,8 @@ function setupNav(uid){
   tile('meterIcon',tr('Energie & Wasser'),()=>household.open('meter'))
   tile('wishIcon',tr('Wunschlisten'),()=>household.open('wish'))
   tile('search20Icon',tr('Globale Suche'),()=>household.search())
+  if(writer)tile('reviewIcon',tr('Monatsrückblick'),()=>openReview?.())
+  tile('docIcon',tr('Dokumente'),openDocuments)
   tile('settings',tr('Einstellungen'),()=>$('settings').click())
   tile('navIcon',tr('Leiste ändern'),()=>{
    $('settings').click()
