@@ -1,11 +1,11 @@
-import {periods,report,deadlineState} from './reports.js?v=171'
-import {parseReceipt,enhanceReceipt,suggestCategory,allocation} from './receipt.js?v=171'
+import {periods,report,deadlineState} from './reports.js?v=172'
+import {parseReceipt,enhanceReceipt,suggestCategory,allocation} from './receipt.js?v=172'
 let deadlineCount=0
-import {setupFamily} from './family.js?v=171'
+import {setupFamily} from './family.js?v=172'
 let familyHub
-import * as offline from './offline-store.js?v=171'
-import {tr,countLabel,locale,setupLanguage,onLanguageChange} from './i18n.js?v=171'
-import {setup as setupScan, recognizePage, receiptLines} from "./scan.js?v=171"
+import * as offline from './offline-store.js?v=172'
+import {tr,countLabel,locale,setupLanguage,onLanguageChange} from './i18n.js?v=172'
+import {setup as setupScan, recognizePage, receiptLines} from "./scan.js?v=172"
 import {createClient} from './sdk.js'
 import {url,key} from './config.js'
 let offlineOwner

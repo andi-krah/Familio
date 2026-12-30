@@ -18,7 +18,7 @@ with sync_playwright() as pw:
     # Nur die OCR-Antwort simulieren. Der Rest läuft durch den echten Dateidialog.
     from pathlib import Path
     script = Path('scan.js').read_text().replace('export function recognizePage(canvas,signal,onReady){','''export async function recognizePage(){
-      return ['JET','Kaffee 3,50 EUR','Super E10 Zapfpunkt: 02','20,00 Liter 36,00 EUR',
+      return ['JET','Kaffee 3,50 EUR','Super E10 Zapfpunkt: 02','本 20,00 Liter 36,00 EUR',
        '1,800 EUR pro Liter','Gesamt Brutto 39,50 EUR','14.06.2026'].map((text,i)=>({
        text,score:1,poly:[[0,i*40],[400,i*40+20]]}))
     }
@@ -37,6 +37,16 @@ with sync_playwright() as pw:
             page.wait_for_selector('#moneyDlg[open]')
         scan()
         assert page.is_checked('#splitBon')
+        assert page.locator('.bonItem input').nth(2).input_value()=='Super E10 · 20,00 Liter'
+        for width in [320,390,430]:
+            page.set_viewport_size({'width':width,'height':750})
+            assert page.evaluate('''() => {
+                const label=document.querySelector('#splitLabel')
+                const panel=document.querySelector('#bonPanel')
+                return label.scrollWidth<=label.clientWidth+1 && panel.scrollWidth<=panel.clientWidth+1 &&
+                  document.querySelector('#splitBon').offsetWidth<=24
+            }''')
+        page.set_viewport_size({'width':320,'height':750})
         assert '1,800' in page.inner_text('#fuelInfo')
         assert page.locator('.bonItem select').evaluate_all('els=>els.map(e=>e.value)')==['Lebensmittel','Mobilität']
         page.locator('.bonItem select').first.select_option('Freizeit')
