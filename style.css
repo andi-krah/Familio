@@ -684,3 +684,11 @@ dialog .row>h2, #profile summary, #tabs button{overflow-wrap:anywhere;min-width:
 #docRows a{text-align:center;margin:8px 0;text-decoration:none}
 #docRows button:last-child{margin-bottom:0}
 #docNew form{padding:10px 0}
+#newMenu button.omit22{display:none}
+#planBody p{white-space:pre-line;overflow-wrap:anywhere;margin:8px 0 18px}
+#planBody button,#protect,#gate22 button{width:100%;margin-top:8px}
+#gate22::backdrop{background:#121523;backdrop-filter:none}
+#plusPrefs label{display:flex;align-items:center;gap:12px}
+#plusPrefs input{width:auto}
+body.locked22 main,body.locked22 dialog:not(#gate22){visibility:hidden!important}
+body.locked22 #gate22{visibility:visible!important}

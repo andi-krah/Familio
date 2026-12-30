@@ -16,11 +16,13 @@ await db.exec('alter table auth.users add column email text,add column email_con
 for(const n of [1,2,3,4])await db.exec(`insert into auth.users values('${id(n)}','u${n}@example.org',now())`)
 await db.exec(`insert into familio_members values('${id(1)}','${id(7)}')`)
 for(let n=0;n<2;n++)await db.exec(readFileSync('supabase-2.0.sql','utf8'))
+for(let n=0;n<2;n++)await db.exec(readFileSync('supabase-2.2.sql','utf8'))
 await db.exec(`insert into familio_members values('${id(2)}','${id(7)}'),('${id(3)}','${id(8)}')`)
 const login=(n,role='planen')=>db.exec(`set role authenticated;set app.uid='${id(n)}';set app.role='${role}'`)
 const read=async()=> (await db.query("select * from familio_household order by title")).rows
 await login(1)
 await db.exec("insert into familio_household(kind,title,family_id) values ('wish','privat',null); insert into familio_household(kind,title) values ('wish','Familie')")
+await db.exec("update familio_household set product_url='https://example.org',picture='data:image/jpeg;base64,abc' where kind='wish'")
 await db.exec("insert into familio_household(kind,title,tag,code,reading) values ('meter','Haus','2026-03-01','power',100)")
 assert.equal((await read()).length,3)
 await login(2,'lesen')

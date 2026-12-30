@@ -1,4 +1,4 @@
-import {tr} from './i18n.js?v=210'
+import {tr} from './i18n.js?v=220'
 const $=id=>document.getElementById(id)
 export function setupWidgets({writer,layout,commit}){
  const names={weatherHome:'Wetter',daysHome:'Feiertage & Schulferien',wasteHome:'Müllabfuhr',bridgeHome:'Nächster Brückentag',meterHome:'Letzte Ablesung',docsHome:'Dokumente'}
