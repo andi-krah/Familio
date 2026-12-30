@@ -616,3 +616,33 @@ dialog .row>h2, #profile summary, #tabs button{overflow-wrap:anywhere;min-width:
 #fuelFields{padding:8px 0}
 #fuelFields label{display:block;margin:8px 0}
 #budgetAlerts:empty{display:none}
+
+#newMenu #newReceipt{grid-column:1/-1;flex-direction:row;justify-content:center;background:var(--soft);color:var(--brand)}
+#pdfMonth,#pdfPeriod,#pdfShare,#pdfDownload{display:block;width:100%;margin:12px 0;padding:13px;border-radius:16px;text-align:center;background:var(--soft);color:var(--brand);font-weight:650;text-decoration:none}
+#pdfShare{background:var(--accent);color:white}
+#pdfTitle{min-width:0;overflow-wrap:anywhere}
+#profile #accents{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#profile #accents button{display:flex;align-items:center;gap:7px;min-width:0;overflow-wrap:anywhere;padding:10px 7px;margin:0;font-size:14px;background:var(--bg);color:var(--ink);border:2px solid transparent}
+#profile #accents button:first-child{grid-column:1/-1}
+#profile #accents [aria-pressed=true]{border-color:var(--brand);background:var(--soft)}
+#accents button:before{content:'';flex:none;width:16px;height:16px;border-radius:50%;background:var(--swatch,#8063dc)}
+#profile #greetChoice{display:flex;align-items:center;gap:10px;min-height:44px}
+#profile #showGreeting{width:21px;min-height:21px;accent-color:var(--accent)}
+#homeSpace{width:100%;margin:6px 0 14px}
+#dashBlocks[data-space=tight]{row-gap:5px}
+#dashBlocks[data-space=wide]{row-gap:26px}
+[data-tone=default]{--swatch:#8063dc}
+[data-tone=sea]{--swatch:#3880cc}
+[data-tone=berry]{--swatch:#cc5185}
+[data-tone=forest]{--swatch:#279573}
+[data-tone=apricot]{--swatch:#df7943}
+:root[data-tone=sea]{--accent:#205ba5;--brand:#205ba5;--soft:#dfedff;--lilac:#c8e1ff}
+:root[data-tone=berry]{--accent:#9d305f;--brand:#9d305f;--soft:#ffe3ee;--lilac:#ffd2e4}
+:root[data-tone=forest]{--accent:#106a50;--brand:#106a50;--soft:#d9f4e7;--lilac:#beebd5}
+:root[data-tone=apricot]{--accent:#9b4416;--brand:#9b4416;--soft:#ffead9;--lilac:#ffdbbf}
+@media(prefers-color-scheme:dark){
+ :root[data-tone=sea]{--accent:#245fa9;--brand:#9bcaff;--soft:#203750;--lilac:#1d344c}
+ :root[data-tone=berry]{--accent:#a33364;--brand:#ffacce;--soft:#4b263c;--lilac:#402439}
+ :root[data-tone=forest]{--accent:#116b50;--brand:#85eeae;--soft:#1d4034;--lilac:#18352b}
+ :root[data-tone=apricot]{--accent:#a04718;--brand:#ffc299;--soft:#50311f;--lilac:#442a1d}
+}

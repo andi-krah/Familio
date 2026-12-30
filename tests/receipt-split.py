@@ -30,12 +30,15 @@ with sync_playwright() as pw:
         page.route('**/scan.js?*',lambda route:route.fulfill(body=script,content_type='text/javascript'))
         page.goto(url)
         page.click('#demo')
-        page.click('#moneyLink')
-        def scan():
-            page.click('#receiptStart')
+        def scan(home=False):
+            if home:
+                page.click('#goNew')
+                page.click('#newReceipt')
+            else:
+                page.click('#receiptStart')
             page.set_input_files('#receiptFile','familio-180.png')
             page.wait_for_selector('#moneyDlg[open]')
-        scan()
+        scan(home=True)
         assert page.is_checked('#splitBon')
         assert page.locator('.bonItem input').nth(2).input_value()=='Super E10 · 20,00 Liter'
         for width in [320,390,430]:
