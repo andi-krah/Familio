@@ -1,14 +1,16 @@
-import {receipts,logbook,prices,thresholds,keyFor} from './insights.js?v=190'
-import {setupMembers} from './members.js?v=190'
+import {setupHousehold} from './household.js?v=200'
+let household,foodSearch=()=>[],financeSearch=async()=>[]
+import {receipts,logbook,prices,thresholds,keyFor} from './insights.js?v=200'
+import {setupMembers} from './members.js?v=200'
 let budgetWarnings=[]
-import {periods,report,deadlineState} from './reports.js?v=190'
-import {parseReceipt,enhanceReceipt,suggestCategory,allocation} from './receipt.js?v=190'
+import {periods,report,deadlineState} from './reports.js?v=200'
+import {parseReceipt,enhanceReceipt,suggestCategory,allocation} from './receipt.js?v=200'
 let deadlineCount=0
-import {setupFamily} from './family.js?v=190'
+import {setupFamily} from './family.js?v=200'
 let familyHub
-import * as offline from './offline-store.js?v=190'
-import {tr,countLabel,locale,setupLanguage,onLanguageChange} from './i18n.js?v=190'
-import {setup as setupScan, recognizePage, receiptLines} from "./scan.js?v=190"
+import * as offline from './offline-store.js?v=200'
+import {tr,countLabel,locale,setupLanguage,onLanguageChange} from './i18n.js?v=200'
+import {setup as setupScan, recognizePage, receiptLines} from "./scan.js?v=200"
 import {createClient} from './sdk.js'
 import {url,key} from './config.js'
 let offlineOwner
@@ -345,6 +347,18 @@ function initFood(){
  function showPhoto(data){
   photo=data;$('rPhoto').hidden=!photo;$('noPhoto').hidden=!photo||!writer
   if(photo)$('rPhoto').src=photo;else $('rPhoto').removeAttribute('src')
+ }
+ foodSearch=async()=>{
+  const all=demo?meals:[]
+  if(!demo)for(let i=0;;i+=500){
+   const page=check(await db.from('essensplan').select('id,titel,tag').order('id').range(i,i+499))
+   all.push(...page)
+   if(page.length<500)break
+  }
+  return [
+  ...recipes.map(r=>({title:r.titel,detail:tr('Rezept'),extra:r.zutaten.map(z=>z[0]).join(' '),go:()=>recipe(r)})),
+  ...all.map(m=>({title:m.titel,detail:tr('Mahlzeit')+' · '+m.tag,go:()=>{$('foodLink').click();changeWeek(m.tag)}}))
+  ]
  }
  function recipe(r){
   $("scanNote").hidden=true
@@ -1054,6 +1068,9 @@ function render(){
   $('filters').append(b)
  }
  dashboard();drawTasks();drawSearch()
+ household?.home()
+ household?.region.ensure(selected.slice(0,4))
+ household?.region.ensure(today().slice(0,4))
  const first=selected.slice(0,7)+'-01', offset=(new Date(first).getUTCDay()+6)%7
  $('month').textContent=fmt(new Date(first),{month:'long',year:'numeric'})
  $('date').textContent=fmt(new Date(selected),{weekday:'short',day:'numeric',month:'short'})
@@ -1065,9 +1082,12 @@ function render(){
   const matches=visible.filter(e=>onDay(e,d))
   b.setAttribute('aria-label',d+tr(' · Termine ')+matches.length)
   b.setAttribute('aria-pressed',String(d===selected))
-  if(matches.length||familyHub?.occurrences(d).length){
+  const extra=household?.badges(d)||[]
+  if(extra.length)b.setAttribute('aria-label',b.getAttribute('aria-label')+' · '+extra.map(e=>e.label).join(' · '))
+  if(extra.length||matches.length||familyHub?.occurrences(d).length){
    const dots=element('span','','dots')
    if(familyHub?.occurrences(d).length)dots.append(circle('#db7397'))
+   for(const entry of extra.slice(0,2-dots.childElementCount))dots.append(circle(entry.color))
    for(const color of [...new Set(matches.map(eventColor))].slice(0,3-dots.childElementCount))dots.append(circle(color))
    b.append(dots)
   }
@@ -1076,6 +1096,11 @@ function render(){
  for(const id of ['list','future']){
   const future=id==='future',root=$(id);root.replaceChildren()
   const items=future?visible.filter(e=>e.tag>today()).slice(0,5):visible.filter(e=>onDay(e,selected))
+  if(!future&&household){
+   const forecast=household.region.weather(selected)
+   if(forecast)root.append(element('p',forecast,'dayExtra'))
+   for(const e of household.badges(selected))root.append(element('p',e.label,'dayExtra'))
+  }
   if(!future&&familyHub)root.append(...familyHub.dayCards(selected))
   if(!items.length&&!root.childElementCount)root.append(element('p',future?tr('Keine weiteren Termine geplant.'):tr('Dieser Tag ist noch frei.'),'empty'))
   for(const item of items){
@@ -1159,7 +1184,28 @@ async function start(){
   }
  }
  initFood();initTasks()
- familyHub=setupFamily({db:demo?null:db,uid:sessionId,writer,today,shift,render,getEvents:()=>events,getTasks:()=>tasks,openContracts,getBudgets:()=>budgetWarnings,getDeadlines:()=>deadlineCount})
+ familyHub=setupFamily({db:demo?null:db,uid:sessionId,writer,today,shift,render,getEvents:()=>events,getTasks:()=>tasks,openContracts,getWaste:()=>household?.alerts()||[],getBudgets:()=>budgetWarnings,getDeadlines:()=>deadlineCount})
+ household=setupHousehold({
+  db:demo?null:db,uid:sessionId,writer,today,shift,render,jump,selected:()=>selected,check,
+  foodSearch:()=>foodSearch(),financeRows:()=>financeSearch(),
+  remind:r=>{
+   const tag=shift(r.tag,-1),titel=(tr('Müllabfuhr')+' · '+r.title).slice(0,120)
+   if(tasks.some(t=>t.tag===tag&&t.titel===titel))return alert(tr('Eintrag bereits vorhanden. Bitte die Übersicht prüfen.'))
+   taskForm()
+   $('taskTitle').value=titel
+   $('taskDate').value=tag
+   $('taskPerson').value=''
+   $('taskTime').value=tag===today()&&berlinTime()>='18:00'?'':'18:00'
+   $('taskLead').value=$('taskTime').value?'0':''
+   taskFields()
+  },
+  searchRows:()=>[
+   ...events.map(e=>({title:e.titel,detail:tr('Termin')+' · '+e.tag,extra:[e.ort,personFor(e)?.name].join(' '),go:()=>jump(e.tag)})),
+   ...tasks.map(t=>({title:t.titel,detail:tr('Aufgabe')+' '+(t.tag||''),go:()=>writer?taskForm(t):$('goTasks').click()})),
+   ...items.map(i=>({title:i.produkt,detail:tr('Einkaufsliste'),extra:i.gruppe,go:()=>writer?productForm(i):$('goShop').click()})),
+   ...familyHub.searchRows()
+  ]
+ })
  familyHub.load()
  setupMembers(demo?null:db)
  if(demo)registerExamples(tasks,['titel'])
@@ -1432,7 +1478,7 @@ function initFinance(uid){
   button.disabled=true
   button.textContent=tr('PDF wird erstellt …')
   try{
-   const {financePDF}=await import('./pdf/export.js?v=190')
+   const {financePDF}=await import('./pdf/export.js?v=200')
    const blob=await financePDF({title,period,totals,sections,tr,euro,stamp:fmt(new Date(),{dateStyle:'long'})})
    if(view!=='money'||document.querySelector('dialog[open]')||lang!==locale)return
    pdfFile=new File([blob],filename,{type:'application/pdf'})
@@ -2118,6 +2164,18 @@ function initFinance(uid){
    }
    if(cancelled())return
    return [...new Map(data.map(r=>[r.id,r])).values()]
+ }
+ financeSearch=async()=>{
+  const data=await fetchRows(()=>false)
+  return data.filter(r=>r.gemeinsam===true).map(r=>({
+   title:r.titel,detail:tr('Finanzen')+' · '+r.tag+' · '+euro(r.cent),
+   extra:[categoryLabel(r.kategorie),r.vertragspartner,...(r.bon_artikel||[]).map(i=>i.name)].join(' '),
+   go:async()=>{
+    month=monthOf(r.tag);navigate('money');await load()
+    const hit=rows.find(x=>x.id===r.id)
+    if(view==='money'&&hit&&!$('moneyContent').hidden)open(hit)
+   }
+  }))
  }
  let homeTicket=0
  const figures=$('cashFigures')
@@ -2906,6 +2964,11 @@ function setupNav(uid){
   }
   for(const id of ids)if(!active.includes(id))tile(id,$(id).textContent,()=>$(id).click())
   if(writer)tile('contractIcon',tr('Verträge'),openContracts)
+  tile('weatherIcon',tr('Wetter & Ferien'),()=>household.region.open())
+  tile('binIcon',tr('Müllabfuhr'),()=>household.open('waste'))
+  tile('meterIcon',tr('Energie & Wasser'),()=>household.open('meter'))
+  tile('wishIcon',tr('Wunschlisten'),()=>household.open('wish'))
+  tile('search20Icon',tr('Globale Suche'),()=>household.search())
   tile('settings',tr('Einstellungen'),()=>$('settings').click())
   tile('navIcon',tr('Leiste ändern'),()=>{
    $('settings').click()

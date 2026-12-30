@@ -1,6 +1,6 @@
 <!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f4f5ff" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#10131a" media="(prefers-color-scheme:dark)"><meta name="apple-mobile-web-app-title" content="Familio"><link rel="apple-touch-icon" sizes="180x180" href="familio-180.png"><title>Familio · Familienplaner</title>
-<link rel="manifest" href="manifest.webmanifest?v=190"><link rel="icon" href="familio-192.png"><link rel="stylesheet" href="style.css?v=190"><script src="de.js?v=190"></script><script src="uk.js?v=190"></script><script type="module" src="app.js?v=190"></script></head>
+<link rel="manifest" href="manifest.webmanifest?v=200"><link rel="icon" href="familio-192.png"><link rel="stylesheet" href="style.css?v=200"><script src="de.js?v=200"></script><script src="uk.js?v=200"></script><script type="module" src="app.js?v=200"></script></head>
 <body><main><header><img src="familio-192.png" width="44" alt=""><b>Familio</b><button hidden id="settings"><svg aria-hidden="true" viewBox="0 0 24 24" class="symbol"><path d="M4 7H8M14 7H20M4 17H12M18 17H20M14 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0M18 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg>Einstellungen</button></header>
 <section id="login"><small>FAMILIENKALENDER</small><h1>Schön, dass du da bist.</h1><p>Termine, Aufgaben und Einkäufe für die ganze Familie.</p>
 <form id="auth"><label>E-Mail<input type="email" id="email" autocomplete="username" required></label><label>Passwort<input type="password" id="pass" autocomplete="current-password" required></label><button class="primary">Anmelden</button></form>
@@ -13,6 +13,11 @@
 <button id="birthdayShortcut" aria-haspopup="dialog" aria-controls="familyHub" aria-label="Geburtstage"><svg class="symbol" aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="10" width="18" height="11" rx="2"/><path d="M3 15q2 3 5 0 2 3 4 0 2 3 4 0 3 3 5 0M6 10V7m6 3V7m6 3V7M6 4V3m6 1V3m6 1V3"/></svg></button>
 <button id="alertShortcut" aria-haspopup="dialog" aria-controls="familyHub" aria-label="Benachrichtigungen"><svg class="symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 10a7 7 0 0 1 14 0c0 5 2 5 2 7H3c0-2 2-2 2-7m5 10a2.5 2.5 0 0 0 4 0"/></svg></button>
 </div></div><div id="week"></div></div>
+<div id="homeExtras">
+<button id="globalSearch"><svg class="symbol" aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15L22 22"/></svg>Globale Suche</button>
+<button hidden id="weatherHome"></button>
+<button hidden id="daysHome"></button><button hidden id="wasteHome"></button>
+</div>
 <p id="familyStatus" role="status"></p><button id="familyReload">Aktualisieren</button>
 <dialog id="familyHub" aria-labelledby="hubTitle">
 <div class="row"><h2 id="hubTitle"></h2><button class="close">Schließen</button></div>
@@ -308,6 +313,64 @@
  <button id="goTasks"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="18" rx="3"/><path d="M9 2H15V6H9ZM8 13L11 16L16 10"/></svg>Aufgaben</button>
  <button id="goShop"><svg viewBox="0 0 24 24"><path d="M2 4H5L8 16H19L22 7H6"/><circle cx="10" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></svg>Einkauf</button>
 <button hidden id="goFood"><svg aria-hidden="true" class="symbol" viewBox="0 0 24 24"><path d="M4 3V9Q7 14 10 9V3M7 3V21M19 3Q13 7 15 14H19V3V21"/></svg>Essensplan</button><button hidden id="goRecipes"><svg aria-hidden="true" class="symbol" viewBox="0 0 24 24"><path d="M12 6Q6 3 2 5V20Q6 18 12 21Q18 18 22 20V5Q18 3 12 6V21"/></svg>Rezepte</button><button hidden id="goMoney"><svg aria-hidden="true" class="symbol" viewBox="0 0 24 24"><path d="M3 6H21V21H3ZM20 11H15V15H20M4 6L17 2V6"/></svg>Finanzen</button><button id="goMore"><svg aria-hidden="true" class="symbol" viewBox="0 0 24 24"><path d="M4 12h1m6 0h1m6 0h1"/></svg>Mehr</button><button id="goNew" aria-label="Neu hinzufügen"><svg viewBox="0 0 24 24"><path d="M5 12H19M12 5V19"/></svg></button></nav>
+<div hidden>
+<span id="search20Icon"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15L22 22"/></svg></span>
+<span id="weatherIcon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1V4M12 20V23M1 12H4M20 12H23M4 4L6 6M18 18L20 20M4 20L6 18M18 6L20 4"/></svg></span>
+<span id="binIcon"><svg viewBox="0 0 24 24"><path d="M3 6H21M6 6L7 21H17L18 6M9 6V3H15V6M10 10V17M14 10V17"/></svg></span>
+<span id="meterIcon"><svg viewBox="0 0 24 24"><path d="M14 2L4 14H11L10 22L20 10H13Z"/></svg></span>
+<span id="wishIcon"><svg viewBox="0 0 24 24"><path d="M3 8H21V12H3ZM5 12V21H19V12M12 8V21M12 8C1 8 7-3 12 8C17-3 23 8 12 8"/></svg></span>
+</div>
+<dialog class="plus20" id="lookupDlg">
+<div class="row"><h2>Globale Suche</h2><button class="close">Schließen</button></div>
+<label>Suchbegriff<input id="lookupQ" type="search" autocomplete="off" placeholder="Titel, Artikel oder Kategorie"></label>
+<p id="lookupStatus" role="status"></p><div id="lookupResults"></div>
+</dialog>
+<dialog class="plus20" id="regionDlg">
+<div class="row"><h2>Wetter &amp; Ferien</h2><button class="close">Schließen</button></div>
+<h3>Wetter</h3>
+<p>Ortssuche und Wetterdaten über Open-Meteo. Nach der Auswahl wird die Vorhersage für diesen Ort automatisch geladen.</p>
+<form id="findPlace"><label>Ort<input id="placeName" minlength="2" maxlength="80" required></label><button>Ort suchen</button></form>
+<div id="places"></div><p id="placeStatus" role="status"></p>
+<div id="weatherWeek"></div><button hidden id="removePlace">Wetter ausschalten</button>
+<small><a target="_blank" rel="noreferrer" href="https://open-meteo.com/">Open-Meteo</a> · GeoNames · <a target="_blank" rel="noreferrer" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></small>
+<h3>Feiertage &amp; Schulferien</h3>
+<label>Bundesland in Deutschland<select id="region20"><option value="">Aus</option></select></label>
+<p>Das Bundesland und das Jahr werden an OpenHolidays gesendet. Örtliche Ausnahmen und bewegliche Ferientage sind möglich.</p>
+<label>Jahr<input type="number" id="regionYear" min="2000" max="2100"></label>
+<button id="reloadRegion">Aktualisieren</button>
+<p id="regionStatus" role="status"></p><div id="regionDates"></div>
+<a target="_blank" rel="noreferrer" href="https://www.openholidaysapi.org/">OpenHolidays API · ODbL</a>
+</dialog>
+<dialog class="plus20" id="houseDlg">
+<div class="row"><h2 id="houseTitle"></h2><button class="close">Schließen</button></div>
+<p role="status" id="houseStatus"></p>
+<div id="wasteTools" hidden>
+<p>Abfuhrkalender als ICS-Datei auswählen. Nur Termine der nächsten 18 Monate werden zur Übernahme angeboten.</p>
+<label>ICS-Datei<input id="wasteFile" type="file" accept=".ics,text/calendar"></label>
+<div id="wastePreview"></div><button hidden id="wasteSave" class="primary">Auswahl übernehmen</button>
+<p>Vorabend um 18 Uhr per gemeinsamer Aufgabe. Gespeicherte Aufgaben bleiben bei Änderungen separat bestehen.</p>
+</div>
+<p id="meterHelp" hidden>Verbrauch seit der vorigen Ablesung desselben Zählers. Kosten ohne Grundpreis. Bei Zählerwechsel einen neuen Namen verwenden.</p>
+<p id="wishHelp" hidden>Private Wünsche siehst nur du. Gemeinsame Wünsche sind für alle Familienmitglieder sichtbar.</p>
+<button id="houseAdd" class="primary">+ Eintrag hinzufügen</button>
+<button id="houseReload">Aktualisieren</button>
+<div id="houseRows"></div>
+</dialog>
+<dialog class="plus20" id="houseEdit">
+<div class="row"><h2 id="edit20Title"></h2><button class="close">Schließen</button></div>
+<form id="houseForm">
+<label id="scopeLabel">Sichtbarkeit<select id="houseScope"><option value="private">Privat</option><option value="family">Gemeinsam</option></select></label>
+<label id="codeLabel">Art<select id="houseCode"></select></label>
+<label><span id="houseNameLabel"></span><input id="houseName" maxlength="150" required></label>
+<label id="houseDayLabel">Datum<input type="date" id="houseDay" min="2000-01-01" max="2100-12-31"></label>
+<label id="readingLabel">Zählerstand<input id="houseReading" inputmode="decimal" maxlength="16"></label>
+<label id="unitPriceLabel"><span id="priceLabel20"></span><input id="housePrice" inputmode="decimal" maxlength="11"></label>
+<label>Notiz<textarea maxlength="800" id="houseNote"></textarea></label>
+<p role="status" id="edit20Error"></p>
+<button class="primary">Speichern</button>
+<button id="houseDelete" type="button">Löschen</button>
+</form>
+</dialog>
 <dialog id="moreMenu" class="sheet"><div class="row"><h2>Mehr</h2><button class="close">Schließen</button></div><div id="moreGrid" class="tileGrid"></div></dialog>
 <span id="contractIcon" hidden><svg aria-hidden="true" class="symbol" viewBox="0 0 24 24"><path d="M5 2H15L20 7V22H5ZM9 11H16M9 15H16M15 2V7H20"/></svg></span><span id="navIcon" hidden><svg aria-hidden="true" class="symbol" viewBox="0 0 24 24"><path d="M3 6H21M3 12H21M3 18H21"/></svg></span>
 <section hidden id="home"><small id="hello"></small><h1>Familienkalender</h1>
@@ -358,7 +421,7 @@
 </fieldset><p role="status" id="prefStatus"></p>
 <div id="extraPush" hidden><p>Für Geburtstage und Pinnwand zuerst unten die Erinnerungen aktivieren. Der Zusatzversand muss eingerichtet sein.</p>
 <button id="extraToggle"></button><p role="status" id="extraStatus"></p></div>
-</details><details id="releaseInfo"><summary>Familio · Version 1.9</summary><p>Neu sind PDF-Berichte, persönliche Akzentfarben und der Belegscan im Plus-Menü.</p><p>Die Symbole neben der Begrüßung öffnen Pinnwand, Geburtstage und Hinweise.</p><p>Offline-Einkauf und Sprachwechsel wurden verbessert.</p><p>Die Sprache kannst du unter „Sprache &amp; Region“ ändern.</p><p>In den Finanzen findest du Verträge und Abos. Öffne eine wiederkehrende Fixkostenbuchung und ergänze den Anbieter, um sie dort aufzunehmen.</p><p>Orange markierte Fristen liegen höchstens 30 Tage in der Zukunft oder sind bereits verstrichen. Prüfe sie direkt in der App.</p></details>
+</details><details id="releaseInfo"><summary>Familio · Version 2.0</summary><p>Neu sind Wetter, deutsche Feiertage und Ferien, Müllabfuhr, globale Suche, Zählerstände und Wunschlisten.</p><p>Die Symbole neben der Begrüßung öffnen Pinnwand, Geburtstage und Hinweise.</p><p>Offline-Einkauf und Sprachwechsel wurden verbessert.</p><p>Die Sprache kannst du unter „Sprache &amp; Region“ ändern.</p><p>In den Finanzen findest du Verträge und Abos. Öffne eine wiederkehrende Fixkostenbuchung und ergänze den Anbieter, um sie dort aufzunehmen.</p><p>Orange markierte Fristen liegen höchstens 30 Tage in der Zukunft oder sind bereits verstrichen. Prüfe sie direkt in der App.</p></details>
 <details id="backups" hidden><summary>Datensicherung &amp; Export</summary>
 <p>Enthält Kalender, Aufgaben, Einkauf, Rezepte, Essensplan, Konten, Umbuchungen und gemeinsame Buchungen einschließlich Verträgen und Bonartikeln. Ohne Fotos, Zugangsdaten und Geräteeinstellungen.</p>
 <p>Nur auf diesem Gerät. Die letzten sieben Stände bleiben auch nach dem Abmelden im Browser gespeichert. Beim Löschen der Websitedaten gehen sie verloren. Sichere die unverschlüsselte JSON-Datei an einem geschützten Ort.</p>
