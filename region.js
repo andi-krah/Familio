@@ -1,5 +1,5 @@
-import {bridges} from './review.js?v=210'
-import {tr,locale,onLanguageChange} from './i18n.js?v=210'
+import {bridges} from './review.js?v=220'
+import {tr,locale,onLanguageChange} from './i18n.js?v=220'
 const $=id=>document.getElementById(id)
 const states={BW:'Baden-Württemberg',BY:'Bayern',BE:'Berlin',BB:'Brandenburg',HB:'Bremen',HH:'Hamburg',HE:'Hessen',MV:'Mecklenburg-Vorpommern',NI:'Niedersachsen',NW:'Nordrhein-Westfalen',RP:'Rheinland-Pfalz',SL:'Saarland',SN:'Sachsen',ST:'Sachsen-Anhalt',SH:'Schleswig-Holstein',TH:'Thüringen'}
 const condition=n=>n===0?'☀️ '+tr('Klar'):n<=2?'🌤️ '+tr('Leicht bewölkt'):n===3?'☁️ '+tr('Bewölkt'):n<=48?'🌫️ '+tr('Nebel'):n>=95?'⛈️ '+tr('Gewitter'):n>=71&&n<=77||n>=85?'❄️ '+tr('Schnee'):'🌧️ '+tr('Regen')
@@ -11,7 +11,7 @@ async function api(url,params){
 export function setupRegion({uid,today,jump,render,selected,node,button,date}){
  const key='familio-region-'+uid
  let place=null,forecast=null,state='',weatherTicket=0,regionTicket=0,loadedAt=0
- const holidays=new Map(),pending=new Set()
+ const holidays=new Map(),pending=new Map()
  try{
   const prefs=JSON.parse(localStorage.getItem(key))
   if(prefs?.place)place=prefs.place
@@ -99,11 +99,16 @@ export function setupRegion({uid,today,jump,render,selected,node,button,date}){
    $('regionDlg').close();jump(h.start)
   }))
  }
- async function ensure(y){
+ function ensure(y){
   y=Number(y)
-  if(!state||y<2000||y>2100||pending.has(y)||holidays.has(y))return
+  if(pending.has(y))return pending.get(y)
+  if(!state||y<2000||y>2100||holidays.has(y))return
+  const job=loadDates(y)
+  pending.set(y,job)
+  return job
+ }
+ async function loadDates(y){
   const token=regionTicket
-  pending.add(y)
   if(year()===y)$('regionStatus').textContent=tr('Wird geladen …')
   try{
    const sets=await Promise.all(['PublicHolidays','SchoolHolidays'].map(type=>api('https://openholidaysapi.org/'+type,{
@@ -117,7 +122,7 @@ export function setupRegion({uid,today,jump,render,selected,node,button,date}){
    drawDates();render()
   }catch{
    if(token===regionTicket){
-    holidays.set(y,[])
+    holidays.set(y,null)
     if(year()===y)$('regionStatus').textContent=tr('Ferien und Feiertage konnten nicht geladen werden.')
    }
   }finally{if(token===regionTicket)pending.delete(y)}
@@ -147,7 +152,7 @@ export function setupRegion({uid,today,jump,render,selected,node,button,date}){
  drawWeather()
  refreshWeather()
  ensure(year())
- return {open,ensure,weather,nextBridge:()=>{
+ return {open,ensure,yearData:y=>holidays.get(y),state:()=>state,weather,nextBridge:()=>{
   const now=today(),y=Number(now.slice(0,4))
   const next=list(y).find(h=>h.from&&h.start>=now)
   if(next)return next

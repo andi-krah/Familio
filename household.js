@@ -1,6 +1,6 @@
-import {tr,locale,onLanguageChange} from './i18n.js?v=210'
-import {consumption,distinctWaste} from './collections.js?v=210'
-import {setupRegion} from './region.js?v=210'
+import {tr,locale,onLanguageChange} from './i18n.js?v=220'
+import {consumption,distinctWaste} from './collections.js?v=220'
+import {setupRegion} from './region.js?v=220'
 import Fuse from './lib/fuse-7.5.0.js'
 const $=id=>document.getElementById(id)
 const titles={waste:'Müllabfuhr',meter:'Energie & Wasser',wish:'Wunschlisten'}
@@ -68,6 +68,18 @@ export function setupHousehold(options){
    el.id='house-'+row.id
    el.append(node('strong',row.title),node('p',info))
    if(more)el.append(node('p',more))
+   if(row.kind==='wish'){
+    if(row.picture?.startsWith('data:image/jpeg;base64,')){
+     const img=new Image()
+     img.alt=row.title;img.src=row.picture;img.style.cssText='max-width:100%;max-height:160px;border-radius:16px'
+     el.append(img)
+    }
+    if(row.product_url?.startsWith('https://')){
+     const link=node('a',tr('Produkt ansehen'))
+     link.href=row.product_url;link.target='_blank';link.rel='noopener noreferrer'
+     el.append(link)
+    }
+   }
    if(row.note)el.append(node('small',row.note))
    if(canChange(row)){
     if(kind==='wish')el.append(button(tr(row.done?'Wieder öffnen':'Als erfüllt markieren'),()=>write({done:!row.done},row)))
@@ -139,6 +151,10 @@ export function setupHousehold(options){
  }
  function form(row){
   current=row||null
+  $('wishMedia').hidden=kind!=='wish'
+  $('wishURL').value=row?.product_url||''
+  $('wishFile').value=''
+  $('wishRemove').checked=false
   $('edit20Error').textContent=''
   $('edit20Title').textContent=tr(titles[kind])
   $('houseNameLabel').textContent=tr(kind==='meter'?'Zählername':'Bezeichnung')
@@ -164,12 +180,29 @@ export function setupHousehold(options){
   edit.showModal()
   edit.scrollTop=0
  }
- $('houseForm').onsubmit=e=>{
+ $('houseForm').onsubmit=async e=>{
   e.preventDefault()
   const data={title:$('houseName').value.trim(),note:$('houseNote').value.trim()}
   if(!current){
    data.kind=kind
    if(kind==='wish'&&$('houseScope').value==='private')data.family_id=null
+  }
+  if(kind==='wish'){
+   data.product_url=$('wishURL').value.trim()||null
+   if($('wishRemove').checked)data.picture=null
+   const file=$('wishFile').files[0]
+   if(file){
+    const target=current
+    try{
+     const img=await createImageBitmap(file)
+     if(!edit.open||kind!=='wish'||target!==current){img.close();return}
+     const canvas=document.createElement('canvas'),s=Math.min(1,360/Math.max(img.width,img.height))
+     canvas.width=Math.max(1,Math.round(img.width*s));canvas.height=Math.max(1,Math.round(img.height*s))
+     canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);img.close()
+     data.picture=canvas.toDataURL('image/jpeg',.72)
+     if(data.picture.length>180000)throw Error()
+    }catch{$('edit20Error').textContent=tr('Bild nicht lesbar.');return}
+   }
   }
   if(kind!=='wish'){data.tag=$('houseDay').value;data.code=$('houseCode').value}
   const price=$('housePrice').value.trim(),reading=$('houseReading').value.trim()
@@ -205,7 +238,7 @@ export function setupHousehold(options){
   if(file.size>3000000)return fail()
   preview.textContent=tr('Wird geladen …')
   try{
-   worker=new Worker(new URL('./waste-worker.js?v=210',import.meta.url),{type:'module'})
+   worker=new Worker(new URL('./waste-worker.js?v=220',import.meta.url),{type:'module'})
    const job=worker
    timeout=setTimeout(fail,15000)
    worker.onerror=fail
@@ -256,6 +289,7 @@ export function setupHousehold(options){
   if(searchTicket!==token)return
   for(const r of rows.filter(r=>r.kind!=='waste'||r.tag>=today()))data.push({title:r.title,detail:tr(titles[r.kind])+(r.tag?' · '+date(r.tag):''),extra:r.note,go:()=>open(r.kind,r.id)})
   let missing=!loaded
+  try{data.push(...await options.documents())}catch{missing=true}
   try{data.push(...await options.foodSearch())}catch{missing=true}
   if(writer)try{data.push(...await financeRows())}catch{missing=true}
   if(searchTicket!==token)return

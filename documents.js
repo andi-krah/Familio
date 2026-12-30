@@ -1,4 +1,4 @@
-import {tr,locale,onLanguageChange} from './i18n.js?v=210'
+import {tr,locale,onLanguageChange} from './i18n.js?v=220'
 const $=id=>document.getElementById(id)
 const categories={invoice:'Rechnung',contract:'Vertrag',other:'Sonstiges'}
 const types={'application/pdf':'pdf','image/jpeg':'jpg','image/png':'png'}
@@ -113,5 +113,45 @@ export function setupDocuments({db,uid,writer,check}){
  $('docQuery').oninput=draw
  dlg.onclose=()=>{seq++;rows=[];clear();form.reset();$('docQuery').value='';$('docNew').open=false}
  onLanguageChange(()=>{if(dlg.open)draw()})
- return ()=>{dlg.showModal();load()}
+ const open=()=>{dlg.showModal();load()}
+ open.search=async()=>{
+  const docs=db?[]:demo
+  if(db)for(let i=0;;i+=250){
+   const page=check(await table().select('id,title,category').order('id').range(i,i+249))
+   docs.push(...page)
+   if(page.length<250)break
+  }
+  return docs.map(r=>({title:r.title,detail:tr('Dokumente')+' · '+tr(categories[r.category]),go:()=>{open();$('docQuery').value=r.title;draw()}}))
+ }
+ return open
+}
+
+// Nur eigene Dateien sichern. Fremde Familienfreigaben bleiben außerhalb des Exports.
+export async function ownDocuments(db,uid,check){
+ const docs=[]
+ for(let i=0;;i++){
+  const page=check(await db.from('familio_documents').select('id,title,category,bytes,mime,payload')
+   .eq('owner_id',uid).order('id').range(i,i))
+  if(!page.length)return docs
+  docs.push(page[0])
+ }
+}
+export async function recoverDocuments(db,uid,check,copy){
+ if(copy?.format!=='Familio-1.2'||copy.documentOwner!==uid||!Array.isArray(copy.documents))throw Error()
+ const existing=await ownDocuments(db,uid,check)
+ const missing=[]
+ for(const d of copy.documents){
+  const {title,category,bytes,mime,payload}=d
+  if(typeof title!=='string'||!title.trim()||title.length>100||!Object.hasOwn(categories,category)||
+     typeof payload!=='string'||payload.length>6990508||!Object.hasOwn(types,mime)||
+     !Number.isInteger(bytes)||bytes>5242880||atob(payload).length!==bytes||
+     detect(Uint8Array.from(atob(payload.slice(0,16)),c=>c.charCodeAt(0)))!==mime)throw Error()
+  if(existing.some(x=>x.id===d.id||x.title===title&&x.category===category&&x.payload===payload))continue
+  missing.push({title,category,bytes,mime,payload,family_id:null})
+ }
+ if(missing.length&&confirm(tr('Fehlende Dokumente privat wiederherstellen?')+' '+missing.length)){
+  for(const entry of missing)check(await db.from('familio_documents').insert(entry))
+  return missing.length
+ }
+ return 0
 }

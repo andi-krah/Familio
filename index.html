@@ -1,6 +1,6 @@
 <!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f4f5ff" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#10131a" media="(prefers-color-scheme:dark)"><meta name="apple-mobile-web-app-title" content="Familio"><link rel="apple-touch-icon" sizes="180x180" href="familio-180.png"><title>Familio · Familienplaner</title>
-<link rel="manifest" href="manifest.webmanifest?v=210"><link rel="icon" href="familio-192.png"><link rel="stylesheet" href="style.css?v=210"><script src="de.js?v=210"></script><script src="uk.js?v=210"></script><script type="module" src="app.js?v=210"></script></head>
+<link rel="manifest" href="manifest.webmanifest?v=220"><link rel="icon" href="familio-192.png"><link rel="stylesheet" href="style.css?v=220"><script src="de.js?v=220"></script><script src="uk.js?v=220"></script><script type="module" src="app.js?v=220"></script></head>
 <body><main><header><img src="familio-192.png" width="44" alt=""><b>Familio</b><button hidden id="settings"><svg aria-hidden="true" viewBox="0 0 24 24" class="symbol"><path d="M4 7H8M14 7H20M4 17H12M18 17H20M14 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0M18 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg>Einstellungen</button></header>
 <section id="login"><small>FAMILIENKALENDER</small><h1>Schön, dass du da bist.</h1><p>Termine, Aufgaben und Einkäufe für die ganze Familie.</p>
 <form id="auth"><label>E-Mail<input type="email" id="email" autocomplete="username" required></label><label>Passwort<input type="password" id="pass" autocomplete="current-password" required></label><button class="primary">Anmelden</button></form>
@@ -370,6 +370,9 @@
 <label id="houseDayLabel">Datum<input type="date" id="houseDay" min="2000-01-01" max="2100-12-31"></label>
 <label id="readingLabel">Zählerstand<input id="houseReading" inputmode="decimal" maxlength="16"></label>
 <label id="unitPriceLabel"><span id="priceLabel20"></span><input id="housePrice" inputmode="decimal" maxlength="11"></label>
+<div id="wishMedia"><label>Produktlink (https://)<input id="wishURL" type="url" pattern="https://.+" maxlength="1500"></label>
+<label>Wunschbild<input type="file" id="wishFile" accept="image/*"></label>
+<label><input type="checkbox" id="wishRemove"> Bild entfernen</label></div>
 <label>Notiz<textarea maxlength="800" id="houseNote"></textarea></label>
 <p role="status" id="edit20Error"></p>
 <button class="primary">Speichern</button>
@@ -398,6 +401,8 @@
 <label>Dokument suchen<input type="search" autocomplete="off" id="docQuery"></label>
 <div id="docRows"></div>
 </dialog>
+<dialog id="plan22"><div class="row"><h2 id="planTitle"></h2><button class="close">Schließen</button></div><div id="planBody"></div></dialog>
+<dialog id="gate22" aria-label="Familio"><h2>Familio</h2><button class="primary" id="unlock22">Entsperren</button><button id="exit22">Abmelden</button><p role="status" id="gateError"></p></dialog>
 <dialog id="moreMenu" class="sheet"><div class="row"><h2>Mehr</h2><button class="close">Schließen</button></div><div id="moreGrid" class="tileGrid"></div></dialog>
 <span id="contractIcon" hidden><svg aria-hidden="true" class="symbol" viewBox="0 0 24 24"><path d="M5 2H15L20 7V22H5ZM9 11H16M9 15H16M15 2V7H20"/></svg></span><span id="navIcon" hidden><svg aria-hidden="true" class="symbol" viewBox="0 0 24 24"><path d="M3 6H21M3 12H21M3 18H21"/></svg></span>
 <section hidden id="home"><small id="hello"></small><h1>Familienkalender</h1>
@@ -448,10 +453,11 @@
 </fieldset><p role="status" id="prefStatus"></p>
 <div id="extraPush" hidden><p>Für Geburtstage und Pinnwand zuerst unten die Erinnerungen aktivieren. Der Zusatzversand muss eingerichtet sein.</p>
 <button id="extraToggle"></button><p role="status" id="extraStatus"></p></div>
-</details><details id="releaseInfo"><summary>Familio · Version 2.1</summary><p>Neu sind Brückentage, Monatsrückblick, Dokumente und anpassbare Startseiten-Widgets.</p><p>Die Symbole neben der Begrüßung öffnen Pinnwand, Geburtstage und Hinweise.</p><p>Offline-Einkauf und Sprachwechsel wurden verbessert.</p><p>Die Sprache kannst du unter „Sprache &amp; Region“ ändern.</p><p>In den Finanzen findest du Verträge und Abos. Öffne eine wiederkehrende Fixkostenbuchung und ergänze den Anbieter, um sie dort aufzunehmen.</p><p>Orange markierte Fristen liegen höchstens 30 Tage in der Zukunft oder sind bereits verstrichen. Prüfe sie direkt in der App.</p></details>
+</details><details id="releaseInfo"><summary>Familio · Version 2.2</summary><p>Neu sind Urlaubsplanung, Wochenübersicht, Wunschbilder, Dokumentensuche, Plus-Menü, Gerätesperre und Dokumentensicherung.</p><p>Die Symbole neben der Begrüßung öffnen Pinnwand, Geburtstage und Hinweise.</p><p>Offline-Einkauf und Sprachwechsel wurden verbessert.</p><p>Die Sprache kannst du unter „Sprache &amp; Region“ ändern.</p><p>In den Finanzen findest du Verträge und Abos. Öffne eine wiederkehrende Fixkostenbuchung und ergänze den Anbieter, um sie dort aufzunehmen.</p><p>Orange markierte Fristen liegen höchstens 30 Tage in der Zukunft oder sind bereits verstrichen. Prüfe sie direkt in der App.</p></details>
 <details id="backups" hidden><summary>Datensicherung &amp; Export</summary>
 <p>Enthält Kalender, Aufgaben, Einkauf, Rezepte, Essensplan, Konten, Umbuchungen und gemeinsame Buchungen einschließlich Verträgen und Bonartikeln. Ohne Fotos, Zugangsdaten und Geräteeinstellungen.</p>
 <p>Nur auf diesem Gerät. Die letzten sieben Stände bleiben auch nach dem Abmelden im Browser gespeichert. Beim Löschen der Websitedaten gehen sie verloren. Sichere die unverschlüsselte JSON-Datei an einem geschützten Ort.</p>
+<label><input id="includeDocs" type="checkbox"> Eigene Dokumente unverschlüsselt mitsichern</label>
 <label id="backupToggle"><input type="checkbox" id="backupAuto"> Täglich bei Nutzung sichern</label>
 <button type="button" class="primary" id="backupNow">Jetzt sichern</button>
 <p role="status" id="backupStatus"></p>
@@ -460,6 +466,8 @@
 <button type="button" id="backupDelete">Lokale Sicherungen löschen</button>
 <h3>Wiederherstellen</h3>
 <p>Nur eigene Sicherungen dieser Familie verwenden. Die Prüfung sendet die Daten an euer Supabase-Projekt. Vorhandene IDs bleiben unverändert. Auch absichtlich gelöschte Einträge können zurückkehren.</p>
+<button id="recoverDocs">Dokumente aus gewähltem Stand privat ergänzen</button>
+<button id="importDocs">Dokumente aus JSON privat ergänzen</button>
 <button type="button" id="restoreLocal">Gewählten Stand prüfen</button>
 <label>Oder JSON-Datei auswählen<input type="file" id="restoreFile" accept=".json,application/json"></label>
 <button type="button" id="restoreCheck">Datei prüfen</button>
@@ -467,6 +475,10 @@
 <button type="button" class="primary" id="restoreApply" hidden>Fehlende Einträge ergänzen</button>
 </details>
 <details id="navPrefs"><summary>Menüleiste anpassen</summary><p>Start und Mehr bleiben fest. Wählst du einen belegten Platz, tauschen die Bereiche ihre Position.</p><div id="navSlots"></div><button id="navDefault">Standard wiederherstellen</button><p role="status" id="navMsg"></p></details>
+<details id="extras22"><summary>Plus-Menü &amp; Wochenübersicht</summary>
+<div id="plusPrefs"></div>
+<label><input type="checkbox" id="sunday"> Sonntags beim Öffnen anzeigen</label></details>
+<button id="protect" hidden></button>
 <details id="layoutSettings"><summary>Startseite anpassen</summary>
 <h3>Akzentfarbe</h3>
 <div id="accents"><button data-tone="default">Standard</button><button data-tone="sea">Meer</button><button data-tone="berry">Beere</button><button data-tone="forest">Wald</button><button data-tone="apricot">Aprikose</button></div>

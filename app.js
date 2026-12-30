@@ -1,20 +1,22 @@
-import {monthlyUsage} from './review.js?v=210'
-import {setupWidgets} from './widgets.js?v=210'
-import {setupDocuments} from './documents.js?v=210'
-let openReview,openDocuments
-import {setupHousehold} from './household.js?v=210'
+import {monthlyUsage} from './review.js?v=220'
+import {setupWidgets} from './widgets.js?v=220'
+import {setupDocuments,ownDocuments,recoverDocuments} from './documents.js?v=220'
+import {plans} from './plans.js?v=220'
+import {gate} from './gate.js?v=220'
+let openReview,openDocuments,planning,payments=async()=>[]
+import {setupHousehold} from './household.js?v=220'
 let household,foodSearch=()=>[],financeSearch=async()=>[]
-import {receipts,logbook,prices,thresholds,keyFor} from './insights.js?v=210'
-import {setupMembers} from './members.js?v=210'
+import {receipts,logbook,prices,thresholds,keyFor} from './insights.js?v=220'
+import {setupMembers} from './members.js?v=220'
 let budgetWarnings=[]
-import {periods,report,deadlineState} from './reports.js?v=210'
-import {parseReceipt,enhanceReceipt,suggestCategory,allocation} from './receipt.js?v=210'
+import {periods,report,deadlineState} from './reports.js?v=220'
+import {parseReceipt,enhanceReceipt,suggestCategory,allocation} from './receipt.js?v=220'
 let deadlineCount=0
-import {setupFamily} from './family.js?v=210'
+import {setupFamily} from './family.js?v=220'
 let familyHub
-import * as offline from './offline-store.js?v=210'
-import {tr,countLabel,locale,setupLanguage,onLanguageChange} from './i18n.js?v=210'
-import {setup as setupScan, recognizePage, receiptLines} from "./scan.js?v=210"
+import * as offline from './offline-store.js?v=220'
+import {tr,countLabel,locale,setupLanguage,onLanguageChange} from './i18n.js?v=220'
+import {setup as setupScan, recognizePage, receiptLines} from "./scan.js?v=220"
 import {createClient} from './sdk.js'
 import {url,key} from './config.js'
 let offlineOwner
@@ -1154,6 +1156,7 @@ async function start(){
  const sessionId=demo?'demo':(await db.auth.getSession()).data.session?.user.id
  if(!demo)offlineOwner=offline.activate(sessionId,writer)
  await setupLanguage(demo?null:db,sessionId)
+ if(!demo)await gate(sessionId)
  $('login').hidden=true
  $('settings').hidden=false
  openStart()
@@ -1196,7 +1199,7 @@ async function start(){
  familyHub=setupFamily({db:demo?null:db,uid:sessionId,writer,today,shift,render,getEvents:()=>events,getTasks:()=>tasks,openContracts,getWaste:()=>household?.alerts()||[],getBudgets:()=>budgetWarnings,getDeadlines:()=>deadlineCount})
  household=setupHousehold({
   db:demo?null:db,uid:sessionId,writer,today,shift,render,jump,selected:()=>selected,check,
-  foodSearch:()=>foodSearch(),financeRows:()=>financeSearch(),
+  documents:()=>openDocuments.search(),foodSearch:()=>foodSearch(),financeRows:()=>financeSearch(),
   remind:r=>{
    const tag=shift(r.tag,-1),titel=(tr('Müllabfuhr')+' · '+r.title).slice(0,120)
    if(tasks.some(t=>t.tag===tag&&t.titel===titel))return alert(tr('Eintrag bereits vorhanden. Bitte die Übersicht prüfen.'))
@@ -1215,7 +1218,17 @@ async function start(){
    ...familyHub.searchRows()
   ]
  })
- familyHub.load()
+ const familyReady=familyHub.load()
+ planning=plans({uid:sessionId,writer,today,shift,region:household.region,jump,entries:async days=>{
+  const result={}
+  for(const d of days)result[d]=[
+   ...events.filter(e=>onDay(e,d)).map(e=>'📅 '+(e.ganztags?'':e.zeit.slice(0,5)+' ')+e.titel),
+   ...tasks.filter(t=>!t.erledigt&&t.tag===d).map(t=>'☐ '+t.titel),
+   ...familyHub.occurrences(d).map(r=>'🎂 '+r.body)]
+  try{if(writer)for(const r of await payments(days))result[r.date].push('💶 '+r.titel+($('cashFigures').hidden?'':' · '+r.amount))}
+  catch{result.partial=true}
+  return result
+ }})
  setupMembers(demo?null:db)
  if(demo)registerExamples(tasks,['titel'])
  render()
@@ -1230,7 +1243,7 @@ async function start(){
   drawItems()
  })
  readMoneyLink?.()
- await Promise.all([refresh(),loadItems(),loadTasks(),loadFood()]);$('note').textContent=$('sync').textContent
+ await Promise.all([refresh(),loadItems(),loadTasks(),loadFood(),familyReady]);planning.auto();$('note').textContent=$('sync').textContent
 }
 $('demo').onclick=()=>{demo=true;start()}
 $('auth').onsubmit=async e=>{
@@ -1487,7 +1500,7 @@ function initFinance(uid){
   button.disabled=true
   button.textContent=tr('PDF wird erstellt …')
   try{
-   const {financePDF}=await import('./pdf/export.js?v=210')
+   const {financePDF}=await import('./pdf/export.js?v=220')
    const blob=await financePDF({title,period,totals,sections,tr,euro,stamp:fmt(new Date(),{dateStyle:'long'})})
    if(view!=='money'||document.querySelector('dialog[open]')||lang!==locale)return
    pdfFile=new File([blob],filename,{type:'application/pdf'})
@@ -2245,6 +2258,12 @@ function initFinance(uid){
    if(cancelled())return
    return [...new Map(data.map(r=>[r.id,r])).values()]
  }
+ payments=async days=>{
+  const data=(await fetchRows(()=>false)).filter(r=>r.gemeinsam===true)
+  return [...new Set(days.map(monthOf))].flatMap(m=>forMonth(m,data))
+   .filter(r=>days.includes(r.date)&&r.art!=='Budget')
+   .map(r=>({...r,amount:euro(r.art==='Einnahme'?r.cent:-r.cent)}))
+ }
  financeSearch=async()=>{
   const data=await fetchRows(()=>false)
   return data.filter(r=>r.gemeinsam===true).map(r=>({
@@ -2904,7 +2923,7 @@ function setupBackups(uid){
  async function run(task){
   if(busy)return
   busy=true
-  const controls=[auto,now,file,apply,$('restoreCheck'),$('restoreLocal'),download,clear,choice]
+  const controls=[includeDocs,$('recoverDocs'),$('importDocs'),auto,now,file,apply,$('restoreCheck'),$('restoreLocal'),download,clear,choice]
   for(const el of controls)el.disabled=true
   try{
    if(!store){
@@ -2925,6 +2944,20 @@ function setupBackups(uid){
    $('restoreLocal').disabled=choice.disabled=download.disabled=clear.disabled=!choice.value
   }
  }
+ const includeDocs=$('includeDocs')
+ includeDocs.checked=localStorage.getItem(scope+':docs')==='1'
+ includeDocs.onchange=()=>localStorage.setItem(scope+':docs',Number(includeDocs.checked))
+ function recover(local){
+  run(async()=>{
+   await verify()
+   const copy=local?await transaction('readonly',s=>s.get(choice.value)):JSON.parse(await file.files[0].text())
+   if(!copy?.documents||copy.documentOwner!==uid){status.textContent=tr('Keine Dokumentensicherung für dieses Konto.');return}
+   const count=await recoverDocuments(db,uid,check,copy)
+   status.textContent=tr('Privat wiederhergestellt')+' · '+count
+  })
+ }
+ $('recoverDocs').onclick=()=>recover(true)
+ $('importDocs').onclick=()=>recover(false)
  async function save(){
   status.textContent=tr('Sicherung läuft …')
   await verify()
@@ -2948,6 +2981,11 @@ function setupBackups(uid){
   await verify()
   const stamp=new Date().toISOString()
   const snapshot={format:'Familio-1.2',created:stamp,data}
+  if(includeDocs.checked){
+   snapshot.documentOwner=uid
+   snapshot.documents=await ownDocuments(db,uid,check)
+   await verify()
+  }
   await transaction('readwrite',s=>{
    s.put(snapshot,stamp)
    const keys=s.getAllKeys()
@@ -2980,6 +3018,7 @@ function setupBackups(uid){
  clear.onclick=()=>{
   if(confirm(tr('Alle lokalen Sicherungen dieses Profils auf diesem Gerät löschen und die Automatik ausschalten? Die Daten in Familio bleiben erhalten.')))run(async()=>{
    localStorage.removeItem(scope)
+   localStorage.removeItem(scope+":docs");includeDocs.checked=false
    auto.checked=false
    await transaction('readwrite',s=>s.clear())
    await list()
@@ -3045,6 +3084,8 @@ function setupNav(uid){
   }
   for(const id of ids)if(!active.includes(id))tile(id,$(id).textContent,()=>$(id).click())
   if(writer)tile('contractIcon',tr('Verträge'),openContracts)
+  tile('weatherIcon',tr('Urlaubsplaner'),()=>planning.vacation())
+  tile('goCal',tr('Wochenübersicht'),()=>planning.week())
   tile('weatherIcon',tr('Wetter & Ferien'),()=>household.region.open())
   tile('binIcon',tr('Müllabfuhr'),()=>household.open('waste'))
   tile('meterIcon',tr('Energie & Wasser'),()=>household.open('meter'))
