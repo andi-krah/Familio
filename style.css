@@ -646,3 +646,23 @@ dialog .row>h2, #profile summary, #tabs button{overflow-wrap:anywhere;min-width:
  :root[data-tone=forest]{--accent:#116b50;--brand:#85eeae;--soft:#1d4034;--lilac:#18352b}
  :root[data-tone=apricot]{--accent:#a04718;--brand:#ffc299;--soft:#50311f;--lilac:#442a1d}
 }
+#homeExtras{display:grid;gap:8px;margin:12px 0}
+#homeExtras button,.dayExtra{padding:12px 15px;border-radius:18px;text-align:left;background:var(--soft);color:var(--brand);overflow-wrap:anywhere}
+#homeExtras #globalSearch{display:flex;align-items:center;gap:10px;color:var(--sub);background:var(--paper);border:1px solid var(--line);font-size:15px}
+#globalSearch svg{width:20px;height:20px}
+#homeExtras #weatherHome{background:var(--mint);color:var(--deep)}
+#weatherHome small,#houseRows small{display:block;color:inherit;margin-top:6px;white-space:pre-wrap}
+#homeExtras #wasteHome{background:var(--peach);color:var(--tile)}
+.plus20,.plus20 .row h2,.plus20 button{overflow-wrap:anywhere;min-width:0}
+.plus20 .row h2{flex:1}
+.plus20 a{color:var(--brand)}
+.plus20 input,.plus20 select,.plus20 textarea,.plus20 button:not(.close){width:100%;margin:6px 0 10px;min-width:0}
+.plus20 aside,.plus20 article{padding:14px;margin:12px 0;background:var(--bg);border-radius:16px}
+.plus20 article p{margin:8px 0}
+.plus20 p:empty{display:none}
+#lookupResults button,#places button,#weatherWeek button,#regionDates button{text-align:left}
+#wastePreview{max-height:38dvh;overflow:auto}
+#wastePreview label{display:flex;align-items:center;gap:12px;padding:8px 0}
+#wastePreview input{flex:none;width:20px;height:20px;min-height:20px;accent-color:var(--accent)}
+#houseDelete{color:var(--ink);background:var(--peach)}
+#moreMenu .tileGrid button{line-height:1.28}

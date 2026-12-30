@@ -1,4 +1,4 @@
-import {tr,locale,onLanguageChange} from './i18n.js?v=190'
+import {tr,locale,onLanguageChange} from './i18n.js?v=200'
 const $=id=>document.getElementById(id)
 const node=(tag,text,cls='')=>{
  const el=document.createElement(tag)
@@ -22,7 +22,7 @@ export function nextBirthday(born,day){
  const date=anniversary(born,year)
  return date>=day?date:anniversary(born,year+1)
 }
-export function setupFamily({db,uid,writer,today,shift,render,getEvents,getTasks,openContracts,getBudgets,getDeadlines}){
+export function setupFamily({db,uid,writer,today,shift,render,getEvents,getTasks,openContracts,getWaste,getBudgets,getDeadlines}){
  const demo=!db
  let rows=[],ready=demo,editing=null,kind='note',ticket=0,busy=false
  let prefs={lead:1,board:true,agenda:true,seen:null}
@@ -148,6 +148,7 @@ export function setupFamily({db,uid,writer,today,shift,render,getEvents,getTasks
    if(count)alerts.push(tr('Termine heute: {n}').replace('{n}',count))
    if(tasks)alerts.push(tr('Fällige Aufgaben: {n}').replace('{n}',tasks))
   }
+  alerts.push(...getWaste())
   const budgets=writer?getBudgets():[]
   const firstBudget=alerts.length
   alerts.push(...budgets)
@@ -262,5 +263,6 @@ export function setupFamily({db,uid,writer,today,shift,render,getEvents,getTasks
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()})
  }
  $('familyReload').onclick=load
- return {device,forget,load,drawAlerts,occurrences,dayCards:day=>occurrences(day).map(r=>card(r,title(r,day),date(day)))}
+ const searchRows=()=>rows.map(r=>({title:r.body,detail:tr(r.kind==='note'?'Familienpinnwand':'Geburtstage'),go:()=>openHub(r.kind==='note'?'board':'birthday')}))
+ return {device,forget,load,drawAlerts,occurrences,searchRows,dayCards:day=>occurrences(day).map(r=>card(r,title(r,day),date(day)))}
 }
