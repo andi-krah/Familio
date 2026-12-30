@@ -598,8 +598,14 @@ dialog .row>h2, #profile summary, #tabs button{overflow-wrap:anywhere;min-width:
 .goalCard strong{display:block;color:var(--deep);font-size:15px;margin:10px 0}
 .goalDeposit,.deadlineButton{color:var(--brand);min-height:44px;background:var(--paper);font-size:14px}
 .deadlineButton{background:var(--soft);margin-bottom:10px}
-#splitLabel{display:flex;align-items:center;gap:10px}
-#splitBon{width:21px;min-height:21px;flex-shrink:0;accent-color:var(--accent)}
+#splitLabel{display:flex;overflow-wrap:anywhere;align-items:center;gap:10px}
+#bonPanel #splitBon{width:21px;min-height:21px;flex-shrink:0;accent-color:var(--accent)}
 #bonPanel .bonItem select{grid-column:1/-1;width:100%;min-width:0;background:var(--paper)}
 #bonList:not(.split) select{display:none}
 #splitInfo,#fuelInfo{overflow-wrap:anywhere;font-weight:600}
+
+@media(max-width:540px){
+ #bonPanel .bonItem{grid-template-columns:minmax(0,1fr) 42px;gap:7px;margin-bottom:16px}
+ #bonPanel .bonItem input:first-child{grid-column:1/-1}
+ #bonPanel .bonItem button{min-height:42px}
+}

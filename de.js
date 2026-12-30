@@ -242,7 +242,7 @@ globalThis.familio_de = {
   "Person hinzufügen": "Person hinzufügen",
   "Neue Person": "Neue Person",
   "Profil entfernen": "Profil entfernen",
-  "Familio · Version 1.7.1": "Familio · Version 1.7.1",
+  "Familio · Version 1.7.2": "Familio · Version 1.7.2",
   "Die Sprache kannst du unter „Sprache & Region“ ändern.": "Die Sprache kannst du unter „Sprache & Region“ ändern.",
   "In den Finanzen findest du Verträge und Abos. Öffne eine wiederkehrende Fixkostenbuchung und ergänze den Anbieter, um sie dort aufzunehmen.": "In den Finanzen findest du Verträge und Abos. Öffne eine wiederkehrende Fixkostenbuchung und ergänze den Anbieter, um sie dort aufzunehmen.",
   "Orange markierte Fristen liegen höchstens 30 Tage in der Zukunft oder sind bereits verstrichen. Prüfe sie direkt in der App.": "Orange markierte Fristen liegen höchstens 30 Tage in der Zukunft oder sind bereits verstrichen. Prüfe sie direkt in der App.",

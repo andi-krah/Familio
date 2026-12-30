@@ -19,7 +19,12 @@ function bonItems(lines){
   }
   let name=m[1].trim()||pending
   pending=''
-  if(fuel&&/liter|\bl\b/i.test(name)){name=fuel+' · '+name;fuel=''}
+  if(fuel&&/liter|\bl\b/i.test(name)){
+   // Als Schriftzeichen erkannte Ziersterne nur vor der Tankmenge entfernen.
+   const volume=name.replace(/^本\s*(?=\d+[.,]\d+\s*(?:liter|l)\b)/i,'')
+   name=fuel+' · '+volume
+   fuel=''
+  }
   if(!/\p{L}/u.test(name)||/^(?:bar\b|ec\b|tel\b|datum|steuer|wechselgeld|karte\b|ersparnis|zahlart|girocard|gegeben)|\d\s*[x×*]$/i.test(name))continue
   let cent=Number(m[2].replace(/[.,\s]/g,''))
   if(m[3]||/rabatt|coupon|sofortabzug|preisnachlass/i.test(name))cent=-Math.abs(cent)

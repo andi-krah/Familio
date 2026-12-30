@@ -242,7 +242,7 @@ globalThis.familio_uk = {
   "Person hinzufügen": "Додати людину",
   "Neue Person": "Нова людина",
   "Profil entfernen": "Видалити профіль",
-  "Familio · Version 1.7.1": "Familio · Версія 1.7.1",
+  "Familio · Version 1.7.2": "Familio · Версія 1.7.2",
   "Die Sprache kannst du unter „Sprache & Region“ ändern.": "Змінити мову можна в розділі «Мова й регіон».",
   "In den Finanzen findest du Verträge und Abos. Öffne eine wiederkehrende Fixkostenbuchung und ergänze den Anbieter, um sie dort aufzunehmen.": "У фінансах є договори й підписки. Щоб додати договір, відкрийте регулярну постійну витрату та вкажіть постачальника.",
   "Orange markierte Fristen liegen höchstens 30 Tage in der Zukunft oder sind bereits verstrichen. Prüfe sie direkt in der App.": "Помаранчеві терміни спливають протягом 30 днів або вже минули. Перевірте їх у застосунку.",

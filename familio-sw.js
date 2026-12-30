@@ -1,6 +1,6 @@
-importScripts('./de.js?v=171','./uk.js?v=171')
-const CACHE='familio-offline-v171'
-const assets=['offline.html','offline-store.js?v=171','de.js?v=171','uk.js?v=171','i18n.js?v=171'].map(path=>new URL(path,self.registration.scope).href)
+importScripts('./de.js?v=172','./uk.js?v=172')
+const CACHE='familio-offline-v172'
+const assets=['offline.html','offline-store.js?v=172','de.js?v=172','uk.js?v=172','i18n.js?v=172'].map(path=>new URL(path,self.registration.scope).href)
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
  await Promise.all(['familio-offline-v1','familio-offline-v150','familio-offline-v151','familio-offline-v160'].map(name=>caches.delete(name)))
  await self.clients.claim()
