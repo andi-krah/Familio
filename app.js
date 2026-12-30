@@ -1,14 +1,14 @@
-import {receipts,logbook,prices,thresholds,keyFor} from './insights.js?v=180'
-import {setupMembers} from './members.js?v=180'
+import {receipts,logbook,prices,thresholds,keyFor} from './insights.js?v=190'
+import {setupMembers} from './members.js?v=190'
 let budgetWarnings=[]
-import {periods,report,deadlineState} from './reports.js?v=180'
-import {parseReceipt,enhanceReceipt,suggestCategory,allocation} from './receipt.js?v=180'
+import {periods,report,deadlineState} from './reports.js?v=190'
+import {parseReceipt,enhanceReceipt,suggestCategory,allocation} from './receipt.js?v=190'
 let deadlineCount=0
-import {setupFamily} from './family.js?v=180'
+import {setupFamily} from './family.js?v=190'
 let familyHub
-import * as offline from './offline-store.js?v=180'
-import {tr,countLabel,locale,setupLanguage,onLanguageChange} from './i18n.js?v=180'
-import {setup as setupScan, recognizePage, receiptLines} from "./scan.js?v=180"
+import * as offline from './offline-store.js?v=190'
+import {tr,countLabel,locale,setupLanguage,onLanguageChange} from './i18n.js?v=190'
+import {setup as setupScan, recognizePage, receiptLines} from "./scan.js?v=190"
 import {createClient} from './sdk.js'
 import {url,key} from './config.js'
 let offlineOwner
@@ -866,7 +866,7 @@ function setupDashboard(account){
  const names={meals:'Essensplan',finance:'Finanzen',calendar:'Heute',tasks:'Aufgaben',shopping:'Einkaufsliste'}
  const keys=Object.keys(names).filter(k=>writer||k!=='finance')
  const storage=account?'familio-home-v1:'+url+':'+account:null
- const defaults=()=>({order:['calendar','finance','shopping','meals','tasks'].filter(x=>keys.includes(x)),off:[],compact:false,week:true,pair:true})
+ const defaults=()=>({order:['calendar','finance','shopping','meals','tasks'].filter(x=>keys.includes(x)),off:[],compact:false,week:true,pair:true,tone:"default",greet:true,space:"normal"})
  let layout=defaults()
  try{
   const v=storage&&JSON.parse(localStorage.getItem(storage))
@@ -874,6 +874,9 @@ function setupDashboard(account){
    layout.order=[...new Set([...v.order.filter(k=>keys.includes(k)),...keys])]
    layout.off=keys.filter(k=>v.off.includes(k))
    layout.compact=v.compact===true
+   if(['sea','berry','forest','apricot'].includes(v.tone))layout.tone=v.tone
+   if(['tight','wide'].includes(v.space))layout.space=v.space
+   layout.greet=v.greet!==false
    layout.week=v.week!==false;layout.pair=v.pair===true
   }
  }catch{}
@@ -882,6 +885,11 @@ function setupDashboard(account){
  const links={meals:'foodLink',finance:'moneyLink',calendar:'openCal',tasks:'taskLink',shopping:'openShop'}
  function display(){
   $('start').classList.toggle('compactHome',layout.compact)
+  document.documentElement.dataset.tone=layout.tone
+  for(const b of $('accents').children)b.setAttribute('aria-pressed',String(b.dataset.tone===layout.tone))
+  $('showGreeting').checked=layout.greet
+  $('greet').hidden=!layout.greet
+  $('homeSpace').value=$('dashBlocks').dataset.space=layout.space
   $('week').hidden=!layout.week
   $('showWeek').checked=layout.week
   $('pairChoice').hidden=!writer; $('pairCards').checked=layout.pair
@@ -978,6 +986,9 @@ function setupDashboard(account){
    list.append(row)
   })
  }
+ for(const b of $('accents').children)b.onclick=()=>{layout.tone=b.dataset.tone;commit()}
+ $('showGreeting').onchange=()=>{layout.greet=$('showGreeting').checked;commit()}
+ $('homeSpace').onchange=()=>{layout.space=$('homeSpace').value;commit()}
  $('fullMode').onclick=()=>{layout.compact=false;commit()}
  $('compactMode').onclick=()=>{layout.compact=true;commit()}
  $('showWeek').onchange=()=>{layout.week=$('showWeek').checked;commit()}
@@ -1382,6 +1393,61 @@ function initFinance(uid){
   reportMonth=iso(new Date(Date.UTC(Math.floor(index/12),index%12,1))).slice(0,7)
   drawReport()
  }
+ let pdfUrl='',pdfFile
+ const pdfDialog=$('pdfDialog')
+ pdfDialog.onclose=()=>{
+  URL.revokeObjectURL(pdfUrl)
+  pdfUrl=''
+  pdfFile=null
+  $('pdfDownload').removeAttribute('href')
+ }
+ $('pdfShare').onclick=async()=>{
+  try{await navigator.share({files:[pdfFile]})}
+  catch(e){if(e.name!=='AbortError')$('pdfHint').textContent=tr('Bitte nutze den PDF-Download.')}
+ }
+ async function exportReport(single){
+  const button=$(single?'pdfMonth':'pdfPeriod')
+  if(!writer||view!=='money'||$('moneyContent').hidden||pdfDialog.open)return
+  const keys=single?[month]:periods(reportMonth,reportRange.value)
+  const {months,totals}=report(keys,rows,dates)
+  const title=tr(single?'Monatsabrechnung':reportRange.value==='year'?'Jahresübersicht':'Finanzbericht')
+  const period=single?monthName(month):$('reportPeriod').textContent
+  const sections=[]
+  const list=keys.flatMap(key=>forMonth(key).filter(r=>r.gemeinsam===true))
+  if(!single)sections.push({
+   name:tr('Finanzentwicklung'),labels:['Monat','Einnahmen','Ausgaben','Rücklagen','Saldo'].map(tr),
+   widths:[121,98,98,98,98],rows:months.map(m=>[monthName(m.key),...[m.income,m.expenses,m.saved,m.net].map(euro)])
+  })
+  const names=new Map([...rows.map(r=>r.kategorie),...categories].map(k=>[k.trim().toLowerCase(),categoryLabel(k)]))
+  sections.push({name:tr('Ausgaben nach Kategorie'),labels:[tr('Kategorie'),tr('Betrag')],widths:[360,153],
+   rows:[...expenses(list)].sort((a,b)=>b[1]-a[1]).map(([k,value])=>[names.get(k)||k,euro(value)])})
+  if(single)sections.push({
+   name:tr('Buchungen'),labels:['Datum','Bezeichnung','Kategorie','Art','Betrag'].map(tr),widths:[77,143,102,83,108],
+   rows:list.filter(r=>['Einnahme','Ausgabe','Fixkosten','Rücklage'].includes(r.art)).map(r=>[
+    fmt(new Date(r.date),{dateStyle:'short'}),r.titel,allocation(r.bon_artikel,r.cent)?tr('Aufgeteilt'):categoryLabel(r.kategorie),tr(r.art),euro(r.cent)])
+  })
+  const lang=locale
+  const filename='Familio-'+keys[0]+(single?'':'_'+keys.at(-1))+'.pdf'
+  const original=button.textContent
+  button.disabled=true
+  button.textContent=tr('PDF wird erstellt …')
+  try{
+   const {financePDF}=await import('./pdf/export.js?v=190')
+   const blob=await financePDF({title,period,totals,sections,tr,euro,stamp:fmt(new Date(),{dateStyle:'long'})})
+   if(view!=='money'||document.querySelector('dialog[open]')||lang!==locale)return
+   pdfFile=new File([blob],filename,{type:'application/pdf'})
+   pdfUrl=URL.createObjectURL(blob)
+   $('pdfDownload').href=pdfUrl
+   $('pdfDownload').download=filename
+   $('pdfShare').hidden=!navigator.canShare?.({files:[pdfFile]})
+   $('pdfTitle').textContent=title+' · '+period
+   $('pdfHint').textContent=tr('Die PDF enthält gemeinsame Finanzdaten. Prüfe vor dem Teilen den Empfänger.')
+   pdfDialog.showModal()
+  }catch{alert(tr('PDF konnte nicht erstellt werden. Prüfe die Verbindung und versuche es erneut.'))}
+  finally{button.disabled=false;button.textContent=lang===locale?original:tr(single?'Monatsabrechnung als PDF':'Bericht als PDF')}
+ }
+ $('pdfMonth').onclick=()=>exportReport(true)
+ $('pdfPeriod').onclick=()=>exportReport(false)
  function drawReport(){
   const keys=periods(reportMonth,reportRange.value)
   const {months,totals}=report(keys,rows,dates)
@@ -2487,6 +2553,12 @@ function initFinance(uid){
  })
  $('moneyLink').hidden=$('newMoney').hidden=false
  $('moneyLink').onclick=()=>{month=monthOf(today());navigate('money');return load()}
+ $('newReceipt').hidden=false
+ $('newReceipt').onclick=async()=>{
+  $('newMenu').close()
+  await $('moneyLink').onclick()
+  if(view==='money'&&!$('moneyContent').hidden&&!document.querySelector('dialog[open]'))$('receiptStart').click()
+ }
  $('cashAdd').onclick=$('newMoney').onclick=async()=>{
   if($('newMenu').open)$('newMenu').close()
   month=monthOf(today())

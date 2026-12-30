@@ -47,7 +47,8 @@ with sync_playwright() as pw:
             save()
         assert '6 l/100 km' in p.inner_text('#fuelLog'),p.inner_text('#fuelLog')
         p.click('#pricePanel summary')
-        assert '1,333' in p.inner_text('#prices')
+        p.wait_for_selector('#prices details summary')
+        assert '1,333' in p.inner_text('#prices'),p.inner_text('#prices')
         p.click('#archivePanel summary')
         p.fill('#findReceipt','Tank 1')
         assert p.locator('#archive button').count()==1
