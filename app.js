@@ -1,11 +1,14 @@
-import {periods,report,deadlineState} from './reports.js?v=172'
-import {parseReceipt,enhanceReceipt,suggestCategory,allocation} from './receipt.js?v=172'
+import {receipts,logbook,prices,thresholds,keyFor} from './insights.js?v=180'
+import {setupMembers} from './members.js?v=180'
+let budgetWarnings=[]
+import {periods,report,deadlineState} from './reports.js?v=180'
+import {parseReceipt,enhanceReceipt,suggestCategory,allocation} from './receipt.js?v=180'
 let deadlineCount=0
-import {setupFamily} from './family.js?v=172'
+import {setupFamily} from './family.js?v=180'
 let familyHub
-import * as offline from './offline-store.js?v=172'
-import {tr,countLabel,locale,setupLanguage,onLanguageChange} from './i18n.js?v=172'
-import {setup as setupScan, recognizePage, receiptLines} from "./scan.js?v=172"
+import * as offline from './offline-store.js?v=180'
+import {tr,countLabel,locale,setupLanguage,onLanguageChange} from './i18n.js?v=180'
+import {setup as setupScan, recognizePage, receiptLines} from "./scan.js?v=180"
 import {createClient} from './sdk.js'
 import {url,key} from './config.js'
 let offlineOwner
@@ -1134,7 +1137,7 @@ async function start(){
  let readMoneyLink
  if(writer){
   try{
-   readMoneyLink=initFinance()
+   readMoneyLink=initFinance(sessionId)
   }catch(error){
    console.error(error)
    $('cashHome').hidden=false
@@ -1145,8 +1148,9 @@ async function start(){
   }
  }
  initFood();initTasks()
- familyHub=setupFamily({db:demo?null:db,uid:sessionId,writer,today,shift,render,getEvents:()=>events,getTasks:()=>tasks,openContracts,getDeadlines:()=>deadlineCount})
+ familyHub=setupFamily({db:demo?null:db,uid:sessionId,writer,today,shift,render,getEvents:()=>events,getTasks:()=>tasks,openContracts,getBudgets:()=>budgetWarnings,getDeadlines:()=>deadlineCount})
  familyHub.load()
+ setupMembers(demo?null:db)
  if(demo)registerExamples(tasks,['titel'])
  render()
  onLanguageChange(()=>{
@@ -1289,7 +1293,7 @@ function moneyDraft(sentence){
  return {title,amount,day,category,kind:income?'Einnahme':'Ausgabe'}
 }
 
-function initFinance(){
+function initFinance(uid){
  const monthOf=day=>day.slice(0,7)
  const monthIndex=day=>Number(day.slice(0,4))*12+Number(day.slice(5,7))-1
  const monthName=month=>fmt(new Date(month+'-01'),{month:'long',year:'numeric'})
@@ -1528,6 +1532,121 @@ function initFinance(){
   el.append(label,element('b',amount))
   if(row)el.onclick=()=>open(row)
   return el
+ }
+ function drawInsights(){
+  const bons=receipts(rows)
+  const date=r=>fmt(new Date(r.tag),{dateStyle:'medium'})
+  const literPrice=n=>new Intl.NumberFormat(locale,{minimumFractionDigits:3,maximumFractionDigits:3}).format(n)+tr(' €/Liter')
+  const number=n=>new Intl.NumberFormat(locale,{maximumFractionDigits:2}).format(n)
+  function show(id,items){
+   $(id).replaceChildren(...(items.length?items:[element('p',tr('Keine passenden Einträge.'))]))
+  }
+  function search(id,values){
+   const q=keyFor($(id).value)
+   return !q||keyFor(values.join(' ')).includes(q)
+  }
+  function archive(){
+   const list=bons.filter(r=>search('findReceipt',[r.titel,r.tag,date(r),shortDate(r.tag),euro(r.cent),...(r.bon_artikel||[]).map(i=>i.name)]))
+   show('archive',list.map(r=>line(r.titel,euro(r.cent),date(r)+(r.mit_foto?' · '+tr('Foto'):''),r)))
+  }
+  function compare(){
+   const groups=prices(bons).filter(g=>search('findPrice',[g.name]))
+   show('prices',groups.map(g=>{
+    const box=document.createElement('details')
+    const cost=n=>g.fuel?literPrice(n):euro(n)
+    const best=g.offers.reduce((a,b)=>a.price<=b.price?a:b)
+    box.append(element('summary',g.name+' · '+tr('Günstigster Preis')+' '+cost(best.price)+' · '+best.row.titel))
+    for(const {row,price} of g.offers)box.append(line(row.titel,cost(price),date(row),row))
+    return box
+   }))
+  }
+  function tanks(){
+   const list=logbook(bons).filter(e=>search('findVehicle',[e.vehicle||'']))
+   const total=list.reduce((n,e)=>n+e.item.cent,0)
+   const lines=list.map(e=>{
+    const info=[date(e.row),e.vehicle,e.km!=null?number(e.km)+' km':'',number(e.liters)+' l',literPrice(e.price),
+     e.invalid?tr('Kilometerstand prüfen'):e.rate?number(e.rate)+' l/100 km':e.full===false?tr('Teilfüllung'):e.full?tr('Vollgetankt'):tr('Füllstand unbekannt')]
+    return line(e.row.titel,euro(e.item.cent),info.filter(Boolean).join(' · '),e.row)
+   })
+   if(lines.length)lines.unshift(line(tr('Kraftstoffkosten'),euro(total),tr('Alle Monate')))
+   show('fuelLog',lines)
+  }
+  for(const [panel,input,fn] of [['archivePanel','findReceipt',archive],['pricePanel','findPrice',compare],['fuelPanel','findVehicle',tanks]]){
+   $(input).oninput=fn
+   $(panel).ontoggle=()=>{if($(panel).open)fn()}
+   if($(panel).open)fn()
+  }
+  const months=periods(month,'6').slice(-4)
+  const maps=months.map(m=>expenses(forMonth(m)))
+  const current=maps.pop()
+  const labels=new Map([...categories,...rows.map(r=>r.kategorie)].map(k=>[k.trim().toLowerCase(),categoryLabel(k)]))
+  const comparisons=[...new Set([current,...maps].flatMap(m=>[...m.keys()]))].map(k=>{
+   const value=current.get(k)||0
+   const avg=Math.round(maps.reduce((s,m)=>s+(m.get(k)||0),0)/3)
+   return {name:labels.get(k)||k,value,avg,delta:value-avg}
+  }).sort((a,b)=>b.delta-a.delta)
+  const enough=maps.length===3&&maps.every(m=>m.size)
+  if(!enough)return show('trends',[element('p',tr('Für den Vergleich fehlen Ausgaben in den drei Vormonaten.'))])
+  const result=comparisons.map(c=>line(c.name,(c.delta>0?'+':'')+euro(c.delta),euro(c.value)+' · Ø '+euro(c.avg)))
+  const top=comparisons.find(c=>c.delta>0)
+  if(top)result.unshift(element('p',tr('Bei Rückkehr zum bisherigen Durchschnitt könntest du sparen')+' · '+top.name+' · '+euro(top.delta),'planWarning'))
+  show('trends',result)
+ }
+ function warnings(list){
+  return thresholds(list,expenses(list)).map(({row,level,value})=>
+   tr('Budget')+' · '+row.titel+' · '+level+' % '+tr('erreicht')+' · '+euro(value)+' / '+euro(row.cent))
+ }
+ const deviceButton=$('budgetDevice')
+ const deviceKey='familio-budget-'+uid
+ const notified=new Set()
+ let notify=false
+ try{notify=localStorage.getItem(deviceKey)==='1'}catch{}
+ function deviceLabel(){
+  deviceButton.textContent=tr(notify?'Budgethinweise auf diesem Gerät ausschalten':'Budgethinweise auf diesem Gerät einschalten')
+ }
+ deviceButton.hidden=demo
+ deviceLabel()
+ onLanguageChange(deviceLabel)
+ deviceButton.onclick=async()=>{
+  deviceButton.disabled=true
+  try{
+   if(!notify){
+    if(!('Notification' in window)||!('serviceWorker' in navigator)||await Notification.requestPermission()!=='granted')throw Error()
+    if(!registration)await preparePush()
+   }
+   localStorage.setItem(deviceKey,notify?'0':'1')
+   notify=!notify
+   deviceLabel()
+   if(notify)currentWarnings(rows)
+  }catch{alert(tr('Mitteilungen nicht verfügbar. Bitte Geräteberechtigungen prüfen.'))}
+  finally{deviceButton.disabled=false}
+ }
+ async function deviceWarnings(list,day){
+  if(!notify||demo||!registration||!('Notification' in window)||Notification.permission!=='granted')return
+  const key=deviceKey+'-sent'
+  for(const {row,level} of thresholds(list,expenses(list))){
+   const id=row.id+'-'+monthOf(day)
+   try{
+    const seen=JSON.parse(localStorage.getItem(key)||'{}')
+    const tag=id+'-'+level
+    if(notified.has(tag)||seen[id]>=level)continue
+    notified.add(tag)
+    try{
+     await registration.showNotification('Familio',{body:tr('Budget')+' · '+level+' % '+tr('erreicht'),tag:'budget-'+id})
+     const latest=JSON.parse(localStorage.getItem(key)||'{}')
+     const keep=Object.entries(latest).filter(([k])=>k.endsWith(monthOf(day)))
+     localStorage.setItem(key,JSON.stringify({...Object.fromEntries(keep),[id]:Math.max(latest[id]||0,level)}))
+    }catch{notified.delete(tag)}
+   }catch{return}
+  }
+ }
+ function currentWarnings(source){
+  const day=today()
+  const list=forMonth(monthOf(day),source).filter(r=>r.date<=day)
+  budgetWarnings=figures.hidden||$('dash-finance').hidden?
+   thresholds(list,expenses(list)).map(({level})=>tr('Budget')+' · '+level+' % '+tr('erreicht')):warnings(list)
+  deviceWarnings(list,day)
+  familyHub?.drawAlerts()
  }
  function expenses(list){
   const totals=new Map()
@@ -1790,6 +1909,9 @@ function initFinance(){
  }
  function draw(){
   const list=forMonth(month)
+  drawInsights()
+  currentWarnings(rows)
+  $('budgetAlerts').replaceChildren(...warnings(list.filter(r=>r.date<=today())).map(t=>element('p',t,'planWarning')))
   drawAccounts(list)
   drawSeries(list)
   if($('report').open){reportMonth=month;drawReport()}
@@ -1938,12 +2060,17 @@ function initFinance(){
  refreshCashHome=async()=>{
   const token=++homeTicket
   $('cashPrivacy').textContent=figures.hidden?tr('Anzeigen'):tr('Ausblenden')
-  if(figures.hidden||$('dash-finance').hidden){figures.replaceChildren();await loadDeadlineCount();return}
+  if(figures.hidden||$('dash-finance').hidden){figures.replaceChildren()
+   try{
+    const source=await fetchRows(()=>token!==homeTicket||view!=='start')
+    if(source){currentWarnings(source);updateDeadlines(source)}
+   }catch{await loadDeadlineCount()}
+   return}
   if(!figures.childElementCount)figures.append(element('p',tr('Finanzen werden geladen …')))
   const stale=()=>token!==homeTicket||view!=='start'||figures.hidden||$('dash-finance').hidden
   try{
    const source=await fetchRows(stale)
-   if(!stale()&&source){homeFigures(source);updateDeadlines(source)}
+   if(!stale()&&source){currentWarnings(source);homeFigures(source);updateDeadlines(source)}
   }catch{
    if(!stale())figures.replaceChildren(element('p',tr('Beträge nicht verfügbar. Öffne Finanzen zum erneuten Laden.')))
   }
@@ -1993,6 +2120,70 @@ function initFinance(){
  }
  let scanPhoto='',savedBon,bonToken=0
  const bonList=$('bonList')
+ function fuelChoices(){
+  const previous=$('fuelItem').selectedOptions[0]?.box
+  const options=[new Option(tr('Keine Tankposition'),'')]
+  for(const box of bonList.children){
+   const option=new Option(box.firstChild.value||tr('Artikel'),String(options.length))
+   option.box=box
+   options.push(option)
+  }
+  $('fuelItem').replaceChildren(...options)
+  const index=options.findIndex(o=>o.box&&(o.box===previous||!previous&&o.box.fuel))
+  if(index>0)$('fuelItem').selectedIndex=index
+ }
+ function fillFuel(){
+  const item=Array.from(bonList.children).find(b=>b.fuel)
+  const f=item?.fuel
+  $('carName').value=f?.vehicle||''
+  $('carLiters').value=String(f?.liters??'').replace('.',',')
+  $('carPrice').value=String(f?.price??'').replace('.',',')
+  $('carKm').value=f?.km??''
+  $('carFull').value=f?.full==null?'':f.full?'yes':'no'
+  $('fuelFields').open=false
+  $('fuelItem').replaceChildren()
+  fuelChoices()
+ }
+ function saveFuel(items){
+  const index=$('fuelItem').selectedIndex-1
+  const old=items.findIndex(i=>i.fuel)
+  if(index<0){
+   if(old>=0){
+    if(!confirm(tr('Tankdaten entfernen?')))return false
+    delete items[old].fuel
+   }else if($('carLiters').value||$('carPrice').value||$('carKm').value){
+    alert(tr('Bitte eine Tankposition wählen.'))
+    return false
+   }
+   return true
+  }
+  const decimal=id=>/^\d{1,5}([.,]\d{1,3})?$/.test($(id).value.trim())?Number($(id).value.replace(',','.')):0
+  const liters=decimal('carLiters')
+  const price=$('carPrice').value?decimal('carPrice'):Math.round(items[index].cent*10/liters)/1000
+  const km=$('carKm').value.trim(),full=$('carFull').value
+  if(!liters||!price||items[index].cent<=0||!/^\d{0,8}$/.test(km)||full==='yes'&&!km||kind.value!=='Ausgabe'||+repeat.value){
+   $('fuelFields').open=true
+   alert(tr('Tankdaten prüfen. Eine einmalige Ausgabe, Liter und bei Volltankung der Kilometerstand sind erforderlich.'))
+   return false
+  }
+  if(old>=0)delete items[old].fuel
+  items[index].fuel={liters,price,vehicle:$('carName').value.trim(),km:km?Number(km):null,full:full?full==='yes':null}
+  return true
+ }
+ $('newFuel').onclick=()=>{
+  open()
+  $('category').value=categoryLabel('Mobilität')
+  setBon(null,{items:[{name:tr('Kraftstoff'),cent:null,category:'Mobilität'}],amount:''})
+  $('fuelItem').selectedIndex=1
+  $('fuelFields').open=true
+  $('moneyTitle').focus()
+ }
+ $('amount').addEventListener('input',()=>{
+  if(!savedBon&&!scanPhoto&&$('fuelItem').value&&bonList.children.length===1){
+   bonList.firstChild.querySelectorAll('input')[1].value=$('amount').value
+   checkBon()
+  }
+ })
  function bonRow(name='',cent=null,category='',fuel=null){
   if(bonList.childElementCount>=200)return alert(tr('Maximal 200 Artikel pro Beleg.'))
   const box=element('div','','bonItem')
@@ -2012,7 +2203,11 @@ function initFinance(){
   const del=element('button','×')
   del.type='button'
   del.setAttribute('aria-label',tr('Artikel entfernen'))
-  del.onclick=()=>{box.remove();checkBon()}
+  del.onclick=()=>{const selected=$('fuelItem').selectedOptions[0]?.box===box
+   box.remove()
+   if(selected)fillFuel()
+   else fuelChoices()
+   checkBon()}
   const select=document.createElement('select')
   select.setAttribute('aria-label',tr('Artikelkategorie'))
   for(const key of categories)if(key!=='Gehalt')select.add(new Option(categoryLabel(key),key))
@@ -2025,7 +2220,11 @@ function initFinance(){
   assign(category||suggest())
   let manual=!!category
   select.onchange=()=>{manual=true;checkBon()}
-  label.oninput=()=>{if(!manual)assign(suggest())}
+  label.oninput=()=>{
+   if(!manual)assign(suggest())
+   const option=Array.from($('fuelItem').options).find(o=>o.box===box)
+   if(option)option.text=label.value
+  }
   box.fuel=fuel
   box.append(del,select)
   bonList.append(box)
@@ -2079,7 +2278,7 @@ function initFinance(){
   bonList.replaceChildren()
   $('bonLines').open=false
   const items=scan?.items||row?.bon_artikel||[]
-  const fuelItem=items.find(i=>/liter|super e10|diesel/i.test(i.name))||items[0]
+  const fuelItem=items.find(i=>/liter|super e10|diesel/i.test(i.name))
   for(const item of items)bonRow(item.name,item.cent,item.category,item.fuel||(item===fuelItem?scan?.fuel:null))
   const suggested=scan&&allocation(items.map((item,i)=>({
    ...item,category:bonList.children[i].querySelector('select').value
@@ -2088,6 +2287,7 @@ function initFinance(){
   if(suggested?.size===1)$('category').value=categoryLabel(suggested.keys().next().value)
   if(suggested?.size>1&&!$('category').value)$('category').value=categoryLabel('Sonstiges')
   $('bonLines').open=!!scan&&!!items.length
+  fillFuel()
   if(enabled)checkBon()
  }
  $('bonPreview').ontoggle=async()=>{
@@ -2106,7 +2306,7 @@ function initFinance(){
   if($('splitBon').checked)$('bonLines').open=true
   checkBon()
  }
- $('bonAdd').onclick=()=>{bonRow();checkBon();bonList.lastElementChild?.firstChild.focus()}
+ $('bonAdd').onclick=()=>{bonRow();fuelChoices();checkBon();bonList.lastElementChild?.firstChild.focus()}
  for(const id of ['bonList','moneyDay','amount'])$(id).addEventListener('input',checkBon)
  dialog.addEventListener('close',()=>{if(!dialog.open)setBon(null,null)})
  function open(row=null){
@@ -2178,6 +2378,7 @@ function initFinance(){
    if($('splitBon').checked&&!allocation(items,data.cent))return alert(tr('Preise und Rabatte prüfen oder Aufteilung ausschalten.'))
    if($('bonDupe').textContent&&!confirm($('bonDupe').textContent+tr(' Trotzdem speichern?')))return
    if(items.length&&items.reduce((n,i)=>n+i.cent,0)!==data.cent&&!confirm(tr('Die Artikelsumme weicht ab. Trotzdem den eingegebenen Gesamtbetrag buchen?')))return
+   if(!saveFuel(items))return
    data.bon_artikel=items
    if(!$('keepBon').checked)data.bon_foto=null
    else if(scanPhoto)data.bon_foto=scanPhoto

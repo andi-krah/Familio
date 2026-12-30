@@ -609,3 +609,10 @@ dialog .row>h2, #profile summary, #tabs button{overflow-wrap:anywhere;min-width:
  #bonPanel .bonItem input:first-child{grid-column:1/-1}
  #bonPanel .bonItem button{min-height:42px}
 }
+#familyAccess,#fuelFields,#analysisPanel,#archivePanel,#pricePanel,#fuelPanel{overflow-wrap:anywhere;min-width:0}
+#familyAccess button,#fuelFields select,#fuelFields input,#familyAccess input,#newFuel,#pricePanel input,#archivePanel input,#fuelPanel input{width:100%;min-width:0;margin:6px 0}
+#familyAccess a{display:block;color:var(--brand);padding:10px 0}
+#memberList article,#prices details{padding:12px 0;border-bottom:1px solid var(--line)}
+#fuelFields{padding:8px 0}
+#fuelFields label{display:block;margin:8px 0}
+#budgetAlerts:empty{display:none}
