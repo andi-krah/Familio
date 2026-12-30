@@ -1,4 +1,4 @@
-import {tr,locale,onLanguageChange} from './i18n.js?v=172'
+import {tr,locale,onLanguageChange} from './i18n.js?v=180'
 const $=id=>document.getElementById(id)
 const node=(tag,text,cls='')=>{
  const el=document.createElement(tag)
@@ -22,7 +22,7 @@ export function nextBirthday(born,day){
  const date=anniversary(born,year)
  return date>=day?date:anniversary(born,year+1)
 }
-export function setupFamily({db,uid,writer,today,shift,render,getEvents,getTasks,openContracts,getDeadlines}){
+export function setupFamily({db,uid,writer,today,shift,render,getEvents,getTasks,openContracts,getBudgets,getDeadlines}){
  const demo=!db
  let rows=[],ready=demo,editing=null,kind='note',ticket=0,busy=false
  let prefs={lead:1,board:true,agenda:true,seen:null}
@@ -148,6 +148,9 @@ export function setupFamily({db,uid,writer,today,shift,render,getEvents,getTasks
    if(count)alerts.push(tr('Termine heute: {n}').replace('{n}',count))
    if(tasks)alerts.push(tr('Fällige Aufgaben: {n}').replace('{n}',tasks))
   }
+  const budgets=writer?getBudgets():[]
+  const firstBudget=alerts.length
+  alerts.push(...budgets)
   const deadlines=getDeadlines()
   if(deadlines)alerts.push(tr('Kündigungsfristen in den nächsten 30 Tagen: {n}').replace('{n}',deadlines))
   counts={board:prefs.board?unread.length:0,birthday:prefs.lead<0?0:birthdays().filter(r=>nextBirthday(r.born,now)<=shift(now,prefs.lead)).length,alert:alerts.length}
@@ -161,6 +164,15 @@ export function setupFamily({db,uid,writer,today,shift,render,getEvents,getTasks
   if(counts.board)todayRows.push(todayRow('board',counts.board===1?tr('Neue Familiennachricht'):tr('Neue Pinnwandeinträge: {n}').replace('{n}',counts.board)))
   $('familyToday').replaceChildren(...todayRows)
   $('alertList').replaceChildren(...alerts.map(a=>node('li',a)))
+  if(budgets.length){
+   const button=action(tr('Finanzanalysen'),async()=>{
+    hub.close()
+    await $('moneyLink').onclick()
+    $('analysisPanel').open=true
+    $('budgetAlerts').scrollIntoView({block:'center'})
+   })
+   $('alertList').children[firstBudget+budgets.length-1].append(document.createElement('br'),button)
+  }
   if(deadlines){
    const button=action(tr('Verträge & Abos'),()=>{hub.close();openContracts()})
    $('alertList').lastElementChild.append(document.createElement('br'),button)
