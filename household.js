@@ -1,6 +1,6 @@
-import {tr,locale,onLanguageChange} from './i18n.js?v=200'
-import {consumption,distinctWaste} from './collections.js?v=200'
-import {setupRegion} from './region.js?v=200'
+import {tr,locale,onLanguageChange} from './i18n.js?v=210'
+import {consumption,distinctWaste} from './collections.js?v=210'
+import {setupRegion} from './region.js?v=210'
 import Fuse from './lib/fuse-7.5.0.js'
 const $=id=>document.getElementById(id)
 const titles={waste:'Müllabfuhr',meter:'Energie & Wasser',wish:'Wunschlisten'}
@@ -37,10 +37,20 @@ export function setupHousehold(options){
   const box=$('wasteHome')
   box.hidden=!next.length
   if(next.length)box.textContent=next.filter(r=>r.tag===next[0].tag).map(r=>bins[r.code]+' '+r.title).join(' · ')+' · '+date(next[0].tag)
+  const bridge=region.nextBridge()
+  $('bridgeHome').hidden=!bridge
+  if(bridge){
+   $('bridgeHome').textContent='🌉 '+tr('Nächster Brückentag')+' · '+date(bridge.start)
+   $('bridgeHome').onclick=()=>jump(bridge.start)
+  }
+  const latest=rows.filter(r=>r.kind==='meter').sort((a,b)=>b.tag.localeCompare(a.tag))[0]
+  $('meterHome').hidden=!latest
+  if(latest)$('meterHome').textContent=tr('Letzte Ablesung')+' · '+latest.title+' · '+number(latest.reading)+' '+unit(latest.code)+' · '+date(latest.tag)
   const upcoming=region.dates(today())
   $('daysHome').textContent=upcoming.map(h=>h.icon+' '+tr(h.title)).join(' · ')
   $('daysHome').hidden=!upcoming.length
  }
+ $('meterHome').onclick=()=>open('meter')
  $('daysHome').onclick=()=>jump(today())
  $('wasteHome').onclick=()=>open('waste')
  function draw(){
@@ -195,7 +205,7 @@ export function setupHousehold(options){
   if(file.size>3000000)return fail()
   preview.textContent=tr('Wird geladen …')
   try{
-   worker=new Worker(new URL('./waste-worker.js?v=200',import.meta.url),{type:'module'})
+   worker=new Worker(new URL('./waste-worker.js?v=210',import.meta.url),{type:'module'})
    const job=worker
    timeout=setTimeout(fail,15000)
    worker.onerror=fail
@@ -259,7 +269,7 @@ export function setupHousehold(options){
  onLanguageChange(draw)
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!edit.open&&!lookup.open)load()})
  load()
- return {open,region,search,badges,home,alerts:()=>{
+ return {open,region,search,badges,home,refresh:load,meters:()=>loaded?rows.filter(r=>r.kind==='meter'):null,alerts:()=>{
   const tomorrow=shift(today(),1)
   return waste().filter(r=>r.tag===tomorrow).map(r=>tr('Abholung morgen')+' · '+r.title)
  }}

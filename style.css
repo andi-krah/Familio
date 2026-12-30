@@ -666,3 +666,21 @@ dialog .row>h2, #profile summary, #tabs button{overflow-wrap:anywhere;min-width:
 #wastePreview input{flex:none;width:20px;height:20px;min-height:20px;accent-color:var(--accent)}
 #houseDelete{color:var(--ink);background:var(--peach)}
 #moreMenu .tileGrid button{line-height:1.28}
+#homeExtras>div:has(>button[hidden]){display:none}
+#homeExtras>div>button,#reviewSelected{width:100%;overflow-wrap:anywhere}
+#homeExtras #reviewHome{background:var(--lilac);color:var(--tile)}
+#reviewHome small{display:block;color:inherit;margin-top:5px;font-size:14px}
+#widgetPrefs{display:grid;gap:6px}
+#widgetPrefs .layoutRow{grid-template-columns:minmax(0,1fr) 40px 40px}
+#reviewNav button{flex:0 0 42px;margin:0}
+#reviewNav strong{text-align:center}
+#reviewData .reviewHero{background:var(--mint);color:var(--deep)}
+#reviewData .reviewHero strong{font-size:25px;display:block;margin:6px 0}
+#reviewData .reviewHero p{color:inherit;margin:0}
+#reviewData .moneyLine{border-bottom:1px solid var(--line);font-size:15px}
+#docRows a,#docNew summary,#bridgeList{display:block;padding:13px;border-radius:16px;background:var(--soft);color:var(--brand);font-weight:600;cursor:pointer}
+#bridgeList:empty{display:none}
+#bridgeList button{background:var(--paper);text-align:left;color:var(--ink)}
+#docRows a{text-align:center;margin:8px 0;text-decoration:none}
+#docRows button:last-child{margin-bottom:0}
+#docNew form{padding:10px 0}
