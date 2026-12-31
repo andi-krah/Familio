@@ -1,22 +1,24 @@
-import {monthlyUsage} from './review.js?v=220'
-import {setupWidgets} from './widgets.js?v=220'
-import {setupDocuments,ownDocuments,recoverDocuments} from './documents.js?v=220'
-import {plans} from './plans.js?v=220'
-import {gate} from './gate.js?v=220'
+import {monthlyUsage} from './review.js?v=300'
+import {setupWidgets} from './widgets.js?v=300'
+import {setupDocuments,ownDocuments,recoverDocuments} from './documents.js?v=300'
+import {plans} from './plans.js?v=300'
+import {gate} from './gate.js?v=300'
+import {setupBaby} from './baby.js?v=300'
+let baby
 let openReview,openDocuments,planning,payments=async()=>[]
-import {setupHousehold} from './household.js?v=220'
+import {setupHousehold} from './household.js?v=300'
 let household,foodSearch=()=>[],financeSearch=async()=>[]
-import {receipts,logbook,prices,thresholds,keyFor} from './insights.js?v=220'
-import {setupMembers} from './members.js?v=220'
+import {receipts,logbook,prices,thresholds,keyFor} from './insights.js?v=300'
+import {setupMembers} from './members.js?v=300'
 let budgetWarnings=[]
-import {periods,report,deadlineState} from './reports.js?v=220'
-import {parseReceipt,enhanceReceipt,suggestCategory,allocation} from './receipt.js?v=220'
+import {periods,report,deadlineState} from './reports.js?v=300'
+import {parseReceipt,enhanceReceipt,suggestCategory,allocation} from './receipt.js?v=300'
 let deadlineCount=0
-import {setupFamily} from './family.js?v=220'
+import {setupFamily} from './family.js?v=300'
 let familyHub
-import * as offline from './offline-store.js?v=220'
-import {tr,countLabel,locale,setupLanguage,onLanguageChange} from './i18n.js?v=220'
-import {setup as setupScan, recognizePage, receiptLines} from "./scan.js?v=220"
+import * as offline from './offline-store.js?v=300'
+import {tr,countLabel,locale,setupLanguage,onLanguageChange} from './i18n.js?v=300'
+import {setup as setupScan, recognizePage, receiptLines} from "./scan.js?v=300"
 import {createClient} from './sdk.js'
 import {url,key} from './config.js'
 let offlineOwner
@@ -1091,7 +1093,7 @@ function render(){
   const matches=visible.filter(e=>onDay(e,d))
   b.setAttribute('aria-label',d+tr(' · Termine ')+matches.length)
   b.setAttribute('aria-pressed',String(d===selected))
-  const extra=household?.badges(d)||[]
+  const extra=[...(household?.badges(d)||[]),...(baby?.badges(d)||[])]
   if(extra.length)b.setAttribute('aria-label',b.getAttribute('aria-label')+' · '+extra.map(e=>e.label).join(' · '))
   if(extra.length||matches.length||familyHub?.occurrences(d).length){
    const dots=element('span','','dots')
@@ -1108,7 +1110,7 @@ function render(){
   if(!future&&household){
    const forecast=household.region.weather(selected)
    if(forecast)root.append(element('p',forecast,'dayExtra'))
-   for(const e of household.badges(selected))root.append(element('p',e.label,'dayExtra'))
+   for(const e of [...household.badges(selected),...(baby?.badges(selected)||[])])root.append(element('p',e.label,'dayExtra'))
   }
   if(!future&&familyHub)root.append(...familyHub.dayCards(selected))
   if(!items.length&&!root.childElementCount)root.append(element('p',future?tr('Keine weiteren Termine geplant.'):tr('Dieser Tag ist noch frei.'),'empty'))
@@ -1218,6 +1220,7 @@ async function start(){
    ...familyHub.searchRows()
   ]
  })
+ baby=setupBaby({db:demo?null:db,uid:sessionId,writer,check,today,jump,render})
  const familyReady=familyHub.load()
  planning=plans({uid:sessionId,writer,today,shift,region:household.region,jump,entries:async days=>{
   const result={}
@@ -1500,7 +1503,7 @@ function initFinance(uid){
   button.disabled=true
   button.textContent=tr('PDF wird erstellt …')
   try{
-   const {financePDF}=await import('./pdf/export.js?v=220')
+   const {financePDF}=await import('./pdf/export.js?v=300')
    const blob=await financePDF({title,period,totals,sections,tr,euro,stamp:fmt(new Date(),{dateStyle:'long'})})
    if(view!=='money'||document.querySelector('dialog[open]')||lang!==locale)return
    pdfFile=new File([blob],filename,{type:'application/pdf'})
@@ -3084,6 +3087,7 @@ function setupNav(uid){
   }
   for(const id of ids)if(!active.includes(id))tile(id,$(id).textContent,()=>$(id).click())
   if(writer)tile('contractIcon',tr('Verträge'),openContracts)
+  tile('babyIcon',tr('Babyplaner'),()=>baby.open())
   tile('weatherIcon',tr('Urlaubsplaner'),()=>planning.vacation())
   tile('goCal',tr('Wochenübersicht'),()=>planning.week())
   tile('weatherIcon',tr('Wetter & Ferien'),()=>household.region.open())

@@ -1,15 +1,20 @@
-import {tr} from './i18n.js?v=220'
+import {tr} from './i18n.js?v=300'
 const $=id=>document.getElementById(id)
 export function setupWidgets({writer,layout,commit}){
- const names={weatherHome:'Wetter',daysHome:'Feiertage & Schulferien',wasteHome:'Müllabfuhr',bridgeHome:'Nächster Brückentag',meterHome:'Letzte Ablesung',docsHome:'Dokumente'}
+ const names={weatherHome:'Wetter',daysHome:'Feiertage & Schulferien',wasteHome:'Müllabfuhr',bridgeHome:'Nächster Brückentag',meterHome:'Letzte Ablesung',docsHome:'Dokumente',babyHome:'Babyplaner'}
  if(writer)names.reviewHome='Monatsrückblick'
  const ids=Object.keys(names)
- const defaults=ids.slice(0,4)
+ const defaults=[...ids.slice(0,4),'babyHome']
  const wrappers=new Map()
  for(const id of ids){
   const wrapper=document.createElement('div')
   wrappers.set(id,wrapper)
   wrapper.append($(id))
+  if(id==='babyHome'){
+   const quick=document.createElement('div')
+   quick.id='babyQuick'
+   wrapper.append(quick)
+  }
  }
  function draw(){
   const prefs=layout()

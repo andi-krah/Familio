@@ -1,0 +1,76 @@
+"""Lokale Regressionstests mit Playwright und Chromium."""
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from threading import Thread
+from playwright.sync_api import sync_playwright
+import shutil
+
+
+class Handler(SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+Thread(target=server.serve_forever, daemon=True).start()
+url = f'http://localhost:{server.server_port}/'
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(executable_path=shutil.which('chromium'))
+    from pathlib import Path
+    from datetime import date
+    for lang in ['de-DE','uk-UA']:
+        p=browser.new_page(locale=lang,viewport={'width':360,'height':800},color_scheme='dark')
+        p.set_default_timeout(10000)
+        errors=[]
+        p.on('pageerror',lambda e:errors.append(str(e)))
+        p.clock.set_fixed_time('2026-05-10T10:00:00Z')
+        p.route('https://**',lambda route:route.abort())
+        p.route('https://openholidaysapi.org/**',lambda r:r.fulfill(json=[{'name':[{'text':'Christi Himmelfahrt'}],'startDate':'2026-05-14','endDate':'2026-05-14'}] if 'PublicHolidays' in r.request.url else []))
+        p.goto(url)
+        p.on('dialog',lambda d:d.accept())
+        p.click('#demo')
+        p.click('#goMore')
+        p.locator('#moreGrid button').filter(has_text='Babyplaner' if lang=='de-DE' else 'Планер малюка').click()
+        p.click('#babyBody .primary')
+        p.fill('#babyForm input[type=text]','Test')
+        p.fill('#babyForm input[type=date]','2026-01-01')
+        p.select_option('#babyForm select','boys')
+        p.click('#babyForm button')
+        p.click('.babyTimer button')
+        p.wait_for_selector('#babyBody .babyClock')
+        p.clock.set_fixed_time('2026-05-10T11:00:00Z')
+        p.click('.babyTimer button')
+        p.wait_for_selector('#babyBody article')
+        assert '01:00:00' in p.inner_text('#babyBody')
+        def tab(n):
+            p.locator('#babyBody .tileGrid button').nth(n).click()
+        def add(n):
+            p.click('#babyPlus')
+            p.locator('#babyTiles button').nth(n).click()
+        def submit():
+            p.click('#babyForm button')
+            p.wait_for_selector('#babyEdit',state='hidden')
+        for n in range(1,9):
+            add(n)
+            if n==2:
+                p.locator('#babyForm input[type=number]').first.fill('6.8')
+            elif n!=5:
+                p.locator('#babyForm input[type=text]').first.fill('Test'+str(n))
+            if n==4:
+                p.locator('#babyForm input[type=text]').nth(1).fill('Test')
+            if n in [6,7,8]:
+                p.set_input_files('#babyForm input[type=file]','familio-180.png')
+            submit()
+        for n in range(9):
+            tab(n)
+            assert p.locator('#babyDlg').evaluate('(d)=>d.scrollWidth<=d.clientWidth+1')
+            if n==2:assert p.locator('#babyBody canvas').count()==3
+            if n in [3,8]:
+                p.locator('#babyBody button').filter(has_text='PDF').click()
+                with p.expect_download() as downloaded:p.click('#babyBody a[download]')
+                assert downloaded.value.path().read_bytes().startswith(b'%PDF')
+            p.click('#babyBack')
+        p.click('#babyDlg .close')
+        p.click('#babyHome')
+        assert not errors,errors
+        print(lang,'Baby OK')
+        p.close()
