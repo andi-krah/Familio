@@ -93,3 +93,34 @@ export async function financePDF({title,period,totals,sections,tr,euro,stamp}){
  }
  return doc.output('blob')
 }
+
+export async function babyPDF(title,lines){
+ const [,font]=await resources()
+ const doc=new globalThis.jspdf.jsPDF({unit:'pt',format:'a4',compress:true,putOnlyUsedFonts:true})
+ doc.addFileToVFS('DejaVuSans.ttf',font)
+ doc.addFont('DejaVuSans.ttf','Familio','normal')
+ doc.setFont('Familio')
+ let y
+ function page(){
+  doc.setFontSize(15).setTextColor('#50439a')
+  doc.text('Familio · '+title,36,45)
+  doc.setFontSize(11).setTextColor('#202337')
+  y=82
+ }
+ page()
+ for(const {text,image} of lines){
+  if(y>(image?490:750)){doc.addPage();page()}
+  if(image){
+   const {width,height}=doc.getImageProperties(image)
+   const scale=Math.min(510/width,240/height)
+   doc.addImage(image,'JPEG',36,y,width*scale,height*scale)
+   y+=height*scale+16
+  }
+  for(const s of doc.splitTextToSize(text,510)){
+   if(y>790){doc.addPage();page()}
+   doc.text(s,36,y);y+=17
+  }
+  y+=15
+ }
+ return doc.output('blob')
+}

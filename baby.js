@@ -1,0 +1,444 @@
+import {tr,onLanguageChange,locale} from './i18n.js?v=300'
+import {age,dateOf,instant,local,month,schedule,shift,sleepStats} from './baby-time.js?v=300'
+import {curves} from './baby-who.js?v=300'
+const $=id=>document.getElementById(id)
+const labels={sleep:'Schlaf',food:'Beikost',growth:'Wachstum',health:'Krankheit & Fieber',medicine:'Medikament',check:'Vorsorge',vaccine:'Impfungen',moment:'Meilenstein',album:'Babyalbum'}
+const milestones=['Erstes Lächeln','Erstes Drehen','Erster Zahn','Erstes Wort','Erste Schritte']
+const vaccineNames={rota:'Rotaviren ab 6 Wochen',combo1:'Sechsfach, Pneumokokken, MenB · 2 Monate',combo2:'Sechsfach, Pneumokokken, MenB · 4 Monate',combo3:'Sechsfach, Pneumokokken, MMR, Varizellen · 11 Monate',men:'MenB · 12 Monate',mmr:'MMR, Varizellen · 15 Monate'}
+const metrics={weight:'Gewicht (kg)',length:'Länge (cm)',head:'Kopfumfang (cm)'}
+const fields={title:'Bezeichnung',dose:'Gegebene Menge mit Einheit',reaction:'Verträglichkeit, Reaktion, Allergie',temp:'Temperatur (°C)',visit:'Arztbesuch',...metrics,note:'Notiz'}
+function el(tag,text='',cls=''){
+ const e=document.createElement(tag);e.className=cls;e.textContent=text;return e
+}
+function button(text,fn,cls=''){
+ const b=el('button',text,cls);b.type='button';b.onclick=fn;return b
+}
+function icon(kind){
+ const paths={sleep:'M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z',food:'M3 12h18a9 9 0 0 1-18 0ZM11 12l8-9',growth:'M3 20h18M6 17v-4m6 4V9m6 8V4',health:'M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0Z',medicine:'M4 13l9-9a5 5 0 0 1 7 7l-9 9a5 5 0 0 1-7-7Zm5-5 7 7',check:'M4 4h16v17H4ZM8 12l3 3 6-7',vaccine:'M8 3h8v4H8ZM7 8h10v13H7Zm2 6h6m-3-3v6',moment:'M12 2l3 7 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1Z',album:'M3 4h18v16H3ZM3 17l6-6 4 4 3-3 5 5'}
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
+ svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true')
+ const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d',paths[kind]);svg.append(path);return svg
+}
+const duration=ms=>[Math.floor(ms/3600000),Math.floor(ms/60000)%60,Math.floor(ms/1000)%60].map(n=>String(n).padStart(2,'0')).join(':')
+const fmt=d=>new Date(d+'T12:00Z').toLocaleDateString(locale,{timeZone:'Europe/Berlin'})
+const stamp=d=>fmt(dateOf(d))+' · '+local(d).slice(11)
+const num=x=>Number(x).toLocaleString(locale)
+const planName=p=>p.vaccine?tr(vaccineNames[p.key]):p.key
+export function setupBaby({db,uid,writer,check,today,jump,render}){
+ const dlg=$('babyDlg'),body=$('babyBody'),editor=$('babyEdit'),form=$('babyForm'),home=$('babyHome')
+ const demo=!db
+ let profile=null,rows=[],seq=0,busy=false,failed=false,view='main',day=today(),plans=[],members=[],pdfUrl
+ const table=()=>db.from('familio_baby'),log=()=>db.from('familio_baby_log')
+ const active=()=>rows.find(r=>r.kind==='sleep'&&!r.ended)
+ const closed=p=>rows.some(r=>r.payload.plan===p.key)
+ const due=d=>plans.filter(p=>p.from===d&&!closed(p)).map(p=>planName(p))
+ const badges=d=>profile?[...due(d),...rows.filter(r=>r.payload.next===d).map(r=>r.payload.title)].map(label=>({label:profile.name+' · '+label,color:'#9674cf'})):[]
+ async function sync(force=false){
+  if(demo){refresh();return}
+  const n=++seq
+  try{
+   const p=check(await table().select('*').maybeSingle())
+   if(n!==seq)return
+   if(!force&&!failed&&profile?.revision===p?.revision)return
+   const data=[]
+   if(p)for(let i=0;;i+=400){
+    const part=check(await log().select('id,baby,kind,author,started,ended,payload').eq('baby',p.id).order('started',{ascending:false}).order('id').range(i,i+399))
+    if(n!==seq)return
+    data.push(...part);if(part.length<400)break
+   }
+   if(profile&&profile.id!==p?.id)editor.close()
+   profile=p;rows=data;failed=false
+  }catch{if(n!==seq)return;failed=true;profile=null;rows=[];editor.close()}
+  refresh()
+ }
+ function refresh(){
+  plans=profile?schedule(profile.born):[]
+  updateHome();render()
+  if(dlg.open)draw()
+ }
+ async function save(fn){
+  if(busy)return
+  busy=true
+  try{await fn();editor.close();await sync(true)}
+  catch(e){
+   alert(tr(['23505','23P01'].includes(e.code)?'Doppelter Eintrag oder überlappender Schlaf. Bitte prüfen.':'Änderung nicht bestätigt. Bitte aktualisieren.'))
+   if(!demo)await sync(true)
+  }finally{busy=false}
+ }
+ async function add(entry){
+  if(demo){
+   if(rows.some(r=>r.kind===entry.kind&&(entry.kind==='sleep'?Date.parse(r.started)<(entry.ended?Date.parse(entry.ended):Infinity)&&Date.parse(entry.started)<(r.ended?Date.parse(r.ended):Infinity):r.started===entry.started&&r.payload.title===entry.payload.title)))throw {code:'23505'}
+   rows.unshift({...entry,id:crypto.randomUUID(),author:uid})
+   rows.sort((a,b)=>Date.parse(b.started)-Date.parse(a.started))
+  }else check(await log().insert({...entry,baby:profile.id}).select('id').single())
+ }
+ function start(){
+  save(()=>add({started:new Date().toISOString(),kind:'sleep',payload:{}}))
+ }
+ function stop(r){
+  save(async()=>{
+   const ended=new Date().toISOString()
+   if(demo)r.ended=ended
+   else check(await log().update({ended}).eq('id',r.id).is('ended',null).select('id').single())
+  })
+ }
+ function input(label,type='text',value='',required=false,choices=[]){
+  const wrap=el('label',tr(label)),i=el(choices.length?'select':'input')
+  if(!choices.length)i.type=type
+  for(const [key,name] of choices)i.add(new Option(name,key))
+  i.required=required;i.value=value
+  if(type==='text')i.maxLength=250
+  wrap.append(i);form.append(wrap);return i
+ }
+ function begin(title){
+  $('babyHeading').textContent=title;form.replaceChildren()
+ }
+ function finish(submit){
+  const b=el('button',tr('Speichern'),'primary')
+  form.append(b);form.onsubmit=e=>{e.preventDefault();submit()}
+  editor.showModal();editor.scrollTop=0
+ }
+ async function settings(){
+  const p=profile
+  if(!demo){
+   try{
+    const data=check(await db.rpc('familio_manage',{op:'list',target:''}))
+    if(!data.admin||!writer)return alert(tr('Einrichtung nur durch die Familienverwaltung mit Planen.'))
+    members=data.members.filter(x=>!x.self)
+   }catch{return alert(tr('Bitte zuerst eine Familie einrichten.'))}
+  }
+  begin(tr('Babyprofil'))
+  const name=input('Name','text',p?.name||'',true);name.maxLength=60
+  const born=input('Geburtsdatum','date',p?.born||'',true);born.max=today();born.min='2000-01-01'
+  const curve=input('WHO-Referenz','',p?.curve||'none',true,[['none','—'],['boys',tr('Jungen')],['girls',tr('Mädchen')]])
+  let partner,reminder
+  if(p){
+   form.append(el('p',tr('Das zweite Elternkonto darf alle Babydaten lesen, ergänzen und löschen.')))
+   partner=input('Elternfreigabe','',p.partner||'',false,[['',tr('Nur ich')],...members.map(m=>[m.id,m.email])])
+   reminder=input('Vitamin D · tägliche Erinnerung in der App','time',p.reminder?.slice(0,5)||'')
+  }
+  finish(()=>{
+   const values={name:name.value.trim(),born:born.value,curve:curve.value}
+   if(p&&values.born!==p.born&&!confirm(tr('Geburtsdatum ändern und Zeiträume neu berechnen?')))return
+   if(!values.name||rows.some(r=>dateOf(r.started)<values.born))return alert(tr('Bitte Name und Geburtsdatum prüfen.'))
+   if(p){
+    values.partner=partner.value||null;values.reminder=reminder.value||null
+    if(values.partner&&values.partner!==p.partner&&!confirm(tr('Alle Babydaten freigeben? ')+partner.selectedOptions[0].textContent))return
+   }
+   save(async()=>{
+    if(demo)profile={...p,...values,id:'demo',owner_id:uid}
+    else check(await (p?table().update(values).eq('id',p.id).eq('revision',p.revision):table().insert(values)).select('id').single())
+   })
+  })
+ }
+ function entry(kind,plan){
+  begin(tr(labels[kind]))
+  const inputs={}
+  const when=input('Datum und Uhrzeit (Berlin)','datetime-local',local(Date.now()),true)
+  when.min=profile.born+'T00:00';when.max=local(Date.now())
+  let end,file,star,vitamin,choice,next
+  if(kind==='sleep')end=input('Aufgewacht','datetime-local',when.value,true)
+  else if(kind==='growth'){
+   for(const k of Object.keys(metrics)){
+    inputs[k]=input(metrics[k],'number');inputs[k].step='any';inputs[k].min='0.001'
+   }
+  }else{
+   if(kind==='moment')choice=input('Meilenstein','','',false,[['','—'],...milestones.map((m,i)=>[String(i),tr(m)])])
+   if(kind==='check')choice=input('Vorsorge','',plan?.key||'U1',true,plans.filter(p=>!p.vaccine).map(p=>[p.key,p.key]))
+   if(kind==='medicine'){
+    form.append(el('p',tr('Nur bereits gegebene Mittel dokumentieren. Vor jeder Gabe beide Protokolle abgleichen.')))
+    vitamin=input('Vitamin D','checkbox')
+   }
+   if(kind!=='check')inputs.title=input(kind==='food'?'Lebensmittel':kind==='health'?'Symptome':kind==='vaccine'?'Erhaltener Impfstoff':'Bezeichnung','text','',!['moment','health'].includes(kind))
+   if(kind==='medicine'){
+    vitamin.onchange=()=>{inputs.title.value=vitamin.checked?tr('Vitamin D'):''}
+    inputs.dose=input(fields.dose,'text','',true)
+   }
+   if(kind==='food'){inputs.reaction=input(fields.reaction);star=input('Lieblingsgericht','checkbox')}
+   if(kind==='health'){
+    inputs.temp=input(fields.temp,'number');inputs.temp.step='0.1'
+    inputs.visit=input(fields.visit)
+   }
+   if(kind==='vaccine'||kind==='check'){
+    next=input('Nächster Termin laut Praxis','date')
+    next.min=today()
+   }
+   if(['vaccine','moment','album'].includes(kind)){
+    file=input(kind==='vaccine'?'Foto vom Impfpass':'Foto','file')
+    file.accept='image/*'
+   }
+  }
+  inputs.note=input('Notiz')
+  finish(()=>{
+   const payload={}
+   for(const [k,i] of Object.entries(inputs))if(i.value.trim())payload[k]=i.type==='number'?i.valueAsNumber:i.value.trim()
+   if(kind==='growth'&&!Object.keys(metrics).some(k=>payload[k]))return alert(tr('Messwert fehlt.'))
+   if(kind==='check'&&rows.some(r=>r.payload.plan===choice.value))return alert(tr('Eintrag bereits vorhanden. Bitte die Übersicht prüfen.'))
+   if(kind==='check')payload.title=payload.plan=choice.value
+   if(kind==='moment'&&choice.value!=='')payload.milestone=Number(choice.value)
+   if(kind==='moment'&&!payload.title&&payload.milestone==null||kind==='health'&&!payload.title&&!payload.temp&&!payload.visit)return alert(tr('Bitte einen Eintrag ergänzen.'))
+   if(star?.checked)payload.star=true
+   if(next?.value)payload.next=next.value
+   if(vitamin?.checked)payload.vitamin=true
+   if(kind==='vaccine'&&plan&&confirm(tr('Für diesen Zeitraum alle Impfungen mit der Praxis geklärt? Nur dann Erinnerung abschließen.')))payload.plan=plan.key
+   let started,ended=null
+   try{
+    started=instant(when.value)
+    if(end)ended=instant(end.value)
+    if(ended&&(ended<=started||Date.parse(ended)>Date.now())||Date.parse(started)>Date.now())throw Error()
+   }catch{return alert(tr('Zeitangaben prüfen.'))}
+   if(kind==='medicine'){
+    const recent=rows.filter(r=>r.kind===kind&&Math.abs(Date.parse(r.started)-Date.parse(started))<86400000)
+    payload.reviewed=recent.length
+    if(recent.length&&!confirm(tr('Mögliche Doppelgabe! Bereits dokumentiert innerhalb von 24 Stunden. Eintrag trotzdem speichern?')+'\n'+recent.map(summary).join('\n')))return
+   }
+   save(async()=>{
+    const rec={kind,started,ended,payload}
+    if(file?.files[0]){
+     const img=await createImageBitmap(file.files[0])
+     const canvas=el('canvas'),s=Math.min(1,1280/Math.max(img.width,img.height))
+     canvas.width=Math.max(1,Math.round(img.width*s));canvas.height=Math.max(1,Math.round(img.height*s))
+     canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);img.close()
+     for(const q of [.8,.6,.4]){
+      rec.photo=canvas.toDataURL('image/jpeg',q)
+      if(rec.photo.length<950000)break
+     }
+     if(rec.photo.length>=950000)throw Error()
+    }
+    await add(rec)
+   })
+  })
+ }
+ function summary(r){
+  const p=r.payload
+  const parts=[tr(labels[r.kind]),stamp(r.started)]
+  if(r.ended)parts.push(stamp(r.ended),duration(Date.parse(r.ended)-Date.parse(r.started)))
+  if(p.milestone!=null)parts.push(tr(milestones[p.milestone]))
+  for(const [k,label] of Object.entries(fields))if(p[k]!=null)parts.push((k==='title'?'':tr(label)+' · ')+(typeof p[k]==='number'?num(p[k]):p[k]))
+  if(p.star)parts.push('★')
+  if(p.next)parts.push(tr('Nächster Termin laut Praxis')+' '+fmt(p.next))
+  return parts.join(' · ')
+ }
+ async function picture(r){
+  return demo?r.photo:check(await log().select('photo').eq('id',r.id).single()).photo
+ }
+ function card(r){
+  const item=el('article','','panel')
+  item.append(el('strong',summary(r)),el('p',r.author===uid?tr('Ich'):tr('Zweites Elternkonto')))
+  if(['moment','album','vaccine'].includes(r.kind)){
+   const img=el('img');img.loading='lazy';img.alt=tr(labels[r.kind])
+   item.append(img);img.hidden=true
+   const load=async()=>{try{const src=await picture(r);if(src?.startsWith('data:image/jpeg;base64,')&&item.isConnected){img.src=src;img.hidden=false}}catch{}}
+   const obs=new IntersectionObserver(entries=>{if(entries[0].isIntersecting){obs.disconnect();load()}})
+   obs.observe(item);observers.push(obs)
+  }
+  item.append(button(tr('Löschen'),()=>{if(confirm(tr('Eintrag löschen?')))save(async()=>{
+   if(demo)rows=rows.filter(x=>x.id!==r.id)
+   else check(await log().delete().eq('id',r.id).select('id').single())
+  })}))
+  return item
+ }
+ let observers=[]
+ function cleanup(){
+  observers.forEach(o=>o.disconnect());observers=[]
+  if(pdfUrl)URL.revokeObjectURL(pdfUrl)
+  pdfUrl=null
+ }
+ function exportButton(album){
+  const b=button(album?tr('Erinnerungsbuch als PDF'):tr('Arztbericht als PDF'),async()=>{
+   b.disabled=true
+   try{
+    const {babyPDF}=await import('./pdf/export.js?v=300')
+    const lines=[{text:profile.name+' · '+fmt(profile.born)}]
+    for(const r of rows.slice().reverse().filter(r=>(album?['album','moment']:['health','medicine','vaccine','check','growth']).includes(r.kind))){
+     if(!b.isConnected)return
+     lines.push({text:summary(r),image:album?await picture(r):null})
+    }
+    const blob=await babyPDF(tr(album?'Babyalbum':'Gesundheit'),lines)
+    if(!b.isConnected)return
+    const a=el('a',tr('Herunterladen'));a.download='Familio-Baby.pdf';a.href=pdfUrl=URL.createObjectURL(blob)
+    b.replaceWith(a)
+   }catch{b.disabled=false;alert(tr('Daten nicht verfügbar. Bitte erneut versuchen.'))}
+  })
+  return b
+ }
+ function graph(title,points,refs=[]){
+  const c=el('canvas');c.width=640;c.height=280;c.setAttribute('aria-label',title);c.setAttribute('role','img')
+  const g=c.getContext('2d')
+  const values=[...points.map(p=>p[1]),...refs.flat()]
+  if(!values.length)return
+  const min=Math.min(...values),max=Math.max(...values),xmax=Math.max(1,refs.length-1,...points.map(a=>a[0]))
+  const x=v=>95+v/xmax*515,y=v=>225-(v-min)/Math.max(.1,max-min)*190
+  g.fillStyle=getComputedStyle(body).color;g.font='20px system-ui'
+  g.fillText(num(min),3,230);if(max!==min)g.fillText(num(max),3,42)
+  g.fillText('0',87,266);g.fillText(num(Math.ceil(xmax)),570,266)
+  function line(list,col,dots){
+   g.strokeStyle=g.fillStyle=col;g.lineWidth=dots?5:3;g.beginPath()
+   for(const [a,b] of list)g.lineTo(x(a),y(b))
+   g.stroke()
+   if(dots)for(const [a,b] of list){g.beginPath();g.arc(x(a),y(b),6,0,Math.PI*2);g.fill()}
+  }
+  for(const i of [0,1,2])line(refs.map((r,j)=>[j,r[i]]),i===1?'#9382db':'#be99b5')
+  line(points,'#20b995',true)
+  body.append(el('h3',title),c)
+ }
+ function growth(list){
+  body.append(el('p',tr('Alter in Monaten · Messungen in Grün. WHO 0–24 Monate, Median und ±2 SD. Keine Diagnose.')))
+  for(const [k,name] of Object.entries(metrics)){
+   const pts=list.filter(r=>r.payload[k]).reverse().map(r=>{
+    const [m,d]=age(profile.born,dateOf(r.started))
+    return [m+d/((Date.parse(month(profile.born,m+1))-Date.parse(month(profile.born,m)))/86400000),r.payload[k]]
+   })
+   graph(tr(name),pts,curves[profile.curve]?.[k])
+  }
+ }
+ function sleep(){
+  const s=active()
+  const box=el('div','','babyTimer')
+  if(s){
+   const value=el('strong','','babyClock')
+   box.append(el('span',tr('Schläft seit')+' '+stamp(s.started)),value,button(tr('Schlaf beenden'),()=>stop(s)))
+  }else box.append(button(tr('Schlaf starten'),start))
+  body.append(box);tick()
+ }
+ function tick(){
+  const s=active()
+  if(s)for(const node of document.querySelectorAll('.babyClock'))node.textContent=duration(Math.max(0,Date.now()-Date.parse(s.started)))
+ }
+ function report(){
+  const stats=[]
+  for(let i=6;i>=0;i--){
+   const d=shift(day,-i)
+   if(d>=profile.born)stats.push([d,sleepStats(rows,d)])
+  }
+  const tracked=stats.filter(([,r])=>r.total)
+  if(tracked.length)body.append(el('p',tr('Ø Schlaf an erfassten Tagen')+' · '+duration(tracked.reduce((n,[,r])=>n+r.total,0)/tracked.length)))
+  body.append(el('p',tr('Nacht 20–6 Uhr · Wachphasen zwischen Einträgen. Lücken können die Werte verfälschen.')))
+  for(const [d,r] of stats){
+   const label=el('label',fmt(d)+' · '+(r.total?duration(r.total):'—'))
+   const bar=el('progress');bar.max=25*3600000;bar.value=r.total
+   label.append(bar);body.append(label)
+   if(r.total)body.append(el('small',tr('Tag')+' '+duration(r.total-r.night)+' · '+tr('Nacht')+' '+duration(r.night)+(r.wake.length?' · '+tr('Wach')+' '+r.wake.map(duration).join(', '):'')))
+  }
+ }
+ function calendar(vaccine){
+  const source=el('a',vaccine?'STIKO 2026 ↗':'G-BA ↗')
+  source.href=vaccine?'https://www.rki.de/impfkalender':'https://www.g-ba.de/richtlinien/15/'
+  source.target='_blank';source.rel='noopener noreferrer'
+  body.append(source)
+  if(vaccine)body.append(el('p',tr('Orientierung für reif geborene Babys, kein individueller Impfplan. RSV-Schutz vor der ersten Saison, Rotavirus-Folgetermine, Frühgeburt und Nachholimpfungen mit der Praxis klären.')))
+  for(const p of plans.filter(p=>!!p.vaccine===vaccine)){
+   const card=el('article','','panel')
+   card.append(el('strong',planName(p)),el('p',fmt(p.from)+(vaccine||p.from===p.to?'':' – '+fmt(p.to))))
+   card.append(button(tr('Zum Kalender'),()=>{dlg.close();jump(p.from)}))
+   card.append(closed(p)?el('span',' ✓'):button(tr('Eintragen'),()=>entry(view,p)))
+   body.append(card)
+  }
+ }
+ function reminders(){
+  const now=today(),soon=shift(now,7),out=[]
+  for(const p of plans)if(!closed(p)&&p.from<=soon&&p.to>=now)out.push(planName(p)+' · '+fmt(p.from))
+  for(const r of rows)if(r.payload.next>=now&&r.payload.next<=soon)out.push(r.payload.title+' · '+fmt(r.payload.next))
+  if(profile.reminder&&local(Date.now()).slice(11)>=profile.reminder.slice(0,5)&&!rows.some(r=>r.payload.vitamin&&dateOf(r.started)===now))
+   out.push(tr('Vitamin D · Protokoll prüfen'))
+  return out
+ }
+ function updateHome(){
+  home.hidden=!profile;home.replaceChildren()
+  $('babyQuick').replaceChildren()
+  if(!profile)return
+  home.append(el('strong',profile.name))
+  const last=rows.find(r=>r.kind==='food')
+  if(last)home.append(el('small',tr(labels.food)+' · '+stamp(last.started)))
+  if(active())home.append(icon('sleep'),el('span','','babyClock'))
+  else home.append(el('span',tr('Babyplaner')+' ›'))
+  for(const k of ['food','sleep','growth']){
+   const b=button('',()=>{open(k);if(k!=='sleep')entry(k)})
+   b.append(icon(k));b.setAttribute('aria-label',tr(labels[k]));$('babyQuick').append(b)
+  }
+  if(reminders().length)home.append(el('small','● '+reminders().length))
+  tick()
+ }
+ function open(key='main'){
+  view=key
+  if(!dlg.open){day=today();dlg.showModal()}
+  draw();dlg.scrollTop=0
+ }
+ function draw(){
+  cleanup();body.replaceChildren()
+  $('babyTitle').textContent=profile?.name||tr('Babyplaner')
+  $('babyBack').hidden=!profile||view==='main'
+  $('babyPlus').hidden=!profile
+  if(failed){body.append(el('p',tr('Daten nicht verfügbar. Bitte erneut versuchen.')),button(tr('Aktualisieren'),()=>sync(true)));return}
+  if(!profile){
+   body.append(el('p',tr('Erstelle ein Profil oder bitte um Elternfreigabe. Nur freigegebene Elternkonten haben Zugriff.')))
+   if(writer)body.append(button(tr('Babyprofil'),settings,'primary'))
+   body.append(button(tr('Aktualisieren'),()=>sync(true)));return
+  }
+  if(demo)body.append(el('small',tr('Demo · Änderungen verfallen beim Neuladen.')))
+  if(view==='main'){
+   const [m,d]=age(profile.born,today())
+   body.append(el('p',num(m)+' '+tr('Monate')+' · '+num(d)+' '+tr('Tage')))
+   const strip=el('div','','babyWeek')
+   for(let i=6;i>=0;i--){
+    const date=shift(today(),-i)
+    const b=button(new Date(date).toLocaleDateString(locale,{weekday:'short',timeZone:'UTC'})+'\n'+Number(date.slice(8)),()=>{day=date;draw()})
+    b.disabled=date<profile.born;b.setAttribute('aria-pressed',String(day===date));strip.append(b)
+   }
+   body.append(strip);sleep()
+   for(const text of reminders())body.append(el('p',text,'dayExtra'))
+   const tiles=el('div','','tileGrid')
+   for(const k in labels){
+    const b=button(tr(labels[k]),()=>open(k));b.prepend(icon(k));tiles.append(b)
+   }
+   body.append(tiles)
+   if(profile.owner_id===uid)body.append(button(tr('Babyprofil'),settings))
+   body.append(el('h3',tr('Tagesverlauf')+' · '+fmt(day)))
+  }else{
+   body.append(el('h3',tr(labels[view])),button('＋ '+tr(labels[view]),()=>entry(view),'primary'))
+  }
+  const list=rows.filter(r=>view==='main'?dateOf(r.started)===day:r.kind===view||view==='album'&&r.kind==='moment')
+  if(view==='sleep'){sleep();report()}
+  if(view==='medicine')body.append(el('p',tr('Bei unklarer oder möglicher Doppelgabe sofort ärztlichen Rat einholen. Die App prüft keine Dosierung.')))
+  if(view==='growth')growth(list)
+  if(view==='health'){
+   body.append(exportButton(false))
+   const temps=list.filter(r=>r.payload.temp).reverse()
+   if(temps.length)graph(tr('Temperatur nach Messung (°C)'),temps.map((r,i)=>[i+1,r.payload.temp]))
+  }
+  if(view==='album')body.append(exportButton(true))
+  if(['check','vaccine'].includes(view))calendar(view==='vaccine')
+  let last=''
+  for(const r of list){
+   if(view==='album'){
+    const m=dateOf(r.started).slice(0,7)
+    if(last!==m)body.append(el('h3',new Date(m+'-01').toLocaleDateString(locale,{month:'long',year:'numeric',timeZone:'UTC'})))
+    last=m
+   }
+   body.append(card(r))
+  }
+  if(!list.length)body.append(el('p',tr('Keine passenden Einträge.')))
+ }
+ $('babyBack').onclick=()=>open()
+ $('babyPlus').onclick=()=>{
+  const grid=$('babyTiles');grid.replaceChildren()
+  for(const k in labels){
+   const b=button(tr(labels[k]),()=>{$('babyMenu').close();entry(k)})
+   b.prepend(icon(k));grid.append(b)
+  }
+  $('babyMenu').showModal()
+ }
+ home.onclick=()=>open()
+ dlg.onclose=()=>{cleanup();body.replaceChildren()}
+ editor.onclose=()=>{form.replaceChildren();form.onsubmit=null}
+ onLanguageChange(()=>{updateHome();if(dlg.open)draw()})
+ setInterval(()=>{if(!document.hidden)tick()},1000)
+ if(!demo){
+  db.channel('baby-profile').on('postgres_changes',{event:'UPDATE',schema:'public',table:'familio_baby'},()=>sync()).subscribe()
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()})
+  setInterval(()=>{if(!document.hidden)sync()},15000)
+  sync(true)
+ }
+ setInterval(()=>{if(profile&&!document.hidden){updateHome();if(dlg.open&&view==='main'&&!editor.open)draw()}},60000)
+ return {open:()=>open(),badges}
+}
