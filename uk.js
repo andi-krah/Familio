@@ -1219,5 +1219,21 @@ globalThis.familio_uk = {
   "Termin.one": "подія",
   "Termin.few": "події",
   "Termin.many": "подій",
-  "Termin.other": "події"
+  "Termin.other": "події",
+  "Familio · Version 3.2": "Familio · Версія 3.2",
+  "Familienhinweise": "Сімейні сповіщення",
+  "Personalisierung": "Персоналізація",
+  "Konto & Familie": "Обліковий запис і родина",
+  "Daten & Verbindungen": "Дані та підключення",
+  "Gerätesperre": "Блокування пристрою",
+  "Menüleiste": "Панель",
+  "Reihenfolge": "Порядок",
+  "Meine Karten": "Мої картки",
+  "Vorlagen": "Шаблони",
+  "Ziehe Karten am Griff. Unter ⋯ findest du Reihenfolge und Darstellung.": "Перетягуйте картки за ручку. Через ⋯ налаштуйте порядок і вигляд.",
+  "Noch keine Karten ausgewählt.": "Карток ще не вибрано.",
+  "Startseite anzeigen": "Показати головну",
+  "Entfernen": "Прибрати",
+  "Entfernt": "Прибрано",
+  "Hinzugefügt": "Додано"
 }

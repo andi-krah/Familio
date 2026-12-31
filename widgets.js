@@ -1,7 +1,7 @@
-import {tr} from './i18n.js?v=310'
+import {tr} from './i18n.js?v=320'
 const $=id=>document.getElementById(id)
 export function setupWidgets({writer}){
- const names={intro:'Begrüßung & Familie',week:'Wochenleiste',globalSearch:'Globale Suche',weatherHome:'Wetter',daysHome:'Feiertage & Schulferien',wasteHome:'Müllabfuhr',bridgeHome:'Nächster Brückentag',meterHome:'Letzte Ablesung',docsHome:'Dokumente',babyHome:'Babyplaner'}
+ const names={intro:'Begrüßung & Familie',week:'Wochenleiste',familyToday:'Familienhinweise',globalSearch:'Globale Suche',weatherHome:'Wetter',daysHome:'Feiertage & Schulferien',wasteHome:'Müllabfuhr',bridgeHome:'Nächster Brückentag',meterHome:'Letzte Ablesung',docsHome:'Dokumente',babyHome:'Babyplaner'}
  if(writer)names.reviewHome='Monatsrückblick'
  const shortcuts={goWeek:'Wochenübersicht',goVacation:'Urlaubsplaner',goWish:'Wunschlisten',goBoard:'Familienpinnwand',goBirth:'Geburtstage',goAlerts:'Benachrichtigungen',goRecipes:'Rezepte',goEnergy:'Energie & Wasser'}
  if(writer)Object.assign(shortcuts,{goContracts:'Verträge',newReceipt:'Beleg scannen'})
@@ -11,7 +11,7 @@ export function setupWidgets({writer}){
   if(id==='intro')continue
   const wrapper=document.createElement('div')
   wrapper.id='dash-'+id
-  if(id!=='week')wrapper.className='extra31'
+  if(!['week','familyToday'].includes(id))wrapper.className='extra31'
   wrapper.append($(id))
   if(id==='babyHome'){
    const quick=document.createElement('div')

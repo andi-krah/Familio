@@ -1,24 +1,24 @@
-import {monthlyUsage} from './review.js?v=310'
-import {setupWidgets} from './widgets.js?v=310'
-import {setupDocuments,ownDocuments,recoverDocuments} from './documents.js?v=310'
-import {plans} from './plans.js?v=310'
-import {gate} from './gate.js?v=310'
-import {setupBaby} from './baby.js?v=310'
+import {monthlyUsage} from './review.js?v=320'
+import {setupWidgets} from './widgets.js?v=320'
+import {setupDocuments,ownDocuments,recoverDocuments} from './documents.js?v=320'
+import {plans} from './plans.js?v=320'
+import {gate} from './gate.js?v=320'
+import {setupBaby} from './baby.js?v=320'
 let baby
 let openReview,openDocuments,planning,payments=async()=>[]
-import {setupHousehold} from './household.js?v=310'
+import {setupHousehold} from './household.js?v=320'
 let household,foodSearch=()=>[],financeSearch=async()=>[]
-import {receipts,logbook,prices,thresholds,keyFor} from './insights.js?v=310'
-import {setupMembers} from './members.js?v=310'
+import {receipts,logbook,prices,thresholds,keyFor} from './insights.js?v=320'
+import {setupMembers} from './members.js?v=320'
 let budgetWarnings=[]
-import {periods,report,deadlineState} from './reports.js?v=310'
-import {parseReceipt,enhanceReceipt,suggestCategory,allocation} from './receipt.js?v=310'
+import {periods,report,deadlineState} from './reports.js?v=320'
+import {parseReceipt,enhanceReceipt,suggestCategory,allocation} from './receipt.js?v=320'
 let deadlineCount=0
-import {setupFamily} from './family.js?v=310'
+import {setupFamily} from './family.js?v=320'
 let familyHub
-import * as offline from './offline-store.js?v=310'
-import {tr,countLabel,locale,setupLanguage,onLanguageChange} from './i18n.js?v=310'
-import {setup as setupScan, recognizePage, receiptLines} from "./scan.js?v=310"
+import * as offline from './offline-store.js?v=320'
+import {tr,countLabel,locale,setupLanguage,onLanguageChange} from './i18n.js?v=320'
+import {setup as setupScan, recognizePage, receiptLines} from "./scan.js?v=320"
 import {createClient} from './sdk.js'
 import {url,key} from './config.js'
 let offlineOwner
@@ -898,13 +898,13 @@ function setupDashboard(account){
  if(!writer)delete names.finance
  const keys=Object.keys(names)
  const storage=account?'familio-home-v1:'+url+':'+account:null
- const standard=['intro','week','globalSearch','weatherHome','daysHome','wasteHome','bridgeHome','babyHome','calendar','finance','shopping','meals','tasks']
+ const standard=['intro','week','globalSearch','weatherHome','daysHome','wasteHome','bridgeHome','babyHome','familyToday','calendar','finance','shopping','meals','tasks']
  const clean=(items,allowed=keys)=>Array.isArray(items)?[...new Set(items.filter(k=>allowed.includes(k)))]:[]
  function restore(v={}){
   const legacy=Array.isArray(v.order)&&!v.deck
   const head=['intro','week','globalSearch']
-  const order=legacy?[...head,...clean(v.cards),...standard.slice(3,8),...v.order,...standard.slice(8)]:clean(v.deck||standard)
-  const show=legacy?[...head,...clean(v.enabled||standard.slice(3,8)),...standard.slice(8)]:clean(v.visible||standard)
+  const order=legacy?[...head,...clean(v.cards),...standard.slice(3,8),...v.order,...standard.slice(9)]:clean(v.deck||standard)
+  const show=legacy?[...head,...clean(v.enabled||standard.slice(3,8)),...standard.slice(9)]:clean(v.visible||standard)
   const visible=clean(show).filter(k=>!legacy||!clean(v.off).includes(k))
   return {deck:clean([...order,...keys]),off:keys.filter(k=>!visible.includes(k)||legacy&&k==='week'&&v.week===false),
    compact:v.compact===true,greet:v.greet!==false,date:v.date!==false,icons:v.icons!==false,
@@ -935,23 +935,14 @@ function setupDashboard(account){
   $('greet').hidden=!layout.greet
   $('homeSpace').value=$('dashBlocks').dataset.space=layout.space
   $('week').hidden=layout.off.includes('week')
-  $('showWeek').checked=!layout.off.includes('week')
   for(const [id,value] of [['compactMode',true],['fullMode',false]])$(id).setAttribute('aria-pressed',String(layout.compact===value))
-  $('hiddenLinks').replaceChildren()
   for(const k of layout.deck){
    const section=group(k)
-   section.hidden=layout.off.includes(k)
+   section.hidden=layout.off.includes(k)||k==='intro'&&!layout.date&&!layout.greet&&!layout.icons
    section.classList.toggle('brief31',layout.brief.includes(k))
    section.dataset.color=layout.colors[k]||''
    $('dashBlocks').append(section)
-   if(section.hidden&&links[k]){
-    const link=element('button',(k==='calendar'?tr('Kalender'):tr(names[k]))+' →')
-    link.onclick=()=>{$('hiddenHome').open=false;$(links[k]).click()}
-    $('hiddenLinks').append(link)
-   }
   }
-  $('hiddenHome').hidden=!$('hiddenLinks').childElementCount
-  $('hiddenCount').textContent=tr('Weitere Bereiche (')+$('hiddenLinks').childElementCount+')'
  }
  function commit(){
   const wasOff=group('finance').hidden
@@ -964,24 +955,37 @@ function setupDashboard(account){
   }catch{$('layoutStatus').textContent=tr('Nur für diese Sitzung übernommen.')}
  }
  function reorder(){
-  layout.deck=Array.from(list.children,node=>node.dataset.block)
+  layout.deck=[...Array.from(list.children,node=>node.dataset.block),...layout.off]
   for(const [i,row] of Array.from(list.children).entries()){
    row.querySelector('.moveUp').disabled=i===0
-   row.querySelector('.moveDown').disabled=i===layout.deck.length-1
+   row.querySelector('.moveDown').disabled=i===list.children.length-1
   }
   commit()
  }
- function filterCards(){
-  const q=$('cardQuery').value.trim().toLocaleLowerCase(locale)
-  for(const row of list.children){
-   row.hidden=!tr(names[row.dataset.block]).toLocaleLowerCase(locale).includes(q)
-   row.classList.toggle('filtered31',!!q)
-  }
+ let mode='selected'
+ function changeMode(next){
+  mode=next
+  for(const b of $('homeModes').children)b.setAttribute('aria-pressed',String(b.dataset.show===mode))
+  $('cardPane').hidden=!['selected','add'].includes(mode)
+  $('designPane').hidden=mode!=='design'
+  $('templatePane').hidden=mode!=='templates'
+  $('cardHelp').hidden=mode!=='selected'
+  $('cardQuery').hidden=mode!=='add'
+  $('cardQuery').value=''
+  controls()
  }
- $('cardQuery').oninput=filterCards
+ for(const b of $('homeModes').children)b.onclick=()=>changeMode(b.dataset.show)
+ $('layoutSettings').addEventListener('toggle',()=>{if($('layoutSettings').open)changeMode('selected')})
+ $('cardQuery').oninput=controls
  function controls(){
   list.replaceChildren()
-  layout.deck.forEach((k,i)=>{
+  const adding=mode==='add'
+  const q=$('cardQuery').value.trim().toLocaleLowerCase(locale)
+  const shown=layout.deck.filter(k=>layout.off.includes(k)===adding&&(!adding||tr(names[k]).toLocaleLowerCase(locale).includes(q)))
+  $('cardEmpty').hidden=shown.length>0
+  $('cardEmpty').textContent=tr(adding?'Keine passenden Einträge.':'Noch keine Karten ausgewählt.')
+  list.classList.toggle('adding32',adding)
+  shown.forEach((k,i)=>{
    const row=element('div','','layoutRow')
    row.dataset.block=k
 
@@ -989,18 +993,22 @@ function setupDashboard(account){
    handle.setAttribute('aria-hidden','true')
    const toggle=element('button',tr(names[k]),'showBlock')
    toggle.id=k+'Switch'
-   toggle.setAttribute('aria-pressed',String(!layout.off.includes(k)))
+   toggle.setAttribute('aria-label',tr(adding?'Hinzufügen':'Entfernen')+' · '+tr(names[k]))
    toggle.onclick=()=>{
-    if(layout.off.includes(k))layout.off=layout.off.filter(x=>x!==k)
-    else layout.off.push(k)
-    toggle.setAttribute('aria-pressed',String(!layout.off.includes(k)))
-    commit()
+    if(adding){
+     layout.off=layout.off.filter(x=>x!==k)
+     layout.deck=[...layout.deck.filter(x=>x!==k),k]
+    }else layout.off.push(k)
+    commit();controls()
+    if($('layoutStatus').textContent===tr('Auf diesem Gerät gespeichert.'))$('layoutStatus').textContent=tr(names[k])+' · '+tr(adding?'Hinzugefügt':'Entfernt')
    }
+   if(adding){row.append(toggle);list.append(row);return}
    row.append(handle,toggle)
+   const arrows=element('div','','arrow32')
    for(const up of [true,false]){
     const button=element('button',up?'↑':'↓',up?'moveUp':'moveDown')
     button.setAttribute('aria-label',tr(names[k])+(up?tr(' nach oben'):tr(' nach unten')))
-    button.disabled=up?i===0:i===layout.deck.length-1
+    button.disabled=up?i===0:i===shown.length-1
     button.onclick=()=>{
      const other=up?row.previousElementSibling:row.nextElementSibling
      if(!other)return
@@ -1009,7 +1017,7 @@ function setupDashboard(account){
      reorder()
      ;(button.disabled?toggle:button).focus({preventScroll:true})
     }
-    row.append(button)
+    arrows.append(button)
    }
    const style=element('button','⋯','style31')
    style.setAttribute('aria-label',tr('Darstellung')+' · '+tr(names[k]))
@@ -1034,7 +1042,7 @@ function setupDashboard(account){
    for(const [id,title] of Object.entries({'':'Standard',mint:'Minze',lilac:'Lavendel',peach:'Aprikose'}))color.add(new Option(tr(title),id))
    color.value=layout.colors[k]||''
    color.onchange=()=>{layout.colors[k]=color.value;commit()}
-   options.append(color);row.append(style,options)
+   options.append(color,arrows);row.append(style,options)
    handle.onpointerdown=e=>{
     if(!e.isPrimary||e.button!==0)return
     list.setPointerCapture(e.pointerId)
@@ -1062,14 +1070,12 @@ function setupDashboard(account){
    }
    list.append(row)
   })
-  filterCards()
  }
  for(const b of $('accents').children)b.onclick=()=>{layout.tone=b.dataset.tone;commit()}
  $('showGreeting').onchange=()=>{layout.greet=$('showGreeting').checked;commit()}
  $('homeSpace').onchange=()=>{layout.space=$('homeSpace').value;commit()}
  $('fullMode').onclick=()=>{layout.compact=false;commit()}
  $('compactMode').onclick=()=>{layout.compact=true;commit()}
- $('showWeek').onchange=()=>$('weekSwitch').click()
  $('showDate').onchange=()=>{layout.date=$('showDate').checked;commit()}
  $('showFamily').onchange=()=>{layout.icons=$('showFamily').checked;commit()}
  function refreshPresets(index=0){
@@ -1100,14 +1106,8 @@ function setupDashboard(account){
  refreshPresets()
  $('layoutReset').onclick=()=>{layout=restore();controls();commit()}
  $('layoutDone').onclick=()=>{$('profile').close();navigate('start')}
- $('editHome').onclick=()=>{
-  $('settings').click()
-  $('cardQuery').value='';filterCards()
-  $('layoutSettings').open=true
-  $('layoutSettings').scrollIntoView({block:'start'})
- }
  display()
- controls()
+ changeMode('selected')
  onLanguageChange(()=>{display();controls()})
 }
 
@@ -1246,6 +1246,7 @@ async function start(){
  openStart()
  openDocuments=setupDocuments({db:demo?null:db,uid:sessionId,writer,check})
  $('docsHome').onclick=openDocuments
+ setupPreferences()
  setupNav(sessionId)
  setupDashboard(sessionId)
  if(writer&&!demo&&sessionId)setupBackups(sessionId)
@@ -1585,7 +1586,7 @@ function initFinance(uid){
   button.disabled=true
   button.textContent=tr('PDF wird erstellt …')
   try{
-   const {financePDF}=await import('./pdf/export.js?v=310')
+   const {financePDF}=await import('./pdf/export.js?v=320')
    const blob=await financePDF({title,period,totals,sections,tr,euro,stamp:fmt(new Date(),{dateStyle:'long'})})
    if(view!=='money'||document.querySelector('dialog[open]')||lang!==locale)return
    pdfFile=new File([blob],filename,{type:'application/pdf'})
@@ -3248,6 +3249,7 @@ function setupNav(uid){
   order.forEach((id,i)=>{
    const row=element('div','','layoutRow')
    const toggle=element('button',label(id),'showBlock')
+   toggle.disabled=!prefs.classList.contains('pins32')
    toggle.setAttribute('aria-pressed',String(pinned.includes(id)))
    toggle.onclick=()=>{
     pinned=pinned.includes(id)?pinned.filter(x=>x!==id):[...pinned,id]
@@ -3260,7 +3262,7 @@ function setupNav(uid){
     b.setAttribute('aria-label',label(id)+tr(step<0?' nach oben':' nach unten'))
     b.onclick=()=>{
      order.splice(i,1);order.splice(i+step,0,id)
-     saveNav();prefs.children[i+step].firstChild.focus()
+     saveNav();prefs.children[i+step].querySelector('button:not(:disabled)').focus()
     }
     row.append(b)
    }
@@ -3276,4 +3278,63 @@ function setupNav(uid){
  }
  $('navDefault').onclick=()=>{active=defaults.slice();order=ids.slice();pinned=[];saveNav()}
  renderNav()
+}
+
+// Unterseiten verwenden dieselben Formulare und Berechtigungen wie bisher.
+function setupPreferences(){
+ const dialog=$('profile'),back=$('prefBack'),heading=$('prefHeading')
+ $('alertSettings').append($('push'))
+ $('siri32').append($('siri'))
+ const pages=[]
+ for(const [title,ids] of [
+  ['Personalisierung',['layoutSettings','navPrefs','extras22']],
+  ['Konto & Familie',['languageSettings','familyAccess','alertSettings','security32']],
+  ['Daten & Verbindungen',['backups','calAbo','siri32','releaseInfo']]
+ ]){
+  const group=element('section','','prefGroup')
+  const h=element('h3',tr(title))
+  onLanguageChange(()=>h.textContent=tr(title))
+  group.append(h)
+  for(const id of ids){
+   const page=$(id)
+   page.classList.add('prefPage')
+   pages.push(page)
+   group.append(page)
+   page.addEventListener('toggle',()=>{
+    if(page.open&&dialog.open)show(page)
+   })
+  }
+  $('logout').before(group)
+ }
+ let current=null,scroll=0
+ function show(page){
+  if(page===current)return
+  if(!current)scroll=dialog.scrollTop
+  const previous=current
+  current=page
+  dialog.classList.toggle('inside32',!!page)
+  for(const item of pages){
+   item.parentElement.classList.toggle('live32',item.parentElement.contains(page))
+   item.classList.toggle('live32',item===page)
+   if(item!==page)item.open=false
+  }
+  back.hidden=!page
+  heading.textContent=page?page.querySelector('summary').textContent:tr('Einstellungen')
+  dialog.scrollTop=page?0:scroll
+  if(dialog.open)(page?back:previous?.querySelector('summary'))?.focus({preventScroll:true})
+ }
+ back.onclick=()=>show(null)
+ dialog.addEventListener('cancel',e=>{if(current){e.preventDefault();show(null)}})
+ dialog.addEventListener('close',()=>{show(null);dialog.scrollTop=0})
+ onLanguageChange(()=>{heading.textContent=current?current.querySelector('summary').textContent:tr('Einstellungen')})
+ function mode(i){
+  $('slotPane').hidden=i!==0
+  $('menuOrder').hidden=i===0
+  $('menuOrder').classList.toggle('pins32',i===1)
+  for(const b of $('menuOrder').querySelectorAll('.showBlock'))b.disabled=i===2
+  Array.from($('navModes').children).forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)))
+ }
+ Array.from($('navModes').children).forEach((b,i)=>b.onclick=()=>mode(i))
+ mode(0)
+ $('navPrefs').addEventListener('toggle',()=>{if($('navPrefs').open)mode(0)})
 }
