@@ -363,15 +363,9 @@ button.moneyLine{width:100%;background:var(--paper);padding:14px;text-align:left
 #bonPanel #bonSum:empty{display:none}
 #bonSum{font-weight:600;color:var(--deep)}
 #bonAdd{width:100%}
-#editHome{width:100%;margin:18px 0 0;background:none;color:var(--brand);border:1px dashed var(--line)}
-#hiddenHome{margin-top:16px}
-#hiddenHome summary{padding:10px 0;color:var(--brand);font-weight:650;cursor:pointer}
-#hiddenLinks{display:flex;flex-wrap:wrap;gap:8px}
 #layoutMode{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;background:var(--bg);border-radius:16px}
 #profile #layoutMode button,#profile .layoutRow button{margin:0;padding:6px;min-width:0;background:transparent;color:var(--sub)}
 #profile #layoutMode [aria-pressed=true]{background:var(--accent);color:white}
-#profile #weekChoice{display:flex;gap:10px;align-items:center;color:var(--ink);min-height:44px}
-#profile #showWeek{accent-color:var(--accent);width:21px;height:21px;min-height:0;margin:0}
 #layoutList{display:grid;gap:6px}
 .layoutRow{display:grid;grid-template-columns:34px minmax(0,1fr) 42px 42px;align-items:center;padding:4px;border-radius:16px;background:var(--bg);border:1px solid var(--line)}
 .dragHome{touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;display:grid;place-items:center;min-height:46px;color:var(--sub);font-size:23px}
@@ -538,7 +532,6 @@ dialog .row>h2, #profile summary, #tabs button{overflow-wrap:anywhere;min-width:
 .todayRow{display:flex;align-items:center;gap:12px;padding:12px 14px;min-height:50px;width:100%;text-align:left;color:var(--ink);background:none;border-radius:0;font-size:15px;overflow-wrap:anywhere}
 .todayRow+.todayRow{border-top:1px solid var(--line)}
 .todayRow .arrow{margin-inline-start:auto}
-#familyToday:not(:empty)+#agenda .empty{display:none}
 .familyCard{border-radius:18px;background:var(--bg);padding:12px 15px;overflow-wrap:anywhere}
 #familyHub h2{overflow-wrap:anywhere}
 #familyHub button{overflow-wrap:anywhere}
@@ -713,7 +706,6 @@ body.locked22 #gate22{visibility:visible!important}
 #profile .cardOptions{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:6px}
 #profile .cardOptions select{width:100%;min-width:0;margin:0;font-size:14px}
 #profile #layoutList .cardOptions button{font-size:14px;background:var(--soft)}
-#profile #layoutTools{position:sticky;top:0;z-index:3;background:var(--paper);padding:8px 0}
 #profile #layoutName,#profile #saveLayout{min-width:0;margin:0}
 #profile #saveLayout{width:auto}
 #profile .pref31{display:flex;align-items:center;gap:10px}
@@ -734,8 +726,6 @@ body.locked22 #gate22{visibility:visible!important}
 #moreGrid{overflow:auto;overscroll-behavior:contain;min-height:0;padding:2px}
 #moreGrid button{hyphens:auto}
 #cardQuery{margin:8px 0 12px}
-#layoutList .filtered31 :is(.dragHome,.moveUp,.moveDown){display:none}
-#profile #layoutList .filtered31{grid-template-columns:1fr 42px}
 @media(max-width:440px){
  #moreGrid button{flex-direction:column;justify-content:center;text-align:center;padding:10px 4px;gap:6px;font-size:13px}
  #moreGrid button svg{height:20px}
@@ -757,3 +747,42 @@ body.locked22 #gate22{visibility:visible!important}
 #dashBlocks .brief31 .mini31{grid-template-columns:minmax(0,1fr) auto;align-items:center}
 #dashBlocks .brief31 .mini31 small{grid-column:1/-1}
 #profile .cardOptions select:only-child{grid-column:1/-1}
+
+/* Einstellungen – jeweils eine Ebene im Dialog */
+#profile{padding:0 16px 18px;scroll-padding-top:84px;overscroll-behavior:contain}
+#profile>.row{position:sticky;top:0;background:var(--paper);z-index:5;min-height:74px;padding-block:10px;gap:8px}
+#prefHeading{font-size:19px;flex:1;margin:0;line-height:1.2}
+#prefBack{font-size:27px;line-height:1;width:42px;padding:4px;flex:none}
+#profile #who{margin:0 0 12px}
+#profile .prefGroup{margin:15px 0}
+#profile .prefGroup>h3{font-size:13px;font-weight:650;color:var(--deep);margin:18px 4px 7px}
+#profile:not(.inside32) .prefGroup{background:var(--bg);border-radius:18px;padding:2px 14px 5px}
+#profile:not(.inside32) .prefGroup>h3{margin:12px 0 4px}
+#profile .prefPage>summary{min-height:48px;line-height:1.25;font-size:15px}
+#profile .prefPage:last-child{border-bottom:0}
+#security32:has(#protect[hidden]),#siri32:not(:has(details:not([hidden]))){display:none}
+#profile.inside32>:not(.row):not(.live32),#profile.inside32>.live32>:not(.live32),#profile.inside32 .prefPage>summary{display:none}
+#profile.inside32 .prefGroup{margin-top:0}
+#profile.inside32 .prefPage{border:0}
+#profile #siri32 details:not([open]) summary:after{transform:rotate(-45deg)}
+#profile .switch32{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:4px;background:var(--bg);border-radius:16px;margin-bottom:16px}
+#profile #navModes{grid-template-columns:repeat(3,minmax(0,1fr))}
+#profile .switch32 button{font-size:14px;min-height:42px;background:transparent;color:var(--sub);padding:6px;overflow-wrap:anywhere;margin:0;border-radius:12px}
+#profile #navModes button{font-size:13px;padding:4px}
+#profile .switch32 button[aria-pressed=true]{background:var(--mint);color:var(--deep)}
+#profile #cardHelp,#profile #layoutStatus{font-size:13px;line-height:1.4;margin:8px 0 12px}
+#profile .adding32 .layoutRow,#profile #menuOrder.pins32 .layoutRow{grid-template-columns:1fr}
+#profile .adding32 .layoutRow :is(.moveUp,.moveDown),#profile .pins32 .layoutRow button:not(.showBlock){display:none}
+#layoutList .showBlock:before{content:'−';border:0;background:var(--soft);color:var(--brand);border-radius:50%;width:21px;height:21px}
+#layoutList.adding32 .showBlock:before{content:'+';background:var(--mint);color:var(--deep)}
+#profile #menuOrder:not(.pins32) .showBlock:before{display:none}
+#profile #layoutDone{position:sticky;bottom:0;z-index:2;box-shadow:0 12px var(--paper)}
+#dash-familyToday:has(#familyToday:empty){display:none}
+#profile #layoutList:not(.adding32) .layoutRow{grid-template-columns:30px minmax(0,1fr) 44px}
+#profile #layoutList .layoutRow .showBlock{font-size:15px;color:var(--ink);gap:10px}
+#profile #layoutList:not(.adding32) .showBlock:before{color:#c64656;background:#ffe4e7}
+#profile #layoutList .style31[aria-expanded=true]{background:var(--mint);color:var(--deep)}
+.arrow32{grid-column:1/-1;display:flex;gap:8px}
+#profile #layoutList .arrow32 button{background:var(--soft)}
+#profile #layoutList .cardOptions select:first-child{grid-column:1/-1}
+#profile #menuOrder .showBlock:disabled{opacity:1;color:var(--ink)}

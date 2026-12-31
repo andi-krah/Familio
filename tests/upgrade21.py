@@ -27,7 +27,7 @@ with sync_playwright() as pw:
         p.goto(url)
         p.click('#demo')
         p.click('#settings')
-        p.click('#layoutSettings summary')
+        p.click('#layoutSettings summary');p.click('[data-show=add]')
         for widget in ['docsHome','reviewHome']:
             p.click('#'+widget+'Switch')
         p.click('#profile > .row .close')

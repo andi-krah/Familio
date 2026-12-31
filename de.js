@@ -1219,5 +1219,21 @@ globalThis.familio_de = {
   "Termin.one": "Termin",
   "Termin.few": "Termine",
   "Termin.many": "Termine",
-  "Termin.other": "Termine"
+  "Termin.other": "Termine",
+  "Familio · Version 3.2": "Familio · Version 3.2",
+  "Familienhinweise": "Familienhinweise",
+  "Personalisierung": "Personalisierung",
+  "Konto & Familie": "Konto & Familie",
+  "Daten & Verbindungen": "Daten & Verbindungen",
+  "Gerätesperre": "Gerätesperre",
+  "Menüleiste": "Menüleiste",
+  "Reihenfolge": "Reihenfolge",
+  "Meine Karten": "Meine Karten",
+  "Vorlagen": "Vorlagen",
+  "Ziehe Karten am Griff. Unter ⋯ findest du Reihenfolge und Darstellung.": "Ziehe Karten am Griff. Unter ⋯ findest du Reihenfolge und Darstellung.",
+  "Noch keine Karten ausgewählt.": "Noch keine Karten ausgewählt.",
+  "Startseite anzeigen": "Startseite anzeigen",
+  "Entfernen": "Entfernen",
+  "Entfernt": "Entfernt",
+  "Hinzugefügt": "Hinzugefügt"
 }

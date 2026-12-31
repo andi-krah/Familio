@@ -1,6 +1,6 @@
-import {tr,onLanguageChange,locale} from './i18n.js?v=310'
-import {age,dateOf,instant,local,month,schedule,shift,sleepStats} from './baby-time.js?v=310'
-import {curves} from './baby-who.js?v=310'
+import {tr,onLanguageChange,locale} from './i18n.js?v=320'
+import {age,dateOf,instant,local,month,schedule,shift,sleepStats} from './baby-time.js?v=320'
+import {curves} from './baby-who.js?v=320'
 const $=id=>document.getElementById(id)
 const labels={sleep:'Schlaf',food:'Beikost',growth:'Wachstum',health:'Krankheit & Fieber',medicine:'Medikament',check:'Vorsorge',vaccine:'Impfungen',moment:'Meilenstein',album:'Babyalbum'}
 const milestones=['Erstes Lächeln','Erstes Drehen','Erster Zahn','Erstes Wort','Erste Schritte']
@@ -248,7 +248,7 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
   const b=button(album?tr('Erinnerungsbuch als PDF'):tr('Arztbericht als PDF'),async()=>{
    b.disabled=true
    try{
-    const {babyPDF}=await import('./pdf/export.js?v=310')
+    const {babyPDF}=await import('./pdf/export.js?v=320')
     const lines=[{text:profile.name+' · '+fmt(profile.born)}]
     for(const r of rows.slice().reverse().filter(r=>(album?['album','moment']:['health','medicine','vaccine','check','growth']).includes(r.kind))){
      if(!b.isConnected)return

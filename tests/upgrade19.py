@@ -30,7 +30,7 @@ with sync_playwright() as pw:
             p.goto(url)
             p.click('#demo')
             p.click('#settings')
-            p.click('#layoutSettings summary')
+            p.click('#layoutSettings summary');p.click('[data-show=design]')
             p.click('#accents [data-tone=berry]')
             p.uncheck('#showGreeting')
             p.select_option('#homeSpace','wide')
@@ -72,7 +72,7 @@ with sync_playwright() as pw:
             p.select_option('#reportRange','3')
             export('#pdfPeriod','quarter.pdf','Finanzbericht' if width==390 else 'Фінансовий звіт')
             pages=p.evaluate("""async()=>{
-              const {financePDF}=await import('./pdf/export.js?v=310')
+              const {financePDF}=await import('./pdf/export.js?v=320')
               const sections=[{name:'Buchungen',labels:['Artikel','Betrag'],widths:[360,153],
                 rows:Array.from({length:120},(_,i)=>['Київ '+i+' '+ 'Ö'.repeat(65),'12,34 €'])}]
               const blob=await financePDF({title:'Test',period:'2026',sections,stamp:'2026',
