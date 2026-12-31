@@ -18,6 +18,7 @@ await db.exec(`insert into familio_members values('${id(1)}','${id(7)}')`)
 await db.exec(readFileSync('supabase-1.8.sql','utf8'))
 for(let i=0;i<2;i++)await db.exec(readFileSync('supabase-3.0.sql','utf8'))
 await db.exec(`insert into familio_members values('${id(2)}','${id(7)}'),('${id(3)}','${id(8)}'),('${id(4)}','${id(7)}')`)
+for(let i=0;i<2;i++)await db.exec(readFileSync('supabase-3.2.2.sql','utf8'))
 const login=n=>db.exec(`set role authenticated;set app.uid='${id(n)}';set app.role='planen'`)
 const rows=async()=> (await db.query('select * from familio_baby_log')).rows
 const profile="insert into familio_baby(name,born,curve) values('Test','2023-01-01','none')"
@@ -26,6 +27,11 @@ await assert.rejects(db.exec(profile))
 await login(1)
 await db.exec(profile)
 const baby=(await db.query('select id from familio_baby')).rows[0].id
+const insertMonth=`insert into familio_baby_months(baby,months,photo) values('${baby}',3,'data:image/jpeg;base64,abc')`
+await db.exec(insertMonth)
+const readMonth=async()=> (await db.query('select * from familio_baby_months')).rows
+const original=(await readMonth())[0]
+await assert.rejects(db.exec(insertMonth))
 const start=`insert into familio_baby_log(baby,kind,started) values('${baby}','sleep','2024-01-01 10:00Z')`
 await db.exec(start)
 await assert.rejects(db.exec(`update familio_baby set partner='${id(3)}'`))
@@ -35,13 +41,20 @@ await assert.rejects(db.exec(start.replace('10:00','12:00')))
 await login(1)
 await db.exec(`update familio_baby set partner='${id(2)}'`)
 await login(2)
+assert.equal((await readMonth())[0].photo,original.photo)
+await db.exec("update familio_baby_months set note='Text'")
+assert.notEqual((await readMonth())[0].revision,original.revision)
+assert.equal((await readMonth())[0].photo,original.photo)
+await db.exec(`update familio_baby_months set photo=null where revision='${original.revision}'`)
+assert((await readMonth())[0].has_photo)
+await login(2)
 assert.equal((await rows()).length,1)
 await assert.rejects(db.exec(start.replace('10:00','12:00')))
 await db.exec("update familio_baby_log set ended='2024-01-01 11:00Z'")
 await assert.rejects(db.exec(start.replace('10:00','10:30')))
 await db.exec(start.replace('10:00','12:00'))
 for(const n of [3,4]){
- await login(n);assert.equal((await rows()).length,0)
+ await login(n);assert.equal((await readMonth()).length,0);await assert.rejects(db.exec(insertMonth.replace(',3,',',7,')));assert.equal((await rows()).length,0)
  await db.exec('delete from familio_baby_log')
 }
 await login(1)
@@ -54,3 +67,5 @@ await db.exec('update familio_baby set partner=null')
 await login(2)
 assert.equal((await rows()).length,0)
 console.log('Elternrechte, Widerruf, Timer und Überlappungen OK')
+
+assert.equal((await readMonth()).length,0)

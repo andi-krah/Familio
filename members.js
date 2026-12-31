@@ -1,4 +1,4 @@
-import {tr,locale,onLanguageChange} from './i18n.js?v=321'
+import {tr,locale,onLanguageChange} from './i18n.js?v=322'
 const $=id=>document.getElementById(id)
 export function setupMembers(db){
  const panel=$('familyAccess'),list=$('memberList'),status=$('memberStatus'),form=$('inviteForm')

@@ -1242,5 +1242,11 @@ globalThis.familio_de = {
   "Lebensmonat.one": "Monat",
   "Lebensmonat.few": "Monate",
   "Lebensmonat.many": "Monate",
-  "Lebensmonat.other": "Monate"
+  "Lebensmonat.other": "Monate",
+  "Foto ersetzen": "Foto ersetzen",
+  "Kommende Monate": "Kommende Monate",
+  "Weitere 12 Monate": "Weitere 12 Monate",
+  "Monat wurde geändert. Bitte erneut öffnen und prüfen.": "Monat wurde geändert. Bitte erneut öffnen und prüfen.",
+  "Monatsfotos nicht verfügbar. Verbindung und SQL-Update 3.2.2 prüfen.": "Monatsfotos nicht verfügbar. Verbindung und SQL-Update 3.2.2 prüfen.",
+  "Familio · Version 3.2.2": "Familio · Version 3.2.2"
 }

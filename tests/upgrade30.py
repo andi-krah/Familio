@@ -71,12 +71,42 @@ with sync_playwright() as pw:
                 assert p.locator('#babyBody .monthMoment').count()==4
                 assert 'Test7' in p.inner_text('#babyBody')
                 assert ('4 Monate' if lang=='de-DE' else '4 місяці') in p.inner_text('#babyBody')
+            if n==7:
+                past='#babyBody > .monthMoment'
+                upcoming='.futureMonths .monthMoment'
+                p.click(past)
+                p.locator('#babyForm input[type=text]').first.fill('Memory')
+                p.set_input_files('#babyForm input[type=file]','familio-180.png')
+                submit()
+                p.wait_for_selector(past+' img')
+                p.click(past)
+                p.locator('#babyForm input[type=text]').last.fill('Note')
+                submit()
+                p.wait_for_selector(past+' img')
+                p.click('.futureMonths summary')
+                p.click(upcoming)
+                p.locator('#babyForm input[type=text]').first.fill('Future')
+                p.set_input_files('#babyForm input[type=file]','familio-180.png')
+                submit()
+                p.wait_for_selector(upcoming+' img')
+                p.click('.futureMonths summary')
+            if n==8:
+                assert 'Memory' in p.inner_text('#babyBody') and 'Note' in p.inner_text('#babyBody')
+                assert 'Future' not in p.inner_text('#babyBody')
             if n==2:assert p.locator('#babyBody canvas').count()==3
             if n in [3,8]:
                 p.locator('#babyBody button').filter(has_text='PDF').click()
                 with p.expect_download() as downloaded:p.click('#babyBody a[download]')
                 assert downloaded.value.path().read_bytes().startswith(b'%PDF')
             p.click('#babyBack')
+        p.clock.set_fixed_time('2026-06-01T10:00:00Z')
+        tab(8)
+        assert 'Future' in p.inner_text('#babyBody')
+        p.wait_for_selector('#babyBody .monthMoment img')
+        p.click('#babyBody .monthMoment')
+        p.check('#babyForm input[type=checkbox]')
+        submit()
+        assert p.locator('#babyBody .monthMoment').first.locator('img').count()==0
         p.click('#babyDlg .close')
         p.click('#babyHome')
         assert not errors,errors
