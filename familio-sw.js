@@ -1,8 +1,8 @@
-importScripts('./de.js?v=321','./uk.js?v=321')
-const CACHE='familio-offline-v321'
-const assets=['offline.html','offline-store.js?v=321','de.js?v=321','uk.js?v=321','i18n.js?v=321'].map(path=>new URL(path,self.registration.scope).href)
+importScripts('./de.js?v=322','./uk.js?v=322')
+const CACHE='familio-offline-v322'
+const assets=['offline.html','offline-store.js?v=322','de.js?v=322','uk.js?v=322','i18n.js?v=322'].map(path=>new URL(path,self.registration.scope).href)
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
- await Promise.all(['familio-offline-v1','familio-offline-v150','familio-offline-v151','familio-offline-v160','familio-offline-v161','familio-offline-v170','familio-offline-v171','familio-offline-v172','familio-offline-v180','familio-offline-v190','familio-offline-v200','familio-offline-v210','familio-offline-v220','familio-offline-v300','familio-offline-v310','familio-offline-v320'].map(name=>caches.delete(name)))
+ await Promise.all(['familio-offline-v1','familio-offline-v150','familio-offline-v151','familio-offline-v160','familio-offline-v161','familio-offline-v170','familio-offline-v171','familio-offline-v172','familio-offline-v180','familio-offline-v190','familio-offline-v200','familio-offline-v210','familio-offline-v220','familio-offline-v300','familio-offline-v310','familio-offline-v320','familio-offline-v321'].map(name=>caches.delete(name)))
  await self.clients.claim()
 })()))
 const OFFLINE=new URL('offline.html',self.registration.scope).href

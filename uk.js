@@ -1242,5 +1242,11 @@ globalThis.familio_uk = {
   "Lebensmonat.one": "місяць",
   "Lebensmonat.few": "місяці",
   "Lebensmonat.many": "місяців",
-  "Lebensmonat.other": "місяця"
+  "Lebensmonat.other": "місяця",
+  "Foto ersetzen": "Замінити фото",
+  "Kommende Monate": "Наступні місяці",
+  "Weitere 12 Monate": "Ще 12 місяців",
+  "Monat wurde geändert. Bitte erneut öffnen und prüfen.": "Запис за місяць змінено. Відкрийте знову й перевірте.",
+  "Monatsfotos nicht verfügbar. Verbindung und SQL-Update 3.2.2 prüfen.": "Фото за місяцями недоступні. Перевірте з’єднання та оновлення SQL 3.2.2.",
+  "Familio · Version 3.2.2": "Familio · Версія 3.2.2"
 }

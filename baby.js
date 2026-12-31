@@ -1,6 +1,6 @@
-import {tr,onLanguageChange,locale} from './i18n.js?v=321'
-import {monthlyMoments,age,dateOf,instant,local,month,schedule,shift,sleepStats} from './baby-time.js?v=321'
-import {curves} from './baby-who.js?v=321'
+import {tr,onLanguageChange,locale} from './i18n.js?v=322'
+import {monthlyMoments,age,dateOf,instant,local,month,schedule,shift,sleepStats} from './baby-time.js?v=322'
+import {curves} from './baby-who.js?v=322'
 const $=id=>document.getElementById(id)
 const labels={sleep:'Schlaf',food:'Beikost',growth:'Wachstum',health:'Krankheit & Fieber',medicine:'Medikament',check:'Vorsorge',vaccine:'Impfungen',moment:'Meilenstein',album:'Babyalbum'}
 const milestones=['Erstes Lächeln','Erstes Drehen','Erster Zahn','Erstes Wort','Erste Schritte']
@@ -29,6 +29,8 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
  const demo=!db
  let profile=null,rows=[],seq=0,busy=false,failed=false,view='main',day=today(),plans=[],members=[],pdfUrl
  const table=()=>db.from('familio_baby'),log=()=>db.from('familio_baby_log')
+ const monthTable=()=>db.from('familio_baby_months')
+ let memories=new Map(),futureOpen=false,futureCount=12,monthError=false
  const active=()=>rows.find(r=>r.kind==='sleep'&&!r.ended)
  const closed=p=>rows.some(r=>r.payload.plan===p.key)
  const due=d=>plans.filter(p=>p.from===d&&!closed(p)).map(p=>planName(p))
@@ -39,16 +41,27 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
   try{
    const p=check(await table().select('*').maybeSingle())
    if(n!==seq)return
-   if(!force&&!failed&&profile?.revision===p?.revision)return
+   if(!force&&!failed&&!monthError&&profile?.revision===p?.revision)return
    const data=[]
    if(p)for(let i=0;;i+=400){
     const part=check(await log().select('id,baby,kind,author,started,ended,payload').eq('baby',p.id).order('started',{ascending:false}).order('id').range(i,i+399))
     if(n!==seq)return
     data.push(...part);if(part.length<400)break
    }
+   const loaded=new Map()
+   let unavailable=false
+   if(p)try{
+    for(let i=0;;i+=250){
+     const page=check(await monthTable().select('months,title,note,revision,has_photo').eq('baby',p.id).order('months').range(i,i+249))
+     for(const m of page)loaded.set(m.months,m)
+     if(page.length<250)break
+    }
+   }catch{unavailable=true;loaded.clear()}
+   if(n!==seq)return
+   memories=loaded;monthError=unavailable
    if(profile&&profile.id!==p?.id)editor.close()
    profile=p;rows=data;failed=false
-  }catch{if(n!==seq)return;failed=true;profile=null;rows=[];editor.close()}
+  }catch{if(n!==seq)return;failed=true;memories.clear();profile=null;rows=[];editor.close()}
   refresh()
  }
  function refresh(){
@@ -200,29 +213,96 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
    }
    save(async()=>{
     const rec={kind,started,ended,payload}
-    if(file?.files[0]){
-     const img=await createImageBitmap(file.files[0])
-     const canvas=el('canvas'),s=Math.min(1,1280/Math.max(img.width,img.height))
-     canvas.width=Math.max(1,Math.round(img.width*s));canvas.height=Math.max(1,Math.round(img.height*s))
-     canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);img.close()
-     for(const q of [.8,.6,.4]){
-      rec.photo=canvas.toDataURL('image/jpeg',q)
-      if(rec.photo.length<950000)break
-     }
-     if(rec.photo.length>=950000)throw Error()
-    }
+    if(file?.files[0])rec.photo=await encodePhoto(file.files[0])
     await add(rec)
    })
   })
  }
+ async function encodePhoto(file){
+  let photo
+  const img=await createImageBitmap(file)
+  const canvas=el('canvas'),s=Math.min(1,1280/Math.max(img.width,img.height))
+  canvas.width=Math.max(1,Math.round(img.width*s));canvas.height=Math.max(1,Math.round(img.height*s))
+  canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);img.close()
+  for(const q of [.8,.6,.4]){
+   photo=canvas.toDataURL('image/jpeg',q)
+   if(photo.length<950000)break
+  }
+  if(photo.length>=950000)throw Error()
+  return photo
+ }
+ function editMonth(r){
+  const m=r.memory,baby=profile.id
+  begin(monthLabel(r))
+  const title=input('Bezeichnung','text',m?.title||'')
+  const note=input('Notiz','text',m?.note||'')
+  const preview=el('img')
+  preview.alt=tr('Foto');preview.hidden=true
+  form.append(preview)
+  const file=input(m?.has_photo?'Foto ersetzen':'Foto hinzufügen','file')
+  file.accept='image/*'
+  const remove=m?.has_photo?input('Foto entfernen','checkbox'):null
+  let old=null,url=null
+  if(remove)picture(r).then(src=>{
+   old=src
+   if(preview.isConnected&&!url&&!remove.checked){preview.src=src;preview.hidden=false}
+  }).catch(()=>{if(preview.isConnected)form.append(el('p',tr('Daten nicht verfügbar. Bitte erneut versuchen.')))})
+  function show(){
+   if(url)URL.revokeObjectURL(url)
+   url=file.files[0]?URL.createObjectURL(file.files[0]):null
+   preview.hidden=!!remove?.checked||!(url||old)
+   if(!preview.hidden)preview.src=url||old
+  }
+  file.onchange=()=>{if(remove)remove.checked=false;show()}
+  if(remove)remove.onchange=()=>{if(remove.checked)file.value='';show()}
+  editor.addEventListener('close',()=>{if(url)URL.revokeObjectURL(url)},{once:true})
+  finish(()=>save(async()=>{
+   const changes={title:title.value.trim(),note:note.value.trim()}
+   if(file.files[0])changes.photo=await encodePhoto(file.files[0])
+   else if(remove?.checked)changes.photo=null
+   if(!m&&!changes.title&&!changes.note&&!changes.photo)return
+   if(demo){
+    const value={...m,...changes,months:r.months}
+    memories.set(r.months,{...value,has_photo:!!value.photo})
+   }else{
+    const query=m?monthTable().update(changes).eq('baby',baby).eq('months',r.months).eq('revision',m.revision)
+     :monthTable().insert({baby,months:r.months,...changes})
+    const result=await query.select('revision')
+    if(result.error?.code==='23505'||!result.error&&!result.data.length){
+     alert(tr('Monat wurde geändert. Bitte erneut öffnen und prüfen.'))
+     return
+    }
+    check(result)
+   }
+  }))
+ }
+ function monthLabel(r){
+  const unit=tr('Lebensmonat.'+new Intl.PluralRules(locale).select(r.months))
+  return fmt(dateOf(r.started))+' · '+num(r.months)+' '+unit
+ }
+ function futureMonths(){
+  const box=el('details','','futureMonths')
+  box.append(el('summary',tr('Kommende Monate')))
+  const completed=age(profile.born,today())[0]
+  const more=button(tr('Weitere 12 Monate'),()=>{futureCount+=12;fill()})
+  let count=0
+  function fill(){
+   more.remove()
+   while(count<futureCount){
+    const months=completed+(++count)
+    box.append(card({kind:'moment',months,started:instant(month(profile.born,months)+'T00:00'),memory:memories.get(months)}))
+   }
+   box.append(more)
+  }
+  box.ontoggle=()=>{if(box.isConnected){futureOpen=box.open;if(box.open&&!count)fill()}}
+  box.open=futureOpen
+  body.append(box)
+ }
  function timeline(){
-  return [...rows,...monthlyMoments(profile.born,today())].sort((a,b)=>Date.parse(b.started)-Date.parse(a.started))
+  return [...rows,...monthlyMoments(profile.born,today()).map(r=>({...r,memory:memories.get(r.months)}))].sort((a,b)=>Date.parse(b.started)-Date.parse(a.started))
  }
  function summary(r){
-  if(r.months){
-   const unit=tr('Lebensmonat.'+new Intl.PluralRules(locale).select(r.months))
-   return fmt(dateOf(r.started))+' · '+num(r.months)+' '+unit
-  }
+  if(r.months)return [monthLabel(r),r.memory?.title,r.memory?.note].filter(Boolean).join(' · ')
   const p=r.payload
   const parts=[tr(labels[r.kind]),stamp(r.started)]
   if(r.ended)parts.push(stamp(r.ended),duration(Date.parse(r.ended)-Date.parse(r.started)))
@@ -233,17 +313,21 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
   return parts.join(' · ')
  }
  async function picture(r){
-  if(r.months)return null
+  if(r.months){
+   if(!r.memory?.has_photo)return null
+   return demo?r.memory.photo:check(await monthTable().select('photo').eq('baby',profile.id).eq('months',r.months).eq('revision',r.memory.revision).single()).photo
+  }
   return demo?r.photo:check(await log().select('photo').eq('id',r.id).single()).photo
  }
  function card(r){
-  const item=el('article','','panel')
+  const item=r.months?button('',()=>editMonth(r),'panel'):el('article','','panel')
   if(r.months){
    item.classList.add('monthMoment')
-   item.append(icon('moment'),el('strong',summary(r)))
-   return item
-  }
-  item.append(el('strong',summary(r)),el('p',r.author===uid?tr('Ich'):tr('Zweites Elternkonto')))
+   item.disabled=monthError
+   item.append(icon('moment'),el('strong',monthLabel(r)),el('span','✎'))
+   for(const text of [r.memory?.title,r.memory?.note])if(text)item.append(el('span',text,'monthText'))
+   if(!r.memory?.has_photo)return item
+  }else item.append(el('strong',summary(r)),el('p',r.author===uid?tr('Ich'):tr('Zweites Elternkonto')))
   if(['moment','album','vaccine'].includes(r.kind)){
    const img=el('img');img.loading='lazy';img.alt=tr(labels[r.kind])
    item.append(img);img.hidden=true
@@ -251,6 +335,7 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
    const obs=new IntersectionObserver(entries=>{if(entries[0].isIntersecting){obs.disconnect();load()}})
    obs.observe(item);observers.push(obs)
   }
+  if(r.months)return item
   item.append(button(tr('Löschen'),()=>{if(confirm(tr('Eintrag löschen?')))save(async()=>{
    if(demo)rows=rows.filter(x=>x.id!==r.id)
    else check(await log().delete().eq('id',r.id).select('id').single())
@@ -267,7 +352,7 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
   const b=button(album?tr('Erinnerungsbuch als PDF'):tr('Arztbericht als PDF'),async()=>{
    b.disabled=true
    try{
-    const {babyPDF}=await import('./pdf/export.js?v=321')
+    const {babyPDF}=await import('./pdf/export.js?v=322')
     const lines=[{text:profile.name+' · '+fmt(profile.born)}]
     for(const r of (album?timeline():rows.slice()).reverse().filter(r=>(album?['album','moment']:['health','medicine','vaccine','check','growth']).includes(r.kind))){
      if(!b.isConnected)return
@@ -428,7 +513,9 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
    const temps=list.filter(r=>r.payload.temp).reverse()
    if(temps.length)graph(tr('Temperatur nach Messung (°C)'),temps.map((r,i)=>[i+1,r.payload.temp]))
   }
-  if(view==='album')body.append(exportButton(true))
+  if(monthError&&['moment','album'].includes(view))body.append(el('p',tr('Monatsfotos nicht verfügbar. Verbindung und SQL-Update 3.2.2 prüfen.')))
+  if(view==='moment')futureMonths()
+  if(view==='album'&&!monthError)body.append(exportButton(true))
   if(['check','vaccine'].includes(view))calendar(view==='vaccine')
   let last=''
   for(const r of list){
