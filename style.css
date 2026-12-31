@@ -786,3 +786,11 @@ body.locked22 #gate22{visibility:visible!important}
 #profile #layoutList .arrow32 button{background:var(--soft)}
 #profile #layoutList .cardOptions select:first-child{grid-column:1/-1}
 #profile #menuOrder .showBlock:disabled{opacity:1;color:var(--ink)}
+/* Gleiche Seitenbreiten halten den Namen auch ohne Zurück-Taste mittig. */
+:is(#babyDlg,#babyEdit,#babyMenu)>.row:first-child{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:6px;margin-bottom:16px}
+#babyTitle,.babyName{grid-column:2;grid-row:1;margin:0;font-size:19px;text-align:center;overflow-wrap:anywhere}
+:is(#babyDlg,#babyEdit,#babyMenu)>.row:first-child button{width:44px;height:44px;min-width:0;padding:0;margin:0;border-radius:50%;font-size:22px;line-height:1;display:grid;place-items:center}
+:is(#babyDlg,#babyEdit,#babyMenu)>.row:first-child .close{grid-column:3;grid-row:1}
+#babyBack{grid-column:1;grid-row:1}
+#babyBody .monthMoment{grid-template-columns:24px minmax(0,1fr);align-items:center;background:var(--mint);color:var(--deep)}
+.monthMoment svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75}

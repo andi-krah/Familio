@@ -63,6 +63,14 @@ with sync_playwright() as pw:
         for n in range(9):
             tab(n)
             assert p.locator('#babyDlg').evaluate('(d)=>d.scrollWidth<=d.clientWidth+1')
+            assert p.evaluate('''() => {
+              const title=babyTitle.getBoundingClientRect(),dlg=babyDlg.getBoundingClientRect()
+              return Math.abs(title.x+title.width/2-dlg.x-dlg.width/2)<1 && babyBack.offsetWidth===44
+            }''')
+            if n in [7,8]:
+                assert p.locator('#babyBody .monthMoment').count()==4
+                assert 'Test7' in p.inner_text('#babyBody')
+                assert ('4 Monate' if lang=='de-DE' else '4 місяці') in p.inner_text('#babyBody')
             if n==2:assert p.locator('#babyBody canvas').count()==3
             if n in [3,8]:
                 p.locator('#babyBody button').filter(has_text='PDF').click()

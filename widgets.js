@@ -1,4 +1,4 @@
-import {tr} from './i18n.js?v=320'
+import {tr} from './i18n.js?v=321'
 const $=id=>document.getElementById(id)
 export function setupWidgets({writer}){
  const names={intro:'Begrüßung & Familie',week:'Wochenleiste',familyToday:'Familienhinweise',globalSearch:'Globale Suche',weatherHome:'Wetter',daysHome:'Feiertage & Schulferien',wasteHome:'Müllabfuhr',bridgeHome:'Nächster Brückentag',meterHome:'Letzte Ablesung',docsHome:'Dokumente',babyHome:'Babyplaner'}

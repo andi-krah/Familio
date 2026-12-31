@@ -1235,5 +1235,12 @@ globalThis.familio_uk = {
   "Startseite anzeigen": "Показати головну",
   "Entfernen": "Прибрати",
   "Entfernt": "Прибрано",
-  "Hinzugefügt": "Додано"
+  "Hinzugefügt": "Додано",
+  "Familio · Version 3.2.1": "Familio · Версія 3.2.1",
+  "Eigener Meilenstein": "Власне досягнення",
+  "z. B. Zum ersten Mal im Schwimmbad": "Наприклад, уперше в басейні",
+  "Lebensmonat.one": "місяць",
+  "Lebensmonat.few": "місяці",
+  "Lebensmonat.many": "місяців",
+  "Lebensmonat.other": "місяця"
 }

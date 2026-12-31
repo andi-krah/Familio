@@ -45,3 +45,14 @@ export function sleepStats(rows,d,now=Date.now()){
  }
  return {total,night,wake}
 }
+
+// Jeder vollendete Lebensmonat, unabhängig von früheren App-Starts.
+export function monthlyMoments(born,through){
+ const result=[]
+ for(let n=1;;n++){
+  const d=month(born,n)
+  if(d>through)break
+  result.push({kind:'moment',months:n,started:instant(d+'T00:00')})
+ }
+ return result
+}

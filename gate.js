@@ -1,4 +1,4 @@
-import {tr,onLanguageChange} from './i18n.js?v=320'
+import {tr,onLanguageChange} from './i18n.js?v=321'
 const $=id=>document.getElementById(id)
 const random=()=>crypto.getRandomValues(new Uint8Array(32))
 const bytes=b=>Array.from(new Uint8Array(b))

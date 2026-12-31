@@ -1,4 +1,4 @@
-import {tr,onLanguageChange} from './i18n.js?v=320'
+import {tr,onLanguageChange} from './i18n.js?v=321'
 const $=id=>document.getElementById(id)
 export const measures={
  EL:'el esslöffel essloeffel eßlöffel',TL:'tl teelöffel teeloeffel',Prise:'prise prisen',
