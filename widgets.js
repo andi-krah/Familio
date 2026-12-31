@@ -1,61 +1,35 @@
-import {tr} from './i18n.js?v=300'
+import {tr} from './i18n.js?v=310'
 const $=id=>document.getElementById(id)
-export function setupWidgets({writer,layout,commit}){
- const names={weatherHome:'Wetter',daysHome:'Feiertage & Schulferien',wasteHome:'Müllabfuhr',bridgeHome:'Nächster Brückentag',meterHome:'Letzte Ablesung',docsHome:'Dokumente',babyHome:'Babyplaner'}
+export function setupWidgets({writer}){
+ const names={intro:'Begrüßung & Familie',week:'Wochenleiste',globalSearch:'Globale Suche',weatherHome:'Wetter',daysHome:'Feiertage & Schulferien',wasteHome:'Müllabfuhr',bridgeHome:'Nächster Brückentag',meterHome:'Letzte Ablesung',docsHome:'Dokumente',babyHome:'Babyplaner'}
  if(writer)names.reviewHome='Monatsrückblick'
- const ids=Object.keys(names)
- const defaults=[...ids.slice(0,4),'babyHome']
- const wrappers=new Map()
- for(const id of ids){
+ const shortcuts={goWeek:'Wochenübersicht',goVacation:'Urlaubsplaner',goWish:'Wunschlisten',goBoard:'Familienpinnwand',goBirth:'Geburtstage',goAlerts:'Benachrichtigungen',goRecipes:'Rezepte',goEnergy:'Energie & Wasser'}
+ if(writer)Object.assign(shortcuts,{goContracts:'Verträge',newReceipt:'Beleg scannen'})
+ const welcome=document.querySelector('#start .welcome')
+ welcome.id='dash-intro'
+ for(const id of Object.keys(names)){
+  if(id==='intro')continue
   const wrapper=document.createElement('div')
-  wrappers.set(id,wrapper)
+  wrapper.id='dash-'+id
+  if(id!=='week')wrapper.className='extra31'
   wrapper.append($(id))
   if(id==='babyHome'){
    const quick=document.createElement('div')
    quick.id='babyQuick'
    wrapper.append(quick)
   }
+  $('dashBlocks').append(wrapper)
  }
- function draw(){
-  const prefs=layout()
-  const valid=arr=>Array.isArray(arr)?arr.filter(id=>ids.includes(id)):[]
-  const order=[...new Set([...valid(prefs.cards),...ids])]
-  const active=new Set(Array.isArray(prefs.enabled)?valid(prefs.enabled):defaults)
-  const controls=$('widgetPrefs')
-  controls.replaceChildren()
-  function save(){
-   prefs.cards=order
-   prefs.enabled=[...active]
-   commit()
-  }
-  order.forEach((id,index)=>{
-   const wrap=wrappers.get(id)
-   wrap.hidden=!active.has(id)
-   $('homeExtras').append(wrap)
-   const row=document.createElement('div')
-   row.className='layoutRow'
-   const name=tr(names[id])
-   const toggle=document.createElement('button')
-   toggle.textContent=name;toggle.className='showBlock'
-   toggle.setAttribute('aria-pressed',String(active.has(id)))
-   toggle.onclick=()=>{if(active.has(id))active.delete(id);else active.add(id);save();$(id+'Switch').focus({preventScroll:true})}
-   toggle.id=id+'Switch'
-   row.append(toggle)
-   for(const step of [-1,1]){
-    const b=document.createElement('button')
-    b.textContent=step<0?'↑':'↓'
-    b.setAttribute('aria-label',name+tr(step<0?' nach oben':' nach unten'))
-    b.disabled=!order[index+step]
-    b.onclick=()=>{
-     order.splice(index,1)
-     order.splice(index+step,0,id)
-     save()
-     $(id+'Switch').focus({preventScroll:true})
-    }
-    row.append(b)
-   }
-   controls.append(row)
-  })
+ $('homeExtras').remove()
+ for(const [id,title] of Object.entries(shortcuts)){
+  const wrapper=document.createElement('div'),b=document.createElement('button')
+  wrapper.id='dash-'+id;wrapper.className='extra31 link31'
+  b.append($(id).querySelector('svg').cloneNode(true),document.createTextNode(tr(title)))
+  b.onclick=()=>$(id).click()
+  wrapper.append(b)
+  $('dashBlocks').append(wrapper)
  }
- return draw
+ return {names:{...names,...shortcuts},translate(){
+  for(const [id,title] of Object.entries(shortcuts))$('dash-'+id).querySelector('button').lastChild.textContent=tr(title)
+ }}
 }

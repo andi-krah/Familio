@@ -1,4 +1,4 @@
-import {tr,locale,onLanguageChange} from './i18n.js?v=300'
+import {tr,locale,onLanguageChange} from './i18n.js?v=310'
 const $=id=>document.getElementById(id)
 function make(tag,text){
  const el=document.createElement(tag);el.textContent=text;return el
@@ -35,6 +35,11 @@ export function plans({uid,today,shift,region,entries,jump,writer}){
  }
  function prefs(){
   const tiles=[...document.querySelectorAll('#newMenu .tileGrid button')].filter(b=>!b.hidden)
+  let saved=[]
+  try{saved=JSON.parse(get('plusOrder'))}catch{}
+  const order=[...new Set([...(Array.isArray(saved)?saved:[]),...tiles.map(b=>b.id)])]
+  tiles.sort((a,b)=>order.indexOf(a.id)-order.indexOf(b.id))
+  if(tiles.length)tiles[0].parentNode.append(...tiles)
   $('plusPrefs').replaceChildren()
   if(!writer)return
   for(const tile of tiles){
@@ -45,7 +50,22 @@ export function plans({uid,today,shift,region,entries,jump,writer}){
     if(!box.checked&&!tiles.some(x=>x!==tile&&!x.classList.contains('omit22'))){box.checked=true;return}
     set(tile.id,box.checked?'on':'off');tile.classList.toggle('omit22',!box.checked)
    }
-   label.prepend(box);$('plusPrefs').append(label)
+   const row=make('div','')
+   row.className='plusRow'
+   label.prepend(box);row.append(label)
+   const i=tiles.indexOf(tile)
+   for(const step of [-1,1]){
+    const b=make('button',step<0?'↑':'↓')
+    b.setAttribute('aria-label',tile.textContent.trim()+tr(step<0?' nach oben':' nach unten'))
+    b.disabled=!tiles[i+step]
+    b.onclick=()=>{
+     tiles.splice(i,1);tiles.splice(i+step,0,tile)
+     set('plusOrder',JSON.stringify(tiles.map(x=>x.id)));prefs()
+     $('plusPrefs').children[i+step].querySelector('input').focus()
+    }
+    row.append(b)
+   }
+   $('plusPrefs').append(row)
   }
   if(tiles.every(x=>x.classList.contains('omit22'))&&tiles.length){set(tiles[0].id,'on');prefs()}
  }

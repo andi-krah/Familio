@@ -1,24 +1,24 @@
-import {monthlyUsage} from './review.js?v=300'
-import {setupWidgets} from './widgets.js?v=300'
-import {setupDocuments,ownDocuments,recoverDocuments} from './documents.js?v=300'
-import {plans} from './plans.js?v=300'
-import {gate} from './gate.js?v=300'
-import {setupBaby} from './baby.js?v=300'
+import {monthlyUsage} from './review.js?v=310'
+import {setupWidgets} from './widgets.js?v=310'
+import {setupDocuments,ownDocuments,recoverDocuments} from './documents.js?v=310'
+import {plans} from './plans.js?v=310'
+import {gate} from './gate.js?v=310'
+import {setupBaby} from './baby.js?v=310'
 let baby
 let openReview,openDocuments,planning,payments=async()=>[]
-import {setupHousehold} from './household.js?v=300'
+import {setupHousehold} from './household.js?v=310'
 let household,foodSearch=()=>[],financeSearch=async()=>[]
-import {receipts,logbook,prices,thresholds,keyFor} from './insights.js?v=300'
-import {setupMembers} from './members.js?v=300'
+import {receipts,logbook,prices,thresholds,keyFor} from './insights.js?v=310'
+import {setupMembers} from './members.js?v=310'
 let budgetWarnings=[]
-import {periods,report,deadlineState} from './reports.js?v=300'
-import {parseReceipt,enhanceReceipt,suggestCategory,allocation} from './receipt.js?v=300'
+import {periods,report,deadlineState} from './reports.js?v=310'
+import {parseReceipt,enhanceReceipt,suggestCategory,allocation} from './receipt.js?v=310'
 let deadlineCount=0
-import {setupFamily} from './family.js?v=300'
+import {setupFamily} from './family.js?v=310'
 let familyHub
-import * as offline from './offline-store.js?v=300'
-import {tr,countLabel,locale,setupLanguage,onLanguageChange} from './i18n.js?v=300'
-import {setup as setupScan, recognizePage, receiptLines} from "./scan.js?v=300"
+import * as offline from './offline-store.js?v=310'
+import {tr,countLabel,locale,setupLanguage,onLanguageChange} from './i18n.js?v=310'
+import {setup as setupScan, recognizePage, receiptLines} from "./scan.js?v=310"
 import {createClient} from './sdk.js'
 import {url,key} from './config.js'
 let offlineOwner
@@ -628,6 +628,7 @@ function drawTasks(){
   box.append(element('h3',name+' · '+rows.length),...rows.map(t=>taskRow(t,d)));$('taskList').append(box)
  }
  if(!$('taskList').children.length&&!taskError)$('taskList').append(element('p',taskMode==='done'?tr('Noch keine erledigten Aufgaben.'):tr('Hier ist gerade nichts zu tun.'),'empty'))
+ summary31('tasks',tr(taskError)||open.length+tr(' offen'),open[0]?.titel)
  $('taskHome').replaceChildren(...open.slice(0,2).map(t=>taskRow(t,d)))
  $('taskLink').textContent=tr('Alle ansehen (')+open.length+') →'
  if(!open.length||taskError)$('taskHome').append(element('p',tr(taskError)||tr('Keine offenen Aufgaben.')))
@@ -745,6 +746,7 @@ function dashboard(){
  }
  const daily=events.filter(e=>onDay(e,d))
  $('agendaCount').textContent=' · '+daily.length
+ summary31('calendar',countLabel(daily.length,'Termin'),daily[0]?.titel)
  $('agenda').replaceChildren()
  if(!daily.length)$('agenda').append(element('p',tr('Heute ist noch kein Termin eingetragen.'),'empty'))
  for(const e of daily.slice(0,3)){
@@ -775,6 +777,7 @@ function drawItems(){
  const open=items.filter(x=>!x.erledigt),done=items.filter(x=>x.erledigt)
  navCount('goShop',shopError?0:open.length)
  $('totals').textContent=shopError?tr('Liste nicht aktuell'):open.length+tr(' offen · ')+done.length+tr(' gekauft')
+ summary31('shopping',$('totals').textContent,open[0]?.produkt)
  $('meter').max=items.length||1;$('meter').value=done.length
  $('shortList').replaceChildren(...open.slice(0,3).map(itemRow))
  $('groups').replaceChildren()
@@ -884,56 +887,71 @@ for(const btn of ['newCode','removeCode'])$(btn).onclick=async()=>{
   else alert(tr('Einkaufs-Code widerrufen.'))
  }catch(e){error(e)}
 }
+function summary31(key,text,detail){
+ const b=$('mini-'+key)
+ b.querySelector('span').textContent=text
+ b.querySelector('small').textContent=detail||''
+}
 function setupDashboard(account){
- const names={meals:'Essensplan',finance:'Finanzen',calendar:'Heute',tasks:'Aufgaben',shopping:'Einkaufsliste'}
- const keys=Object.keys(names).filter(k=>writer||k!=='finance')
+ const widgets=setupWidgets({writer})
+ const names={...widgets.names,calendar:'Heute',finance:'Finanzen',shopping:'Einkaufsliste',meals:'Essensplan',tasks:'Aufgaben'}
+ if(!writer)delete names.finance
+ const keys=Object.keys(names)
  const storage=account?'familio-home-v1:'+url+':'+account:null
- const defaults=()=>({order:['calendar','finance','shopping','meals','tasks'].filter(x=>keys.includes(x)),off:[],compact:false,week:true,pair:true,tone:"default",greet:true,space:"normal"})
- let layout=defaults()
+ const standard=['intro','week','globalSearch','weatherHome','daysHome','wasteHome','bridgeHome','babyHome','calendar','finance','shopping','meals','tasks']
+ const clean=(items,allowed=keys)=>Array.isArray(items)?[...new Set(items.filter(k=>allowed.includes(k)))]:[]
+ function restore(v={}){
+  const legacy=Array.isArray(v.order)&&!v.deck
+  const head=['intro','week','globalSearch']
+  const order=legacy?[...head,...clean(v.cards),...standard.slice(3,8),...v.order,...standard.slice(8)]:clean(v.deck||standard)
+  const show=legacy?[...head,...clean(v.enabled||standard.slice(3,8)),...standard.slice(8)]:clean(v.visible||standard)
+  const visible=clean(show).filter(k=>!legacy||!clean(v.off).includes(k))
+  return {deck:clean([...order,...keys]),off:keys.filter(k=>!visible.includes(k)||legacy&&k==='week'&&v.week===false),
+   compact:v.compact===true,greet:v.greet!==false,date:v.date!==false,icons:v.icons!==false,
+   tone:['sea','berry','forest','apricot'].includes(v.tone)?v.tone:'default',space:['tight','wide'].includes(v.space)?v.space:'normal',
+   brief:clean(v.brief),colors:Object.fromEntries(keys.filter(k=>['mint','lilac','peach'].includes(v.colors?.[k])).map(k=>[k,v.colors[k]]))}
+ }
+ function snapshot(){return {...layout,visible:keys.filter(k=>!layout.off.includes(k))}}
+ let layout=restore(),presets=[]
  try{
-  const v=storage&&JSON.parse(localStorage.getItem(storage))
-  if(v&&Array.isArray(v.order)&&Array.isArray(v.off)){
-   layout.order=[...new Set([...v.order.filter(k=>keys.includes(k)),...keys])]
-   layout.off=keys.filter(k=>v.off.includes(k))
-   layout.cards=v.cards;layout.enabled=v.enabled
-   layout.compact=v.compact===true
-   if(['sea','berry','forest','apricot'].includes(v.tone))layout.tone=v.tone
-   if(['tight','wide'].includes(v.space))layout.space=v.space
-   layout.greet=v.greet!==false
-   layout.week=v.week!==false;layout.pair=v.pair===true
-  }
+  layout=restore(JSON.parse(localStorage.getItem(storage))||{})
+  const data=JSON.parse(localStorage.getItem(storage+':presets'))
+  if(Array.isArray(data))presets=data.filter(p=>typeof p?.name==='string'&&p.layout)
  }catch{}
- const widgets=setupWidgets({writer,layout:()=>layout,commit})
  const group=k=>$('dash-'+k)
  const list=$('layoutList')
  const links={meals:'foodLink',finance:'moneyLink',calendar:'openCal',tasks:'taskLink',shopping:'openShop'}
+ for(const k of ['calendar','shopping','tasks'])$('mini-'+k).onclick=()=>$(links[k]).click()
  function display(){
-  widgets()
+  widgets.translate()
+  $('dayStamp').hidden=!layout.date
+  $('showDate').checked=layout.date
+  document.querySelector('#start .shortcuts').hidden=!layout.icons
+  $('showFamily').checked=layout.icons
   $('start').classList.toggle('compactHome',layout.compact)
   document.documentElement.dataset.tone=layout.tone
   for(const b of $('accents').children)b.setAttribute('aria-pressed',String(b.dataset.tone===layout.tone))
   $('showGreeting').checked=layout.greet
   $('greet').hidden=!layout.greet
   $('homeSpace').value=$('dashBlocks').dataset.space=layout.space
-  $('week').hidden=!layout.week
-  $('showWeek').checked=layout.week
-  $('pairChoice').hidden=!writer; $('pairCards').checked=layout.pair
+  $('week').hidden=layout.off.includes('week')
+  $('showWeek').checked=!layout.off.includes('week')
   for(const [id,value] of [['compactMode',true],['fullMode',false]])$(id).setAttribute('aria-pressed',String(layout.compact===value))
   $('hiddenLinks').replaceChildren()
-  for(const k of layout.order){
+  for(const k of layout.deck){
    const section=group(k)
    section.hidden=layout.off.includes(k)
+   section.classList.toggle('brief31',layout.brief.includes(k))
+   section.dataset.color=layout.colors[k]||''
    $('dashBlocks').append(section)
-   if(section.hidden){
+   if(section.hidden&&links[k]){
     const link=element('button',(k==='calendar'?tr('Kalender'):tr(names[k]))+' →')
     link.onclick=()=>{$('hiddenHome').open=false;$(links[k]).click()}
     $('hiddenLinks').append(link)
    }
   }
-  const shown=layout.order.filter(k=>!layout.off.includes(k))
-  $('dashBlocks').classList.toggle('paired',layout.pair&&shown.includes('finance')&&shown.includes('shopping')&&Math.abs(shown.indexOf('finance')-shown.indexOf('shopping'))===1)
-  $('hiddenHome').hidden=!layout.off.length
-  $('hiddenCount').textContent=tr('Weitere Bereiche (')+layout.off.length+')'
+  $('hiddenHome').hidden=!$('hiddenLinks').childElementCount
+  $('hiddenCount').textContent=tr('Weitere Bereiche (')+$('hiddenLinks').childElementCount+')'
  }
  function commit(){
   const wasOff=group('finance').hidden
@@ -941,26 +959,36 @@ function setupDashboard(account){
   if(wasOff!==group('finance').hidden&&view==='start')refreshCashHome?.()
   try{
    if(!storage)throw Error()
-   localStorage.setItem(storage,JSON.stringify(layout))
+   localStorage.setItem(storage,JSON.stringify(snapshot()))
    $('layoutStatus').textContent=tr('Auf diesem Gerät gespeichert.')
   }catch{$('layoutStatus').textContent=tr('Nur für diese Sitzung übernommen.')}
  }
  function reorder(){
-  layout.order=Array.from(list.children,node=>node.dataset.block)
+  layout.deck=Array.from(list.children,node=>node.dataset.block)
   for(const [i,row] of Array.from(list.children).entries()){
    row.querySelector('.moveUp').disabled=i===0
-   row.querySelector('.moveDown').disabled=i===layout.order.length-1
+   row.querySelector('.moveDown').disabled=i===layout.deck.length-1
   }
   commit()
  }
+ function filterCards(){
+  const q=$('cardQuery').value.trim().toLocaleLowerCase(locale)
+  for(const row of list.children){
+   row.hidden=!tr(names[row.dataset.block]).toLocaleLowerCase(locale).includes(q)
+   row.classList.toggle('filtered31',!!q)
+  }
+ }
+ $('cardQuery').oninput=filterCards
  function controls(){
   list.replaceChildren()
-  layout.order.forEach((k,i)=>{
+  layout.deck.forEach((k,i)=>{
    const row=element('div','','layoutRow')
    row.dataset.block=k
+
    const handle=element('span','⠿','dragHome')
    handle.setAttribute('aria-hidden','true')
    const toggle=element('button',tr(names[k]),'showBlock')
+   toggle.id=k+'Switch'
    toggle.setAttribute('aria-pressed',String(!layout.off.includes(k)))
    toggle.onclick=()=>{
     if(layout.off.includes(k))layout.off=layout.off.filter(x=>x!==k)
@@ -972,7 +1000,7 @@ function setupDashboard(account){
    for(const up of [true,false]){
     const button=element('button',up?'↑':'↓',up?'moveUp':'moveDown')
     button.setAttribute('aria-label',tr(names[k])+(up?tr(' nach oben'):tr(' nach unten')))
-    button.disabled=up?i===0:i===layout.order.length-1
+    button.disabled=up?i===0:i===layout.deck.length-1
     button.onclick=()=>{
      const other=up?row.previousElementSibling:row.nextElementSibling
      if(!other)return
@@ -983,6 +1011,30 @@ function setupDashboard(account){
     }
     row.append(button)
    }
+   const style=element('button','⋯','style31')
+   style.setAttribute('aria-label',tr('Darstellung')+' · '+tr(names[k]))
+   style.setAttribute('aria-expanded','false')
+   const options=element('div','','cardOptions')
+   options.hidden=true
+   style.onclick=()=>{
+    options.hidden=!options.hidden
+    style.setAttribute('aria-expanded',String(!options.hidden))
+   }
+   if(['shopping','tasks','calendar'].includes(k)){
+    const size=element('button',tr(layout.brief.includes(k)?'Kompakt':'Ausführlich'))
+    size.onclick=()=>{
+     layout.brief=layout.brief.includes(k)?layout.brief.filter(id=>id!==k):[...layout.brief,k]
+     size.textContent=tr(layout.brief.includes(k)?'Kompakt':'Ausführlich')
+     commit()
+    }
+    options.append(size)
+   }
+   const color=document.createElement('select')
+   color.setAttribute('aria-label',tr('Kartenfarbe'))
+   for(const [id,title] of Object.entries({'':'Standard',mint:'Minze',lilac:'Lavendel',peach:'Aprikose'}))color.add(new Option(tr(title),id))
+   color.value=layout.colors[k]||''
+   color.onchange=()=>{layout.colors[k]=color.value;commit()}
+   options.append(color);row.append(style,options)
    handle.onpointerdown=e=>{
     if(!e.isPrimary||e.button!==0)return
     list.setPointerCapture(e.pointerId)
@@ -1010,17 +1062,47 @@ function setupDashboard(account){
    }
    list.append(row)
   })
+  filterCards()
  }
  for(const b of $('accents').children)b.onclick=()=>{layout.tone=b.dataset.tone;commit()}
  $('showGreeting').onchange=()=>{layout.greet=$('showGreeting').checked;commit()}
  $('homeSpace').onchange=()=>{layout.space=$('homeSpace').value;commit()}
  $('fullMode').onclick=()=>{layout.compact=false;commit()}
  $('compactMode').onclick=()=>{layout.compact=true;commit()}
- $('showWeek').onchange=()=>{layout.week=$('showWeek').checked;commit()}
- $('pairCards').onchange=()=>{layout.pair=$('pairCards').checked;commit()}
- $('layoutReset').onclick=()=>{layout=defaults();controls();commit()}
+ $('showWeek').onchange=()=>$('weekSwitch').click()
+ $('showDate').onchange=()=>{layout.date=$('showDate').checked;commit()}
+ $('showFamily').onchange=()=>{layout.icons=$('showFamily').checked;commit()}
+ function refreshPresets(index=0){
+  const select=$('savedLayouts')
+  select.replaceChildren(...presets.map((p,i)=>new Option(p.name,i)))
+  select.selectedIndex=index
+  $('presetActions').hidden=!presets.length
+ }
+ function storePresets(next,index){
+  try{
+   localStorage.setItem(storage+':presets',JSON.stringify(next))
+   presets=next;refreshPresets(index);$('layoutStatus').textContent=tr('Auf diesem Gerät gespeichert.')
+  }catch{$('layoutStatus').textContent=tr('Einstellung konnte nicht gespeichert werden.')}
+ }
+ $('saveLayout').onclick=()=>{
+  const name=$('layoutName').value.trim()
+  if(!name)return $('layoutName').focus()
+  const next=presets.filter(p=>p.name!==name)
+  if(next.length<presets.length&&!confirm(tr('Vorlage ersetzen?')))return
+  next.push({name,layout:structuredClone(snapshot())})
+  storePresets(next,next.length-1)
+  $('layoutName').value=''
+ }
+ $('useLayout').onclick=()=>{layout=restore(presets[$('savedLayouts').selectedIndex].layout);controls();commit()}
+ $('deleteLayout').onclick=()=>{
+  if(confirm(tr('Vorlage löschen?')))storePresets(presets.filter((_,i)=>i!==$('savedLayouts').selectedIndex),0)
+ }
+ refreshPresets()
+ $('layoutReset').onclick=()=>{layout=restore();controls();commit()}
+ $('layoutDone').onclick=()=>{$('profile').close();navigate('start')}
  $('editHome').onclick=()=>{
   $('settings').click()
+  $('cardQuery').value='';filterCards()
   $('layoutSettings').open=true
   $('layoutSettings').scrollIntoView({block:'start'})
  }
@@ -1164,8 +1246,8 @@ async function start(){
  openStart()
  openDocuments=setupDocuments({db:demo?null:db,uid:sessionId,writer,check})
  $('docsHome').onclick=openDocuments
- setupDashboard(sessionId)
  setupNav(sessionId)
+ setupDashboard(sessionId)
  if(writer&&!demo&&sessionId)setupBackups(sessionId)
  $('hello').textContent=tr('Hallo, ')+user.name+(demo?tr(' · Demo ohne Speicherung'):'')
  $('who').textContent=user.name+' · '+(writer?tr('Planen'):tr('Lesen'))
@@ -1503,7 +1585,7 @@ function initFinance(uid){
   button.disabled=true
   button.textContent=tr('PDF wird erstellt …')
   try{
-   const {financePDF}=await import('./pdf/export.js?v=300')
+   const {financePDF}=await import('./pdf/export.js?v=310')
    const blob=await financePDF({title,period,totals,sections,tr,euro,stamp:fmt(new Date(),{dateStyle:'long'})})
    if(view!=='money'||document.querySelector('dialog[open]')||lang!==locale)return
    pdfFile=new File([blob],filename,{type:'application/pdf'})
@@ -3062,52 +3144,95 @@ function setupNav(uid){
  const key='familio-nav-v1:'+url+':'+uid
  const defaults=['goCal','goTasks','goShop']
  const ids=[...defaults,'goFood','goRecipes',...(writer?['goMoney']:[])]
- let active=defaults.slice()
- try{
-  const saved=JSON.parse(localStorage.getItem(key))
-  if(Array.isArray(saved))active=[...new Set([...saved.filter(x=>ids.includes(x)),...defaults])].slice(0,3)
- }catch{}
+ const more=$('moreMenu'),menu=$('moreGrid'),query=$('menuQuery')
+ const extras={}
+ function destination(id,icon,label,short,action){
+  const b=element('button','')
+  b.id=id;b.hidden=true;b.onclick=action
+  b.append($(icon).querySelector('svg').cloneNode(true))
+  $('goMore').before(b)
+  extras[id]={label,short}
+  ids.push(id)
+ }
+ destination('goBaby','babyIcon','Babyplaner','Baby',()=>baby.open())
+ destination('goWeek','goCal','Wochenübersicht','Woche',()=>planning.week())
+ destination('goVacation','weatherIcon','Urlaubsplaner','Urlaub',()=>planning.vacation())
+ destination('goRegion','weatherIcon','Wetter & Ferien','Wetter',()=>household.region.open())
+ destination('goWaste','binIcon','Müllabfuhr','Müll',()=>household.open('waste'))
+ destination('goEnergy','meterIcon','Energie & Wasser','Energie',()=>household.open('meter'))
+ destination('goWish','wishIcon','Wunschlisten','Wünsche',()=>household.open('wish'))
+ destination('goSearch','search20Icon','Globale Suche','Suche',()=>household.search())
+ destination('goDocs','docIcon','Dokumente','Dateien',()=>openDocuments())
+ destination('goBoard','boardShortcut','Familienpinnwand','Pinnwand',()=>$('boardShortcut').click())
+ destination('goBirth','birthdayShortcut','Geburtstage','Geburtstage',()=>$('birthdayShortcut').click())
+ destination('goAlerts','alertShortcut','Benachrichtigungen','Hinweise',()=>$('alertShortcut').click())
+ if(writer){
+  destination('goContracts','contractIcon','Verträge','Verträge',openContracts)
+  destination('goReview','reviewIcon','Monatsrückblick','Monat',()=>openReview?.())
+ }
+ const label=id=>extras[id]?tr(extras[id].label):$(id).textContent.trim()
+ function read(suffix,fallback){
+  try{
+   const v=JSON.parse(localStorage.getItem(key+suffix))
+   if(Array.isArray(v))return [...new Set(v.filter(x=>ids.includes(x)))]
+  }catch{}
+  return fallback
+ }
+ let active=[...new Set([...read('',[]),...defaults])].slice(0,3)
+ let order=[...new Set([...read(':order',[]),...ids])]
+ let pinned=read(':pins',[])
  $('goFood').onclick=()=>$('foodLink').click()
  $('goRecipes').onclick=()=>{$('foodLink').click();$('recipeTab').click()}
  $('goMoney').onclick=()=>$('moneyLink').click()
- $('goMore').onclick=()=>$('moreMenu').showModal()
+ $('goMore').onclick=()=>{
+  query.value='';drawMenu();more.showModal();more.scrollTop=0;menu.scrollTop=0
+ }
  $('newDish').onclick=()=>{$('newMenu').close();$('goRecipes').click();$('addRecipe').click()}
- onLanguageChange(renderNav)
- function renderNav(){
-  for(const id of [...ids,'goMoney'])$(id).hidden=!active.includes(id)
-  $('goMore').before(...active.map($))
-  markNav()
-  const menu=$('moreGrid')
+ function settings(id){
+  $('settings').click()
+  $(id).open=true
+  $(id).scrollIntoView({block:'start'})
+ }
+ function drawMenu(){
   menu.replaceChildren()
-  function tile(id,label,action){
+  const term=query.value.trim().toLocaleLowerCase(locale)
+  const matches=text=>text.toLocaleLowerCase(locale).includes(term)
+  function tile(id,text,action){
+   if(!matches(text))return
    const b=element('button','')
-   b.append($(id).querySelector('svg').cloneNode(true),label)
-   b.onclick=()=>{$('moreMenu').close();action()}
+   b.append($(id).querySelector('svg').cloneNode(true),text)
+   b.onclick=()=>{more.close();action()}
    menu.append(b)
   }
-  for(const id of ids)if(!active.includes(id))tile(id,$(id).textContent,()=>$(id).click())
-  if(writer)tile('contractIcon',tr('Verträge'),openContracts)
-  tile('babyIcon',tr('Babyplaner'),()=>baby.open())
-  tile('weatherIcon',tr('Urlaubsplaner'),()=>planning.vacation())
-  tile('goCal',tr('Wochenübersicht'),()=>planning.week())
-  tile('weatherIcon',tr('Wetter & Ferien'),()=>household.region.open())
-  tile('binIcon',tr('Müllabfuhr'),()=>household.open('waste'))
-  tile('meterIcon',tr('Energie & Wasser'),()=>household.open('meter'))
-  tile('wishIcon',tr('Wunschlisten'),()=>household.open('wish'))
-  tile('search20Icon',tr('Globale Suche'),()=>household.search())
-  if(writer)tile('reviewIcon',tr('Monatsrückblick'),()=>openReview?.())
-  tile('docIcon',tr('Dokumente'),openDocuments)
+  for(const fav of [true,false]){
+   const group=order.filter(id=>pinned.includes(id)===fav&&(!active.includes(id)||term||fav)&&matches(label(id)))
+   if(!group.length)continue
+   if(!term&&pinned.length)menu.append(element('h3',tr(fav?'Favoriten':'Weitere Bereiche')))
+   for(const id of group)tile(id,label(id),()=>$(id).click())
+  }
   tile('settings',tr('Einstellungen'),()=>$('settings').click())
-  tile('navIcon',tr('Leiste ändern'),()=>{
-   $('settings').click()
-   $('navPrefs').open=true
-   $('profile').scrollTop=0
-  })
+  if(term)tile('navIcon',tr('Menü anpassen'),()=>settings('navPrefs'))
+  tile('navIcon',tr('Startseite anpassen'),()=>settings('layoutSettings'))
+  if(!menu.children.length)menu.append(element('p',tr('Keine passenden Einträge.')))
+ }
+ query.oninput=()=>{drawMenu();menu.scrollTop=0}
+ $('manageMenu').append($('navIcon').querySelector('svg').cloneNode(true))
+ $('manageMenu').onclick=()=>{more.close();settings('navPrefs')}
+ onLanguageChange(renderNav)
+ function renderNav(){
+  for(const [id,item] of Object.entries(extras)){
+   const b=$(id)
+   b.replaceChildren(b.firstElementChild,tr(item.short))
+   b.setAttribute('aria-label',tr(item.label))
+  }
+  for(const id of [...ids,'goMoney'])$(id).hidden=!active.includes(id)
+  $('goMore').before(...active.map($))
+  markNav();drawMenu()
   const slots=$('navSlots')
   slots.replaceChildren()
   active.forEach((value,i)=>{
-   const label=element('label',tr('Platz ')+(i+1)),select=document.createElement('select')
-   for(const id of ids)select.add(new Option($(id).textContent,id))
+   const wrap=element('label',tr('Platz ')+(i+1)),select=document.createElement('select')
+   for(const id of ids)select.add(new Option(label(id),id))
    select.value=value
    select.onchange=()=>{
     const j=active.indexOf(select.value)
@@ -3116,14 +3241,39 @@ function setupNav(uid){
     saveNav()
     slots.querySelectorAll('select')[i].focus()
    }
-   label.append(select);slots.append(label)
+   wrap.append(select);slots.append(wrap)
+  })
+  const prefs=$('menuOrder')
+  prefs.replaceChildren()
+  order.forEach((id,i)=>{
+   const row=element('div','','layoutRow')
+   const toggle=element('button',label(id),'showBlock')
+   toggle.setAttribute('aria-pressed',String(pinned.includes(id)))
+   toggle.onclick=()=>{
+    pinned=pinned.includes(id)?pinned.filter(x=>x!==id):[...pinned,id]
+    saveNav();prefs.children[i].firstChild.focus({preventScroll:true})
+   }
+   row.append(toggle)
+   for(const step of [-1,1]){
+    const b=element('button',step<0?'↑':'↓')
+    b.disabled=!order[i+step]
+    b.setAttribute('aria-label',label(id)+tr(step<0?' nach oben':' nach unten'))
+    b.onclick=()=>{
+     order.splice(i,1);order.splice(i+step,0,id)
+     saveNav();prefs.children[i+step].firstChild.focus()
+    }
+    row.append(b)
+   }
+   prefs.append(row)
   })
  }
  function saveNav(){
   renderNav()
-  try{localStorage.setItem(key,JSON.stringify(active));$('navMsg').textContent=tr('Auf diesem Gerät gespeichert.')}
-  catch{$('navMsg').textContent=tr('Nur für diese Sitzung geändert.')}
+  try{
+   for(const [suffix,items] of [['',active],[':order',order],[':pins',pinned]])localStorage.setItem(key+suffix,JSON.stringify(items))
+   $('navMsg').textContent=tr('Auf diesem Gerät gespeichert.')
+  }catch{$('navMsg').textContent=tr('Nur für diese Sitzung geändert.')}
  }
- $('navDefault').onclick=()=>{active=defaults.slice();saveNav()}
+ $('navDefault').onclick=()=>{active=defaults.slice();order=ids.slice();pinned=[];saveNav()}
  renderNav()
 }
