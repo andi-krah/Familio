@@ -1235,5 +1235,12 @@ globalThis.familio_de = {
   "Startseite anzeigen": "Startseite anzeigen",
   "Entfernen": "Entfernen",
   "Entfernt": "Entfernt",
-  "Hinzugefügt": "Hinzugefügt"
+  "Hinzugefügt": "Hinzugefügt",
+  "Familio · Version 3.2.1": "Familio · Version 3.2.1",
+  "Eigener Meilenstein": "Eigener Meilenstein",
+  "z. B. Zum ersten Mal im Schwimmbad": "z. B. Zum ersten Mal im Schwimmbad",
+  "Lebensmonat.one": "Monat",
+  "Lebensmonat.few": "Monate",
+  "Lebensmonat.many": "Monate",
+  "Lebensmonat.other": "Monate"
 }

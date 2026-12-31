@@ -1,6 +1,6 @@
-import {tr,onLanguageChange,locale} from './i18n.js?v=320'
-import {age,dateOf,instant,local,month,schedule,shift,sleepStats} from './baby-time.js?v=320'
-import {curves} from './baby-who.js?v=320'
+import {tr,onLanguageChange,locale} from './i18n.js?v=321'
+import {monthlyMoments,age,dateOf,instant,local,month,schedule,shift,sleepStats} from './baby-time.js?v=321'
+import {curves} from './baby-who.js?v=321'
 const $=id=>document.getElementById(id)
 const labels={sleep:'Schlaf',food:'Beikost',growth:'Wachstum',health:'Krankheit & Fieber',medicine:'Medikament',check:'Vorsorge',vaccine:'Impfungen',moment:'Meilenstein',album:'Babyalbum'}
 const milestones=['Erstes Lächeln','Erstes Drehen','Erster Zahn','Erstes Wort','Erste Schritte']
@@ -143,13 +143,20 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
     inputs[k]=input(metrics[k],'number');inputs[k].step='any';inputs[k].min='0.001'
    }
   }else{
-   if(kind==='moment')choice=input('Meilenstein','','',false,[['','—'],...milestones.map((m,i)=>[String(i),tr(m)])])
    if(kind==='check')choice=input('Vorsorge','',plan?.key||'U1',true,plans.filter(p=>!p.vaccine).map(p=>[p.key,p.key]))
    if(kind==='medicine'){
     form.append(el('p',tr('Nur bereits gegebene Mittel dokumentieren. Vor jeder Gabe beide Protokolle abgleichen.')))
     vitamin=input('Vitamin D','checkbox')
    }
-   if(kind!=='check')inputs.title=input(kind==='food'?'Lebensmittel':kind==='health'?'Symptome':kind==='vaccine'?'Erhaltener Impfstoff':'Bezeichnung','text','',!['moment','health'].includes(kind))
+   if(kind!=='check')inputs.title=input(kind==='food'?'Lebensmittel':kind==='health'?'Symptome':kind==='vaccine'?'Erhaltener Impfstoff':kind==='moment'?'Eigener Meilenstein':'Bezeichnung','text','',kind!=='health')
+   if(kind==='moment'){
+    const suggestions=el('datalist')
+    suggestions.id='momentIdeas'
+    for(const text of milestones)suggestions.append(new Option(tr(text),tr(text)))
+    inputs.title.setAttribute('list',suggestions.id)
+    inputs.title.placeholder=tr('z. B. Zum ersten Mal im Schwimmbad')
+    form.append(suggestions)
+   }
    if(kind==='medicine'){
     vitamin.onchange=()=>{inputs.title.value=vitamin.checked?tr('Vitamin D'):''}
     inputs.dose=input(fields.dose,'text','',true)
@@ -175,7 +182,6 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
    if(kind==='growth'&&!Object.keys(metrics).some(k=>payload[k]))return alert(tr('Messwert fehlt.'))
    if(kind==='check'&&rows.some(r=>r.payload.plan===choice.value))return alert(tr('Eintrag bereits vorhanden. Bitte die Übersicht prüfen.'))
    if(kind==='check')payload.title=payload.plan=choice.value
-   if(kind==='moment'&&choice.value!=='')payload.milestone=Number(choice.value)
    if(kind==='moment'&&!payload.title&&payload.milestone==null||kind==='health'&&!payload.title&&!payload.temp&&!payload.visit)return alert(tr('Bitte einen Eintrag ergänzen.'))
    if(star?.checked)payload.star=true
    if(next?.value)payload.next=next.value
@@ -209,7 +215,14 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
    })
   })
  }
+ function timeline(){
+  return [...rows,...monthlyMoments(profile.born,today())].sort((a,b)=>Date.parse(b.started)-Date.parse(a.started))
+ }
  function summary(r){
+  if(r.months){
+   const unit=tr('Lebensmonat.'+new Intl.PluralRules(locale).select(r.months))
+   return fmt(dateOf(r.started))+' · '+num(r.months)+' '+unit
+  }
   const p=r.payload
   const parts=[tr(labels[r.kind]),stamp(r.started)]
   if(r.ended)parts.push(stamp(r.ended),duration(Date.parse(r.ended)-Date.parse(r.started)))
@@ -220,10 +233,16 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
   return parts.join(' · ')
  }
  async function picture(r){
+  if(r.months)return null
   return demo?r.photo:check(await log().select('photo').eq('id',r.id).single()).photo
  }
  function card(r){
   const item=el('article','','panel')
+  if(r.months){
+   item.classList.add('monthMoment')
+   item.append(icon('moment'),el('strong',summary(r)))
+   return item
+  }
   item.append(el('strong',summary(r)),el('p',r.author===uid?tr('Ich'):tr('Zweites Elternkonto')))
   if(['moment','album','vaccine'].includes(r.kind)){
    const img=el('img');img.loading='lazy';img.alt=tr(labels[r.kind])
@@ -248,9 +267,9 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
   const b=button(album?tr('Erinnerungsbuch als PDF'):tr('Arztbericht als PDF'),async()=>{
    b.disabled=true
    try{
-    const {babyPDF}=await import('./pdf/export.js?v=320')
+    const {babyPDF}=await import('./pdf/export.js?v=321')
     const lines=[{text:profile.name+' · '+fmt(profile.born)}]
-    for(const r of rows.slice().reverse().filter(r=>(album?['album','moment']:['health','medicine','vaccine','check','growth']).includes(r.kind))){
+    for(const r of (album?timeline():rows.slice()).reverse().filter(r=>(album?['album','moment']:['health','medicine','vaccine','check','growth']).includes(r.kind))){
      if(!b.isConnected)return
      lines.push({text:summary(r),image:album?await picture(r):null})
     }
@@ -364,9 +383,12 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
   if(!dlg.open){day=today();dlg.showModal()}
   draw();dlg.scrollTop=0
  }
+ let renderedDay
  function draw(){
+  renderedDay=today()
   cleanup();body.replaceChildren()
   $('babyTitle').textContent=profile?.name||tr('Babyplaner')
+  for(const name of document.querySelectorAll('.babyName'))name.textContent=$('babyTitle').textContent
   $('babyBack').hidden=!profile||view==='main'
   $('babyPlus').hidden=!profile
   if(failed){body.append(el('p',tr('Daten nicht verfügbar. Bitte erneut versuchen.')),button(tr('Aktualisieren'),()=>sync(true)));return}
@@ -397,7 +419,7 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
   }else{
    body.append(el('h3',tr(labels[view])),button('＋ '+tr(labels[view]),()=>entry(view),'primary'))
   }
-  const list=rows.filter(r=>view==='main'?dateOf(r.started)===day:r.kind===view||view==='album'&&r.kind==='moment')
+  const list=timeline().filter(r=>view==='main'?dateOf(r.started)===day:r.kind===view||view==='album'&&r.kind==='moment')
   if(view==='sleep'){sleep();report()}
   if(view==='medicine')body.append(el('p',tr('Bei unklarer oder möglicher Doppelgabe sofort ärztlichen Rat einholen. Die App prüft keine Dosierung.')))
   if(view==='growth')growth(list)
@@ -439,6 +461,6 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
   setInterval(()=>{if(!document.hidden)sync()},15000)
   sync(true)
  }
- setInterval(()=>{if(profile&&!document.hidden){updateHome();if(dlg.open&&view==='main'&&!editor.open)draw()}},60000)
+ setInterval(()=>{if(profile&&!document.hidden){updateHome();if(dlg.open&&(view==='main'||today()!==renderedDay)&&!editor.open)draw()}},60000)
  return {open:()=>open(),badges}
 }
