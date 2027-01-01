@@ -34,7 +34,9 @@ with sync_playwright() as pw:
         p.fill('#babyForm input[type=text]','Test')
         p.fill('#babyForm input[type=date]','2026-01-01')
         p.select_option('#babyForm select','boys')
+        p.set_input_files('#babyForm input[type=file]','familio-180.png')
         p.click('#babyForm button')
+        p.wait_for_selector('#babyHome .babyPortrait',state='attached')
         p.click('.babyTimer button')
         p.wait_for_selector('#babyBody .babyClock')
         p.clock.set_fixed_time('2026-05-10T11:00:00Z')
@@ -83,6 +85,16 @@ with sync_playwright() as pw:
                 p.locator('#babyForm input[type=text]').last.fill('Note')
                 submit()
                 p.wait_for_selector(past+' img')
+                p.locator(past).nth(1).click()
+                p.set_input_files('#babyForm input[type=file]','familio-180.png')
+                submit()
+                p.set_input_files(past+' + .albumActions input',['familio-180.png','familio-192.png'])
+                p.wait_for_selector(past+' + .albumActions button:has-text("3")')
+                p.click(past+' + .albumActions button')
+                p.click('.babyGallery .albumActions button:last-child')
+                assert p.inner_text('.babyGallery span')=='2 / 3'
+                p.click('.babyGallery section > button')
+                p.wait_for_selector(past+' + .albumActions button:has-text("2")')
                 p.click('.futureMonths summary')
                 p.click(upcoming)
                 p.locator('#babyForm input[type=text]').first.fill('Future')
@@ -93,11 +105,33 @@ with sync_playwright() as pw:
             if n==8:
                 assert 'Memory' in p.inner_text('#babyBody') and 'Note' in p.inner_text('#babyBody')
                 assert 'Future' not in p.inner_text('#babyBody')
-            if n==2:assert p.locator('#babyBody canvas').count()==3
+                p.click('.galleryOpen')
+                assert p.inner_text('.babyGallery span')=='1 / 5'
+                p.keyboard.press('ArrowRight')
+                assert p.inner_text('.babyGallery span')=='2 / 5'
+                p.click('.babyGallery .close')
+                p.click('.compareOpen')
+                p.wait_for_function("document.querySelectorAll('.photoPair img[src]').length===2")
+                assert p.eval_on_selector('.babyGallery','d=>d.scrollWidth<=d.clientWidth')
+                assert p.locator('.photoPair select').first.input_value()!=p.locator('.photoPair select').last.input_value()
+                p.locator('.photoPair select').last.select_option(index=0)
+                assert p.locator('.photoPair span').last.inner_text()=='1 / 4'
+                p.locator('.photoPair section').last.locator('button').nth(1).click()
+                assert p.locator('.photoPair span').last.inner_text()=='2 / 4'
+                assert p.locator('.photoPair span').first.inner_text()=='1 / 4'
+                p.click('.babyGallery .close')
+            if n==2:
+                assert p.locator('#babyBody canvas').count()==3
+                p.locator('#babyBody canvas').first.click()
+                assert '6,8' in p.inner_text('.growthValues')
             if n in [3,8]:
                 p.locator('#babyBody button').filter(has_text='PDF').click()
                 with p.expect_download() as downloaded:p.click('#babyBody a[download]')
                 assert downloaded.value.path().read_bytes().startswith(b'%PDF')
+                if n==8 and shutil.which('pdftotext'):
+                    import subprocess
+                    text=subprocess.check_output(['pdftotext',str(downloaded.value.path()),'-'],text=True)
+                    assert 'Memory' in text and 'Note' in text and 'Future' not in text and 'Test6' not in text
             p.click('#babyBack')
         p.clock.set_fixed_time('2026-06-01T10:00:00Z')
         tab(8)

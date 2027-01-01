@@ -54,7 +54,7 @@ with sync_playwright() as pw:
             page.click('#profile .close')
             assert 'Anna' not in page.text_content('#alertList')
             assert page.evaluate("""async()=>{
-              const f=await import('./family.js?v=322')
+              const f=await import('./family.js?v=330')
               return f.nextBirthday('2000-02-29','2027-01-01')==='2027-02-28'&&f.nextBirthday('2000-02-29','2027-03-01')==='2028-02-29'
             }""")
             assert 'Anna' not in page.inner_text('#familyToday')
@@ -154,7 +154,7 @@ with sync_playwright() as pw:
             page.click('#alertList button')
             page.wait_for_selector('#contractList')
             page.click('#report > summary')
-            assert '210,00' in page.inner_text('#reportTotals')
+            page.wait_for_function("document.querySelector('#reportTotals').innerText.includes('210,00')")
         assert not errors, errors
         print(lang, 'OK')
         page.close()
@@ -162,7 +162,7 @@ with sync_playwright() as pw:
     page.route('https://**', lambda route: route.abort())
     page.goto(url)
     assert page.evaluate("""async()=>{
-      const {setupLanguage,tr,countLabel}=await import('./i18n.js?v=322')
+      const {setupLanguage,tr,countLabel}=await import('./i18n.js?v=330')
       const data={a:'uk'}
       const db={from:()=>({
         select:()=>({eq:(_,id)=>({maybeSingle:async()=>({data:data[id]?{language:data[id]}:null})})}),
@@ -180,7 +180,7 @@ with sync_playwright() as pw:
       return data.b==='uk'&&data.a==='uk'&&tr('Ausgabe')==='Ausgabe'
     }""")
     page.evaluate("""async()=>{
-      const store=await import('./offline-store.js?v=322')
+      const store=await import('./offline-store.js?v=330')
       const a=store.activate('a',true)
       await store.sync(a,[{id:'1',produkt:'Schule'}])
       const b=store.activate('b',false)
@@ -197,9 +197,9 @@ with sync_playwright() as pw:
     assert page.locator('h1').inner_text() == 'Покупки (без мережі)'
     assert page.locator('#list').inner_text() == 'Schule'
     page.check('#list input')
-    assert page.evaluate("""async()=>{const s=await import('./offline-store.js?v=322');return s.snapshot(s.current()).ticks}""") == ['1']
+    assert page.evaluate("""async()=>{const s=await import('./offline-store.js?v=330');return s.snapshot(s.current()).ticks}""") == ['1']
     assert page.evaluate("""async()=>{
-      const s=await import('./offline-store.js?v=322')
+      const s=await import('./offline-store.js?v=330')
       const owner=s.current(), list=[{id:'1',produkt:'Schule'}]
       try{await s.sync(owner,list,async()=>{throw Error('offline')})}catch{}
       if(!s.snapshot(owner).ticks.includes('1'))return false

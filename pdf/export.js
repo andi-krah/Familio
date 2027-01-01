@@ -124,3 +124,44 @@ export async function babyPDF(title,lines){
  }
  return doc.output('blob')
 }
+
+export async function photoBook(title,lines,avatar){
+ const [,font]=await resources()
+ const doc=new globalThis.jspdf.jsPDF({unit:'pt',format:'a4',compress:true,putOnlyUsedFonts:true})
+ doc.addFileToVFS('DejaVuSans.ttf',font)
+ doc.addFont('DejaVuSans.ttf','Familio','normal')
+ doc.setFont('Familio')
+ function image(src,y,h){
+  const {width,height}=doc.getImageProperties(src)
+  const scale=Math.min(495/width,h/height)
+  doc.addImage(src,'JPEG',(595-width*scale)/2,y+(h-height*scale)/2,width*scale,height*scale)
+ }
+ doc.setFillColor('#EFECFF').rect(0,0,596,843,'F')
+ doc.setTextColor('#534397').setFontSize(28).text(title,298,140,{align:'center'})
+ const cover=avatar||lines.find(l=>l.image)?.image
+ if(cover)image(cover,182,350)
+ doc.setFontSize(19).text(doc.splitTextToSize(lines[0].text,490),298,601,{align:'center'})
+ doc.setFontSize(13).text('Familio',298,785,{align:'center'})
+ let current,y
+ function page(chapter){
+  current=chapter
+  doc.addPage()
+  doc.setFillColor('#DAF7EC').roundedRect(32,32,531,56,16,16,'F')
+  doc.setTextColor('#28584F').setFontSize(20).text(chapter,298,68,{align:'center'})
+  doc.setFontSize(12).setTextColor('#292840')
+  y=110
+ }
+ for(const row of lines.slice(1)){
+  doc.setFontSize(12)
+  const text=row.text?doc.splitTextToSize(row.text,490):[]
+  const h=(row.image?280:0)+text.length*17+34
+  if(current!==row.chapter||y+h>810)page(row.chapter)
+  if(row.image){image(row.image,y,262);y+=280}
+  for(const line of text){
+   if(y>780)page(row.chapter)
+   doc.text(line,298,y+13,{align:'center'});y+=17
+  }
+  y+=34
+ }
+ return doc.output('blob')
+}

@@ -1248,5 +1248,14 @@ globalThis.familio_uk = {
   "Weitere 12 Monate": "Ще 12 місяців",
   "Monat wurde geändert. Bitte erneut öffnen und prüfen.": "Запис за місяць змінено. Відкрийте знову й перевірте.",
   "Monatsfotos nicht verfügbar. Verbindung und SQL-Update 3.2.2 prüfen.": "Фото за місяцями недоступні. Перевірте з’єднання та оновлення SQL 3.2.2.",
-  "Familio · Version 3.2.2": "Familio · Версія 3.2.2"
+  "Familio · Version 3.3": "Familio · Версія 3.3",
+  "Profilbild": "Фото профілю",
+  "Profilbild entfernen": "Видалити фото профілю",
+  "Fotogalerie": "Фотогалерея",
+  "Fotos": "Фото",
+  "Vorheriges Foto": "Попереднє фото",
+  "Nächstes Foto": "Наступне фото",
+  "Noch keine Fotos.": "Фото ще немає.",
+  "Bitte bis zu fünf Fotos auf einmal auswählen.": "Виберіть до п’яти фото за раз.",
+  "Fotos nicht verfügbar. Verbindung und SQL-Update 3.3 prüfen.": "Фото недоступні. Перевірте з’єднання та оновлення SQL 3.3."
 }

@@ -1,6 +1,6 @@
-import {tr,onLanguageChange,locale} from './i18n.js?v=322'
-import {monthlyMoments,age,dateOf,instant,local,month,schedule,shift,sleepStats} from './baby-time.js?v=322'
-import {curves} from './baby-who.js?v=322'
+import {tr,onLanguageChange,locale} from './i18n.js?v=330'
+import {monthlyMoments,age,dateOf,instant,local,month,schedule,shift,sleepStats} from './baby-time.js?v=330'
+import {curves} from './baby-who.js?v=330'
 const $=id=>document.getElementById(id)
 const labels={sleep:'Schlaf',food:'Beikost',growth:'Wachstum',health:'Krankheit & Fieber',medicine:'Medikament',check:'Vorsorge',vaccine:'Impfungen',moment:'Meilenstein',album:'Babyalbum'}
 const milestones=['Erstes Lächeln','Erstes Drehen','Erster Zahn','Erstes Wort','Erste Schritte']
@@ -31,6 +31,8 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
  const table=()=>db.from('familio_baby'),log=()=>db.from('familio_baby_log')
  const monthTable=()=>db.from('familio_baby_months')
  let memories=new Map(),futureOpen=false,futureCount=12,monthError=false
+ const photoTable=()=>db.from('familio_baby_photos')
+ let photos=[],photoError=false,viewer
  const active=()=>rows.find(r=>r.kind==='sleep'&&!r.ended)
  const closed=p=>rows.some(r=>r.payload.plan===p.key)
  const due=d=>plans.filter(p=>p.from===d&&!closed(p)).map(p=>planName(p))
@@ -39,12 +41,16 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
   if(demo){refresh();return}
   const n=++seq
   try{
+   // Bei unverändertem Profil das Bild nicht alle 15 Sekunden erneut übertragen.
+   if(!force&&!failed&&!monthError&&!photoError&&profile){
+    const current=check(await table().select('revision').maybeSingle())
+    if(n!==seq||profile?.revision===current?.revision)return
+   }
    const p=check(await table().select('*').maybeSingle())
    if(n!==seq)return
-   if(!force&&!failed&&!monthError&&profile?.revision===p?.revision)return
    const data=[]
    if(p)for(let i=0;;i+=400){
-    const part=check(await log().select('id,baby,kind,author,started,ended,payload').eq('baby',p.id).order('started',{ascending:false}).order('id').range(i,i+399))
+    const part=check(await log().select('id,baby,kind,author,started,ended,payload'+('avatar' in p?',has_photo':'')).eq('baby',p.id).order('started',{ascending:false}).order('id').range(i,i+399))
     if(n!==seq)return
     data.push(...part);if(part.length<400)break
    }
@@ -58,10 +64,21 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
     }
    }catch{unavailable=true;loaded.clear()}
    if(n!==seq)return
+   const extras=[]
+   let missing=!!p&&!('avatar' in p)
+   if(p&&!missing)try{
+    for(let i=0;;i+=250){
+     const page=check(await photoTable().select('id,months,log_id').eq('baby',p.id).order('created').order('id').range(i,i+249))
+     extras.push(...page)
+     if(page.length<250)break
+    }
+   }catch{missing=true;extras.length=0}
+   if(n!==seq)return
+   photos=extras;photoError=missing
    memories=loaded;monthError=unavailable
    if(profile&&profile.id!==p?.id)editor.close()
    profile=p;rows=data;failed=false
-  }catch{if(n!==seq)return;failed=true;memories.clear();profile=null;rows=[];editor.close()}
+  }catch{if(n!==seq)return;failed=true;photos=[];memories.clear();profile=null;rows=[];editor.close()}
   refresh()
  }
  function refresh(){
@@ -124,6 +141,9 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
   const name=input('Name','text',p?.name||'',true);name.maxLength=60
   const born=input('Geburtsdatum','date',p?.born||'',true);born.max=today();born.min='2000-01-01'
   const curve=input('WHO-Referenz','',p?.curve||'none',true,[['none','—'],['boys',tr('Jungen')],['girls',tr('Mädchen')]])
+  const avatar=input('Profilbild','file')
+  avatar.accept='image/*'
+  const clear=p?.avatar?input('Profilbild entfernen','checkbox'):null
   let partner,reminder
   if(p){
    form.append(el('p',tr('Das zweite Elternkonto darf alle Babydaten lesen, ergänzen und löschen.')))
@@ -139,6 +159,8 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
     if(values.partner&&values.partner!==p.partner&&!confirm(tr('Alle Babydaten freigeben? ')+partner.selectedOptions[0].textContent))return
    }
    save(async()=>{
+    if(avatar.files[0])values.avatar=await encodePhoto(avatar.files[0],200)
+    else if(clear?.checked)values.avatar=null
     if(demo)profile={...p,...values,id:'demo',owner_id:uid}
     else check(await (p?table().update(values).eq('id',p.id).eq('revision',p.revision):table().insert(values)).select('id').single())
    })
@@ -218,10 +240,10 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
    })
   })
  }
- async function encodePhoto(file){
+ async function encodePhoto(file,size=1280){
   let photo
   const img=await createImageBitmap(file)
-  const canvas=el('canvas'),s=Math.min(1,1280/Math.max(img.width,img.height))
+  const canvas=el('canvas'),s=Math.min(1,size/Math.max(img.width,img.height))
   canvas.width=Math.max(1,Math.round(img.width*s));canvas.height=Math.max(1,Math.round(img.height*s))
   canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);img.close()
   for(const q of [.8,.6,.4]){
@@ -319,6 +341,84 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
   }
   return demo?r.photo:check(await log().select('photo').eq('id',r.id).single()).photo
  }
+ function frames(r){
+  if(!['album','moment'].includes(r.kind))return []
+  const primary=r.months?r.memory?.has_photo:r.has_photo||r.photo
+  const extra=photos.filter(x=>r.months?x.months===r.months:x.log_id===r.id)
+  return [...(primary?[{r}]:[]),...extra.map(file=>({r,file}))]
+ }
+ async function readFrame({r,file}){
+  if(!file)return picture(r)
+  return demo?file.photo:check(await photoTable().select('photo').eq('id',file.id).single()).photo
+ }
+ function gallery(images,compare=false){
+  const modal=viewer=el('dialog','','babyGallery')
+  const heading=el('div','','row')
+  heading.append(el('h2',tr(compare?'Monatsvergleich':'Fotogalerie')),button(tr('Schließen'),()=>modal.close(),'close'))
+  modal.append(heading)
+  document.body.append(modal)
+  modal.onclose=()=>{modal.remove();if(viewer===modal)viewer=null}
+  modal.showModal()
+  if(!images.length){modal.append(el('p',tr('Noch keine Fotos.')));return}
+  const grid=el('div','',compare?'photoPair':'photoSingle')
+  modal.append(grid)
+  const key=f=>dateOf(f.r.started).slice(0,7)
+  const months=[...new Set(images.map(key))]
+  function pane(index,side){
+   const box=el('section'),photo=el('img'),caption=el('p'),controls=el('div','','albumActions')
+   const choose=el('select')
+   if(compare){
+    choose.setAttribute('aria-label',tr('Monat')+' '+side)
+    for(const m of months)choose.add(new Option(new Date(m+'-01T12:00Z').toLocaleDateString(locale,{month:'short',year:'numeric',timeZone:'UTC'}),m))
+    choose.value=key(images[index])
+    box.append(choose)
+   }
+   const count=el('span'),remove=button(tr('Foto entfernen'),()=>{
+    const file=images[index].file
+    if(!file||!confirm(tr('Foto entfernen')+'?'))return
+    modal.close()
+    save(async()=>{
+     if(demo)photos=photos.filter(x=>x.id!==file.id)
+     else check(await photoTable().delete().eq('id',file.id).select('id').single())
+    })
+   })
+   const group=()=>compare?images.filter(f=>key(f)===choose.value):images
+   function step(delta){
+    const list=group()
+    show(images.indexOf(list[(list.indexOf(images[index])+delta+list.length)%list.length]))
+   }
+   const prev=button('‹',()=>step(-1)),next=button('›',()=>step(1))
+   prev.setAttribute('aria-label',tr('Vorheriges Foto'));next.setAttribute('aria-label',tr('Nächstes Foto'))
+   controls.append(prev,count,next)
+   box.append(photo,controls,caption,remove);grid.append(box)
+   choose.onchange=()=>show(images.indexOf(group()[0]))
+   let start,request=0
+   photo.ontouchstart=e=>{start=e.touches[0].clientX}
+   photo.ontouchend=e=>{
+    const distance=e.changedTouches[0].clientX-start
+    if(Math.abs(distance)>45)step(distance<0?1:-1)
+   }
+   if(!compare)modal.onkeydown=e=>{
+    if(['ArrowLeft','ArrowRight'].includes(e.key))step(e.key==='ArrowLeft'?-1:1)
+   }
+   async function show(i){
+    index=i
+    const current=++request,frame=images[index],list=group()
+    count.textContent=(list.indexOf(frame)+1)+' / '+list.length
+    prev.disabled=next.disabled=list.length<2
+    caption.textContent=summary(frame.r)
+    remove.hidden=compare||!frame.file
+    photo.removeAttribute('src');photo.alt=tr('Foto')
+    try{
+     const src=await readFrame(frame)
+     if(current===request&&modal.open)photo.src=src
+    }catch{if(current===request)photo.alt=tr('Daten nicht verfügbar. Bitte erneut versuchen.')}
+   }
+   show(index)
+  }
+  pane(0,1)
+  if(compare)pane(months.length>1?images.findIndex(f=>key(f)===months[1]):Math.min(1,images.length-1),2)
+ }
  function card(r){
   const item=r.months?button('',()=>editMonth(r),'panel'):el('article','','panel')
   if(r.months){
@@ -326,24 +426,47 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
    item.disabled=monthError
    item.append(icon('moment'),el('strong',monthLabel(r)),el('span','✎'))
    for(const text of [r.memory?.title,r.memory?.note])if(text)item.append(el('span',text,'monthText'))
-   if(!r.memory?.has_photo)return item
   }else item.append(el('strong',summary(r)),el('p',r.author===uid?tr('Ich'):tr('Zweites Elternkonto')))
-  if(['moment','album','vaccine'].includes(r.kind)){
+  const images=frames(r)
+  if(images.length||r.kind==='vaccine'||photoError&&['moment','album'].includes(r.kind)){
    const img=el('img');img.loading='lazy';img.alt=tr(labels[r.kind])
    item.append(img);img.hidden=true
-   const load=async()=>{try{const src=await picture(r);if(src?.startsWith('data:image/jpeg;base64,')&&item.isConnected){img.src=src;img.hidden=false}}catch{}}
+   const load=async()=>{try{const src=images.length?await readFrame(images[0]):await picture(r);if(src?.startsWith('data:image/jpeg;base64,')&&item.isConnected){img.src=src;img.hidden=false}}catch{}}
    const obs=new IntersectionObserver(entries=>{if(entries[0].isIntersecting){obs.disconnect();load()}})
    obs.observe(item);observers.push(obs)
   }
+  if(!photoError&&['moment','album'].includes(r.kind)&&(!r.months||images.length||r.memory)){
+   const controls=el('div','','albumActions')
+   if(images.length)controls.append(button(tr('Fotos')+' · '+images.length,()=>gallery(images)))
+   const pick=el('input');pick.type='file';pick.accept='image/*';pick.multiple=true;pick.hidden=true
+   pick.onchange=()=>{
+    const files=[...pick.files];pick.value=''
+    if(!files.length)return
+    if(files.length>5)return alert(tr('Bitte bis zu fünf Fotos auf einmal auswählen.'))
+    const baby=profile.id
+    save(async()=>{
+     const batch=[]
+     for(const file of files)batch.push({baby,months:r.months||null,log_id:r.id||null,photo:await encodePhoto(file)})
+     if(demo)photos.push(...batch.map(x=>({...x,id:crypto.randomUUID()})))
+     else check(await photoTable().insert(batch))
+    })
+   }
+   controls.append(pick,button('＋ '+tr('Fotos'),()=>pick.click()))
+   if(r.months){
+    const group=document.createDocumentFragment();group.append(item,controls);return group
+   }
+   item.append(controls)
+  }
   if(r.months)return item
   item.append(button(tr('Löschen'),()=>{if(confirm(tr('Eintrag löschen?')))save(async()=>{
-   if(demo)rows=rows.filter(x=>x.id!==r.id)
+   if(demo){rows=rows.filter(x=>x.id!==r.id);photos=photos.filter(x=>x.log_id!==r.id)}
    else check(await log().delete().eq('id',r.id).select('id').single())
   })}))
   return item
  }
  let observers=[]
  function cleanup(){
+  viewer?.close();viewer?.remove();viewer=null
   observers.forEach(o=>o.disconnect());observers=[]
   if(pdfUrl)URL.revokeObjectURL(pdfUrl)
   pdfUrl=null
@@ -352,13 +475,20 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
   const b=button(album?tr('Erinnerungsbuch als PDF'):tr('Arztbericht als PDF'),async()=>{
    b.disabled=true
    try{
-    const {babyPDF}=await import('./pdf/export.js?v=322')
+    const {babyPDF,photoBook}=await import('./pdf/export.js?v=330')
     const lines=[{text:profile.name+' · '+fmt(profile.born)}]
     for(const r of (album?timeline():rows.slice()).reverse().filter(r=>(album?['album','moment']:['health','medicine','vaccine','check','growth']).includes(r.kind))){
      if(!b.isConnected)return
-     lines.push({text:summary(r),image:album?await picture(r):null})
+     const chapter=new Date(dateOf(r.started)+'T12:00Z').toLocaleDateString(locale,{month:'long',year:'numeric',timeZone:'UTC'})
+     const images=album?frames(r):[]
+     if(!images.length)lines.push({text:summary(r),chapter})
+     for(const frame of images){
+      if(!b.isConnected)return
+      lines.push({text:frame===images[0]?summary(r):'',chapter,image:await readFrame(frame)})
+     }
     }
-    const blob=await babyPDF(tr(album?'Babyalbum':'Gesundheit'),lines)
+    if(!b.isConnected)return
+    const blob=album?await photoBook(tr('Babyalbum'),lines,profile.avatar):await babyPDF(tr('Gesundheit'),lines)
     if(!b.isConnected)return
     const a=el('a',tr('Herunterladen'));a.download='Familio-Baby.pdf';a.href=pdfUrl=URL.createObjectURL(blob)
     b.replaceWith(a)
@@ -385,13 +515,31 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
   for(const i of [0,1,2])line(refs.map((r,j)=>[j,r[i]]),i===1?'#9382db':'#be99b5')
   line(points,'#20b995',true)
   body.append(el('h3',title),c)
+  if(!points[0]?.[2])return
+  const select=el('select','','growthValues')
+  select.setAttribute('aria-label',title)
+  points.forEach(([,value,date],i)=>select.add(new Option(stamp(date)+' · '+num(value),i)))
+  const background=g.getImageData(0,0,c.width,c.height)
+  function highlight(i){
+   select.selectedIndex=i
+   g.putImageData(background,0,0)
+   g.beginPath();g.arc(x(points[i][0]),y(points[i][1]),13,0,2*Math.PI)
+   g.strokeStyle=getComputedStyle(body).color;g.lineWidth=4;g.stroke()
+  }
+  select.onchange=()=>highlight(select.selectedIndex)
+  c.onclick=e=>{
+   const rect=c.getBoundingClientRect()
+   const distance=([a,b])=>Math.hypot(x(a)-(e.clientX-rect.left)*c.width/rect.width,y(b)-(e.clientY-rect.top)*c.height/rect.height)
+   highlight(points.reduce((best,p,i)=>distance(p)<distance(points[best])?i:best,0))
+  }
+  highlight(points.length-1);body.append(select)
  }
  function growth(list){
   body.append(el('p',tr('Alter in Monaten · Messungen in Grün. WHO 0–24 Monate, Median und ±2 SD. Keine Diagnose.')))
   for(const [k,name] of Object.entries(metrics)){
    const pts=list.filter(r=>r.payload[k]).reverse().map(r=>{
     const [m,d]=age(profile.born,dateOf(r.started))
-    return [m+d/((Date.parse(month(profile.born,m+1))-Date.parse(month(profile.born,m)))/86400000),r.payload[k]]
+    return [m+d/((Date.parse(month(profile.born,m+1))-Date.parse(month(profile.born,m)))/86400000),r.payload[k],r.started]
    })
    graph(tr(name),pts,curves[profile.curve]?.[k])
   }
@@ -447,10 +595,15 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
    out.push(tr('Vitamin D · Protokoll prüfen'))
   return out
  }
+ function portrait(){
+  const img=el('img','','babyPortrait');img.alt=profile.name;img.src=profile.avatar
+  return img
+ }
  function updateHome(){
   home.hidden=!profile;home.replaceChildren()
   $('babyQuick').replaceChildren()
   if(!profile)return
+  if(profile.avatar)home.append(portrait())
   home.append(el('strong',profile.name))
   const last=rows.find(r=>r.kind==='food')
   if(last)home.append(el('small',tr(labels.food)+' · '+stamp(last.started)))
@@ -484,6 +637,7 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
   }
   if(demo)body.append(el('small',tr('Demo · Änderungen verfallen beim Neuladen.')))
   if(view==='main'){
+   if(profile.avatar)body.append(portrait())
    const [m,d]=age(profile.born,today())
    body.append(el('p',num(m)+' '+tr('Monate')+' · '+num(d)+' '+tr('Tage')))
    const strip=el('div','','babyWeek')
@@ -515,7 +669,12 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
   }
   if(monthError&&['moment','album'].includes(view))body.append(el('p',tr('Monatsfotos nicht verfügbar. Verbindung und SQL-Update 3.2.2 prüfen.')))
   if(view==='moment')futureMonths()
-  if(view==='album'&&!monthError)body.append(exportButton(true))
+  if(photoError&&['album','moment'].includes(view))body.append(el('p',tr('Fotos nicht verfügbar. Verbindung und SQL-Update 3.3 prüfen.')))
+  if(view==='album'&&!monthError&&!photoError){
+   const all=list.flatMap(frames)
+   body.append(button(tr('Fotogalerie')+' · '+all.length,()=>gallery(all),'galleryOpen'),
+    button(tr('Monatsvergleich'),()=>gallery(all,true),'compareOpen'),exportButton(true))
+  }
   if(['check','vaccine'].includes(view))calendar(view==='vaccine')
   let last=''
   for(const r of list){
