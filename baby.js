@@ -1,6 +1,6 @@
-import {tr,onLanguageChange,locale,countLabel} from './i18n.js?v=370'
-import {monthlyMoments,age,dateOf,instant,local,month,schedule,shift,sleepReport} from './baby-time.js?v=370'
-import {curves} from './baby-who.js?v=370'
+import {tr,onLanguageChange,locale,countLabel} from './i18n.js?v=371'
+import {monthlyMoments,age,dateOf,instant,local,month,schedule,shift,sleepReport} from './baby-time.js?v=371'
+import {curves} from './baby-who.js?v=371'
 const $=id=>document.getElementById(id)
 const labels={sleep:'Schlaf',food:'Beikost',growth:'Wachstum',health:'Krankheit & Fieber',medicine:'Medikament',check:'Vorsorge',vaccine:'Impfungen',moment:'Meilenstein',album:'Babyalbum'}
 const milestones=['Erstes Lächeln','Erstes Drehen','Erster Zahn','Erstes Wort','Erste Schritte']
@@ -30,8 +30,8 @@ const fmt=d=>new Date(d+'T12:00Z').toLocaleDateString(locale,{timeZone:'Europe/B
 const stamp=d=>fmt(dateOf(d))+' · '+local(d).slice(11)
 const num=x=>Number(x).toLocaleString(locale)
 const planName=p=>p.vaccine?tr(vaccineNames[p.key]):p.key
-export function setupBaby({db,uid,writer,check,today,jump,render}){
- const dlg=$('babyDlg'),body=$('babyBody'),editor=$('babyEdit'),form=$('babyForm'),home=$('babyHome')
+export function setupBaby({navigate,db,uid,writer,check,today,jump,render}){
+ const page=$('baby'),body=$('babyBody'),editor=$('babyEdit'),form=$('babyForm'),home=$('babyHome')
  const demo=!db
  let profile=null,rows=[],seq=0,busy=false,failed=false,view='main',day=today(),plans=[],members=[],pdfUrl
  const table=()=>db.from('familio_baby'),log=()=>db.from('familio_baby_log')
@@ -90,7 +90,7 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
  function refresh(){
   plans=profile?schedule(profile.born):[]
   updateHome();render()
-  if(dlg.open)draw()
+  if(!page.hidden)draw()
  }
  async function save(fn){
   if(busy)return
@@ -511,7 +511,7 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
   const b=button(recap?tr('Monatsrückblick als PDF'):album?tr('Erinnerungsbuch als PDF'):tr('Arztbericht als PDF'),async()=>{
    b.disabled=true
    try{
-    const {babyPDF,photoBook}=await import('./pdf/export.js?v=370')
+    const {babyPDF,photoBook}=await import('./pdf/export.js?v=371')
     const lines=[{text:profile.name+' · '+fmt(profile.born)}]
     const selected=recap?.list||(album?timeline():rows).filter(r=>(album?['album','moment']:['health','medicine','vaccine','check','growth']).includes(r.kind))
     if(recap)lines[0].text=profile.name+' · '+recap.title
@@ -657,7 +657,7 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
   for(const p of plans.filter(p=>!!p.vaccine===vaccine)){
    const card=el('article','','panel')
    card.append(el('strong',planName(p)),el('p',fmt(p.from)+(vaccine||p.from===p.to?'':' – '+fmt(p.to))))
-   card.append(button(tr('Zum Kalender'),()=>{dlg.close();jump(p.from)}))
+   card.append(button(tr('Zum Kalender'),()=>jump(p.from)))
    card.append(closed(p)?el('span',' ✓'):button(tr('Eintragen'),()=>entry(view,p)))
    body.append(card)
   }
@@ -793,8 +793,9 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
  }
  function open(key='main'){
   view=key
-  if(!dlg.open){day=today();dlg.showModal()}
-  draw();body.scrollTop=0;dlg.scrollTop=0
+  if(page.hidden)day=today()
+  navigate('baby')
+  draw()
  }
  let renderedDay
  function draw(){
@@ -803,7 +804,7 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
   $('babyTitle').textContent=profile?.name||tr('Babyplaner')
   for(const name of document.querySelectorAll('.babyName'))name.textContent=$('babyTitle').textContent
   $('babyBack').hidden=!profile||view==='main'
-  $('babyPlus').hidden=!profile
+  $('goNew').hidden=!profile
   if(failed){body.append(el('p',tr('Daten nicht verfügbar. Bitte erneut versuchen.')),button(tr('Aktualisieren'),()=>sync(true)));return}
   if(!profile){
    body.append(el('p',tr('Erstelle ein Profil oder bitte um Elternfreigabe. Nur freigegebene Elternkonten haben Zugriff.')))
@@ -878,7 +879,8 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
   if(!list.length)body.append(el('p',tr('Keine passenden Einträge.')))
  }
  $('babyBack').onclick=()=>open()
- $('babyPlus').onclick=()=>{
+ function addMenu(){
+  if(!profile||page.hidden)return
   const grid=$('babyTiles');grid.replaceChildren()
   for(const k in labels){
    const b=button(tr(labels[k]),()=>{$('babyMenu').close();entry(k)})
@@ -887,9 +889,9 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
   $('babyMenu').showModal()
  }
  home.onclick=()=>open()
- dlg.onclose=()=>{cleanup();body.replaceChildren()}
+ function leave(){cleanup();body.replaceChildren()}
  editor.onclose=()=>{form.replaceChildren();form.onsubmit=null}
- onLanguageChange(()=>{updateHome();if(dlg.open)draw()})
+ onLanguageChange(()=>{updateHome();if(!page.hidden)draw()})
  setInterval(()=>{if(!document.hidden)tick()},1000)
  if(!demo){
   db.channel('baby-profile').on('postgres_changes',{event:'UPDATE',schema:'public',table:'familio_baby'},()=>sync()).subscribe()
@@ -897,6 +899,6 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
   setInterval(()=>{if(!document.hidden)sync()},15000)
   sync(true)
  }
- setInterval(()=>{if(profile&&!document.hidden){updateHome();if(dlg.open&&(view==='main'||today()!==renderedDay)&&!editor.open)draw()}},60000)
- return {open:()=>open(),badges}
+ setInterval(()=>{if(profile&&!document.hidden){updateHome();if(!page.hidden&&(view==='main'||today()!==renderedDay)&&!editor.open)draw()}},60000)
+ return {open:()=>open(),badges,leave,add:addMenu}
 }

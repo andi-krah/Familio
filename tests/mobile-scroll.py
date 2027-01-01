@@ -33,7 +33,7 @@ with sync_playwright() as pw:
             if(d.open)d.close()
             d.style.animation='none'
             d.showModal()
-            const list=d.querySelector('#babyBody,#moreGrid,#checks')
+            const list=d.querySelector('#moreGrid,#checks')
             const target=list && !(list.id==='checks'&&innerHeight<=520)?list:d
             const filler=document.createElement('div')
             filler.style.cssText='height:2000px;flex-shrink:0'
