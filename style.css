@@ -663,6 +663,8 @@ dialog .row>h2, #profile summary, #tabs button{overflow-wrap:anywhere;min-width:
 body.locked22 main,body.locked22 dialog:not(#gate22){visibility:hidden!important}
 body.locked22 #gate22{visibility:visible!important}
 #babyDlg{width:min(96%,540px);max-height:92dvh;overflow:auto}
+#babyDlg[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
+#babyBody{overflow:auto;overscroll-behavior:contain}
 #babyBody,#babyForm{display:grid;gap:12px;min-width:0;overflow-wrap:anywhere;grid-template-columns:minmax(0,1fr)}
 #babyBody :is(h3,p){margin:4px 0}
 #babyBody article{display:grid;gap:7px;min-width:0;margin:0;padding:16px}
@@ -671,8 +673,8 @@ body.locked22 #gate22{visibility:visible!important}
 #babyBody small{color:var(--sub)}
 #babyBody a{color:var(--deep);font-weight:700}
 #babyBody .tileGrid button,#babyTiles button{overflow-wrap:anywhere;line-height:1.3}
-#babyBody .tileGrid button:last-child,#babyTiles button:last-child{grid-column:1/-1}
-#babyPlus{background:#89edcf;color:#132526;position:sticky;bottom:0;border-radius:50%;width:56px;height:56px;font-size:26px;margin:12px 0 0 auto;display:block;box-shadow:var(--shadow)}
+#babyBody .tileGrid button:last-child:nth-child(odd),#babyTiles button:last-child:nth-child(odd){grid-column:1/-1}
+#babyPlus{background:#89edcf;color:#132526;border-radius:50%;width:56px;height:56px;font-size:26px;margin:12px 0 0 auto;display:block;box-shadow:var(--shadow)}
 #babyPlus[hidden]{display:none}
 .babyWeek{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
 .babyWeek button{white-space:pre-line;min-width:0;padding:9px 0;font-size:13px;border-radius:20px;line-height:1.6}
@@ -816,9 +818,12 @@ body.locked22 #gate22{visibility:visible!important}
 .babyGallery .albumActions button{font-size:22px;border-radius:50%}
 .growthValues{width:100%;min-width:0}
 
-.babyLinks,.recapResult,.toothDetail{display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
-.babyLinks button{text-align:left;padding:14px;background:var(--lilac);color:var(--tile);overflow-wrap:anywhere}
-.babyLinks button:nth-child(even),#babyBody .yearAgo{background:var(--mint);color:var(--deep)}
+.recapResult,.toothDetail{display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
+#babyBody .tileGrid span{min-width:0;hyphens:auto}
+@media(max-width:480px){
+ #babyBody .tileGrid button{flex-direction:column;justify-content:center;text-align:center;padding:10px 5px;gap:6px}
+}
+#babyBody .yearAgo{background:var(--mint);color:var(--deep)}
 .toothGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;text-align:center}
 .toothGrid strong{grid-column:1/-1;margin-top:8px}
 .toothGrid div{display:grid;gap:4px;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center}
