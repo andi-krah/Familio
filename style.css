@@ -815,3 +815,17 @@ body.locked22 #gate22{visibility:visible!important}
 .photoPair p{font-size:14px}
 .babyGallery .albumActions button{font-size:22px;border-radius:50%}
 .growthValues{width:100%;min-width:0}
+
+.babyLinks,.recapResult,.toothDetail{display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
+.babyLinks button{text-align:left;padding:14px;background:var(--lilac);color:var(--tile);overflow-wrap:anywhere}
+.babyLinks button:nth-child(even),#babyBody .yearAgo{background:var(--mint);color:var(--deep)}
+.toothGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;text-align:center}
+.toothGrid strong{grid-column:1/-1;margin-top:8px}
+.toothGrid div{display:grid;gap:4px;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center}
+.toothGrid small{grid-column:2/4;direction:ltr;overflow-wrap:anywhere}
+.toothGrid .lowerTeeth button{border-radius:22px 22px 14px 14px!important}
+.toothGrid div:nth-child(3n+3){direction:rtl}
+#babyBody .toothGrid button{min-width:0;min-height:44px;padding:4px;border-radius:14px 14px 22px 22px}
+#babyBody .toothGrid .toothDone{background:var(--mint);color:var(--deep)}
+.toothGrid [aria-pressed=true]{outline:2px solid var(--brand)}
+.babyGallery .slideToggle{min-height:44px;margin:10px auto}

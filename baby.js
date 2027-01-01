@@ -1,6 +1,6 @@
-import {tr,onLanguageChange,locale} from './i18n.js?v=330'
-import {monthlyMoments,age,dateOf,instant,local,month,schedule,shift,sleepStats} from './baby-time.js?v=330'
-import {curves} from './baby-who.js?v=330'
+import {tr,onLanguageChange,locale} from './i18n.js?v=340'
+import {monthlyMoments,age,dateOf,instant,local,month,schedule,shift,sleepStats} from './baby-time.js?v=340'
+import {curves} from './baby-who.js?v=340'
 const $=id=>document.getElementById(id)
 const labels={sleep:'Schlaf',food:'Beikost',growth:'Wachstum',health:'Krankheit & Fieber',medicine:'Medikament',check:'Vorsorge',vaccine:'Impfungen',moment:'Meilenstein',album:'Babyalbum'}
 const milestones=['Erstes Lächeln','Erstes Drehen','Erster Zahn','Erstes Wort','Erste Schritte']
@@ -171,7 +171,7 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
   const inputs={}
   const when=input('Datum und Uhrzeit (Berlin)','datetime-local',local(Date.now()),true)
   when.min=profile.born+'T00:00';when.max=local(Date.now())
-  let end,file,star,vitamin,choice,next
+  let end,file,star,vitamin,choice,next,first
   if(kind==='sleep')end=input('Aufgewacht','datetime-local',when.value,true)
   else if(kind==='growth'){
    for(const k of Object.keys(metrics)){
@@ -191,6 +191,13 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
     inputs.title.setAttribute('list',suggestions.id)
     inputs.title.placeholder=tr('z. B. Zum ersten Mal im Schwimmbad')
     form.append(suggestions)
+    first=input('Als erstes Mal merken','checkbox')
+    first.checked=!!plan?.first
+    let manual=false
+    first.onchange=()=>{manual=true}
+    inputs.title.oninput=()=>{
+     if(!manual&&!plan?.first)first.checked=looksLikeFirst(inputs.title.value)||milestones.some(t=>tr(t)===inputs.title.value)
+    }
    }
    if(kind==='medicine'){
     vitamin.onchange=()=>{inputs.title.value=vitamin.checked?tr('Vitamin D'):''}
@@ -218,6 +225,7 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
    if(kind==='check'&&rows.some(r=>r.payload.plan===choice.value))return alert(tr('Eintrag bereits vorhanden. Bitte die Übersicht prüfen.'))
    if(kind==='check')payload.title=payload.plan=choice.value
    if(kind==='moment'&&!payload.title&&payload.milestone==null||kind==='health'&&!payload.title&&!payload.temp&&!payload.visit)return alert(tr('Bitte einen Eintrag ergänzen.'))
+   if(first)payload.first=first.checked
    if(star?.checked)payload.star=true
    if(next?.value)payload.next=next.value
    if(vitamin?.checked)payload.vitamin=true
@@ -328,6 +336,7 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
   const p=r.payload
   const parts=[tr(labels[r.kind]),stamp(r.started)]
   if(r.ended)parts.push(stamp(r.ended),duration(Date.parse(r.ended)-Date.parse(r.started)))
+  if(p.tooth)return [fmt(dateOf(r.started)),toothName(p.tooth),p.note].filter(Boolean).join(' · ')
   if(p.milestone!=null)parts.push(tr(milestones[p.milestone]))
   for(const [k,label] of Object.entries(fields))if(p[k]!=null)parts.push((k==='title'?'':tr(label)+' · ')+(typeof p[k]==='number'?num(p[k]):p[k]))
   if(p.star)parts.push('★')
@@ -351,13 +360,14 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
   if(!file)return picture(r)
   return demo?file.photo:check(await photoTable().select('photo').eq('id',file.id).single()).photo
  }
- function gallery(images,compare=false){
+ function gallery(images,compare=false,slides=false){
   const modal=viewer=el('dialog','','babyGallery')
   const heading=el('div','','row')
-  heading.append(el('h2',tr(compare?'Monatsvergleich':'Fotogalerie')),button(tr('Schließen'),()=>modal.close(),'close'))
+  heading.append(el('h2',tr(slides?'Monatsdiashow':compare?'Monatsvergleich':'Fotogalerie')),button(tr('Schließen'),()=>modal.close(),'close'))
   modal.append(heading)
   document.body.append(modal)
-  modal.onclose=()=>{modal.remove();if(viewer===modal)viewer=null}
+  let timer
+  modal.onclose=()=>{clearTimeout(timer);modal.remove();if(viewer===modal)viewer=null}
   modal.showModal()
   if(!images.length){modal.append(el('p',tr('Noch keine Fotos.')));return}
   const grid=el('div','',compare?'photoPair':'photoSingle')
@@ -392,7 +402,20 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
    controls.append(prev,count,next)
    box.append(photo,controls,caption,remove);grid.append(box)
    choose.onchange=()=>show(images.indexOf(group()[0]))
-   let start,request=0
+   let start,request=0,playing=slides&&images.length>1
+   const play=button('',()=>{
+    playing=!playing
+    scheduleSlide()
+   },'slideToggle')
+   function scheduleSlide(){
+    clearTimeout(timer)
+    play.textContent=tr(playing?'Pause':'Abspielen')
+    if(playing&&modal.open)timer=setTimeout(()=>{
+     if(document.hidden){playing=false;scheduleSlide()}
+     else if(modal.open)step(1)
+    },3500)
+   }
+   if(slides&&images.length>1)controls.after(play)
    photo.ontouchstart=e=>{start=e.touches[0].clientX}
    photo.ontouchend=e=>{
     const distance=e.changedTouches[0].clientX-start
@@ -402,17 +425,19 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
     if(['ArrowLeft','ArrowRight'].includes(e.key))step(e.key==='ArrowLeft'?-1:1)
    }
    async function show(i){
+    clearTimeout(timer)
     index=i
     const current=++request,frame=images[index],list=group()
     count.textContent=(list.indexOf(frame)+1)+' / '+list.length
     prev.disabled=next.disabled=list.length<2
     caption.textContent=summary(frame.r)
-    remove.hidden=compare||!frame.file
+    remove.hidden=slides||compare||!frame.file
     photo.removeAttribute('src');photo.alt=tr('Foto')
     try{
      const src=await readFrame(frame)
      if(current===request&&modal.open)photo.src=src
     }catch{if(current===request)photo.alt=tr('Daten nicht verfügbar. Bitte erneut versuchen.')}
+    if(slides&&current===request)scheduleSlide()
    }
    show(index)
   }
@@ -468,16 +493,21 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
  function cleanup(){
   viewer?.close();viewer?.remove();viewer=null
   observers.forEach(o=>o.disconnect());observers=[]
+  releasePDF()
+ }
+ function releasePDF(){
   if(pdfUrl)URL.revokeObjectURL(pdfUrl)
   pdfUrl=null
  }
- function exportButton(album){
-  const b=button(album?tr('Erinnerungsbuch als PDF'):tr('Arztbericht als PDF'),async()=>{
+ function exportButton(album,recap){
+  const b=button(recap?tr('Monatsrückblick als PDF'):album?tr('Erinnerungsbuch als PDF'):tr('Arztbericht als PDF'),async()=>{
    b.disabled=true
    try{
-    const {babyPDF,photoBook}=await import('./pdf/export.js?v=330')
+    const {babyPDF,photoBook}=await import('./pdf/export.js?v=340')
     const lines=[{text:profile.name+' · '+fmt(profile.born)}]
-    for(const r of (album?timeline():rows.slice()).reverse().filter(r=>(album?['album','moment']:['health','medicine','vaccine','check','growth']).includes(r.kind))){
+    const selected=recap?.list||(album?timeline():rows).filter(r=>(album?['album','moment']:['health','medicine','vaccine','check','growth']).includes(r.kind))
+    if(recap)lines[0].text=profile.name+' · '+recap.title
+    for(const r of selected.slice().reverse()){
      if(!b.isConnected)return
      const chapter=new Date(dateOf(r.started)+'T12:00Z').toLocaleDateString(locale,{month:'long',year:'numeric',timeZone:'UTC'})
      const images=album?frames(r):[]
@@ -488,9 +518,9 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
      }
     }
     if(!b.isConnected)return
-    const blob=album?await photoBook(tr('Babyalbum'),lines,profile.avatar):await babyPDF(tr('Gesundheit'),lines)
+    const blob=album?await photoBook(tr(recap?'Monatsrückblick':'Babyalbum'),lines,profile.avatar):await babyPDF(tr('Gesundheit'),lines)
     if(!b.isConnected)return
-    const a=el('a',tr('Herunterladen'));a.download='Familio-Baby.pdf';a.href=pdfUrl=URL.createObjectURL(blob)
+    const a=el('a',tr('Herunterladen'));a.download=recap?'Familio-'+recap.key+'.pdf':'Familio-Baby.pdf';a.href=pdfUrl=URL.createObjectURL(blob)
     b.replaceWith(a)
    }catch{b.disabled=false;alert(tr('Daten nicht verfügbar. Bitte erneut versuchen.'))}
   })
@@ -616,6 +646,106 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
   if(reminders().length)home.append(el('small','● '+reminders().length))
   tick()
  }
+ const extras={teeth:'Zahnkalender',ideas:'Entwicklungsideen',firsts:'Erste Male',recap:'Monatsrückblick'}
+ const toothTypes=['Mittlerer Schneidezahn','Seitlicher Schneidezahn','Eckzahn','Erster Backenzahn','Zweiter Backenzahn']
+ const jaw=n=>n<70?'Oberkiefer':'Unterkiefer'
+ const side=n=>n<60||n>80?'Rechts':'Links'
+ const toothName=n=>[jaw(n),side(n),toothTypes[n%10-1]].map(trKey=>tr(trKey)).join(' · ')
+ const teethRows=()=>rows.filter(r=>r.kind==='moment'&&r.payload.tooth)
+ function newTooth(n){
+  begin(toothName(n))
+  const date=input('Datum','date',today(),true)
+  date.min=profile.born;date.max=today()
+  const note=input('Notiz'),file=input('Foto','file')
+  file.accept='image/*'
+  finish(()=>{
+   if(teethRows().some(r=>r.payload.tooth===n))return alert(tr('Eintrag bereits vorhanden. Bitte die Übersicht prüfen.'))
+   const rec={kind:'moment',started:instant(date.value+'T00:00'),payload:{tooth:n,title:'FDI '+n,note:note.value.trim()}}
+   save(async()=>{
+    if(file.files[0])rec.photo=await encodePhoto(file.files[0])
+    await add(rec)
+   })
+  })
+ }
+ function teeth(){
+  const records=teethRows(),seen=new Set(records.map(r=>r.payload.tooth))
+  body.append(el('strong',seen.size+' / 20 · '+tr('Milchzähne')),el('small',tr('Seiten aus Sicht des Kindes. Tippe auf einen Zahn, um das Datum einzutragen oder anzusehen.')))
+  const grid=el('div','','toothGrid'),detail=el('div','','toothDetail')
+  const buttons=[]
+  // FDI-Nummern, von vorne gesehen. Die Schneidezähne treffen sich in der Mitte.
+  for(const [right,left] of [[50,60],[80,70]]){
+   grid.append(el('strong',tr(jaw(right))))
+   for(const base of [right,left]){
+    const half=el('div','',right===50?'upperTeeth':'lowerTeeth')
+    const sideLabel=el('small',tr(side(base)))
+    sideLabel.style.gridRow=right===50?'3':'2'
+    half.append(sideLabel)
+    for(const i of [1,2,3,4,5]){
+     const n=base+i,items=records.filter(r=>r.payload.tooth===n)
+     const b=button(seen.has(n)?'✓':String(i),()=>{
+      if(!items.length)return newTooth(n)
+      for(const other of buttons)other.setAttribute('aria-pressed',String(other===b))
+      detail.replaceChildren(...items.map(card))
+      detail.scrollIntoView({block:'nearest'})
+     },items.length?'toothDone':'')
+     b.style.gridColumn=String(Math.max(1,4-i))
+     b.style.gridRow=String(right===50?Math.max(1,i-1):Math.min(4,6-i))
+     b.dataset.tooth=n;b.setAttribute('aria-label',toothName(n)+(items.length?' · '+fmt(dateOf(items[0].started)):''))
+     buttons.push(b);half.append(b)
+    }
+    grid.append(half)
+   }
+  }
+  body.append(grid,detail)
+  for(const [i,name] of toothTypes.entries())body.append(el('small',(i+1)+' · '+tr(name)))
+ }
+ function ideas(){
+  const m=age(profile.born,today())[0]
+  const groups=[
+   [0,'Sprich leise mit deinem Baby und lass ihm Zeit, mit Blicken oder Lauten zu antworten.','Bewege dein Gesicht langsam von einer Seite zur anderen und beobachte den Blick deines Babys.'],
+   [3,'Zeige ein weiches Stoffbuch und benenne die Bilder.','Ahme einen Laut deines Babys nach und warte auf seine Antwort.'],
+   [6,'Spielt Kuckuck. Verstecke dein Gesicht kurz hinter deinen Händen.','Rolle einen großen weichen Ball langsam zum Kind.'],
+   [9,'Stapelt gemeinsam große, leichte Becher und lasst sie umfallen.','Winkt euch zu und probiert andere einfache Gesten aus.'],
+   [12,'Schaut ein Bilderbuch an und sucht zusammen vertraute Tiere.','Singt ein Lied und klatscht gemeinsam im Takt.'],
+   [18,'Lasst ein Kuscheltier beim Spielen schlafen gehen.','Sortiert gemeinsam große, bunte Bausteine nach Farben.'],
+   [24,'Erfindet zu einem Bild eine kurze Geschichte.','Spielt abwechselnd ein Tier vor und ratet, welches es ist.']
+  ]
+  const [,...tips]=groups.filter(([start])=>start<=m).at(-1)||groups[0]
+  body.append(el('strong',num(m)+' '+tr('Lebensmonat.'+new Intl.PluralRules(locale).select(m))),
+   el('small',tr('Spielideen für eure gemeinsame Zeit. Bleib dabei und orientiere dich am Interesse deines Kindes.')))
+  for(const tip of tips)body.append(el('p',tr(tip),'dayExtra'))
+  body.append(button('＋ '+tr('Meilenstein'),()=>entry('moment')))
+ }
+ function looksLikeFirst(title){
+  return /(?:^|\s)(?:erst(?:e[rsnm]?|mals)|вперше|уперше|перш[аеиіу])(?=\s|$|[.,!])/iu.test(title||'')
+ }
+ function firsts(){
+  const list=rows.filter(r=>r.kind==='moment').reverse()
+  const firstTooth=list.find(r=>r.payload.tooth)
+  const selected=list.filter(r=>r.payload.tooth?r===firstTooth:
+   r.payload.first??(r.payload.milestone!=null||looksLikeFirst(r.payload.title)))
+  body.append(el('small',tr('Vom ersten Mal bis heute. Markiere besondere Momente beim Speichern.')),
+   button('＋ '+tr('Erste Male'),()=>entry('moment', {first:true}),'primary'))
+  for(const r of selected)body.append(card(r))
+  if(!selected.length)body.append(el('p',tr('Keine passenden Einträge.')))
+ }
+ function recap(){
+  const select=el('select','','recapMonth'),result=el('div','','recapResult')
+  select.setAttribute('aria-label',tr('Monat'))
+  for(let d=today().slice(0,7)+'-01';d.slice(0,7)>=profile.born.slice(0,7);d=month(d,-1)){
+   select.add(new Option(new Date(d+'T12:00Z').toLocaleDateString(locale,{month:'long',year:'numeric',timeZone:'UTC'}),d.slice(0,7)))
+  }
+  body.append(select,el('small',tr('Enthält Meilensteine, Albumfotos und Wachstumsmessungen.')),result)
+  select.onchange=()=>{
+   releasePDF()
+   const list=timeline().filter(r=>['growth','moment','album'].includes(r.kind)&&dateOf(r.started).startsWith(select.value))
+   result.replaceChildren()
+   if(!list.length){result.append(el('p',tr('Keine passenden Einträge.')));return}
+   for(const kind of ['moment','album','growth'])result.append(el('p',tr(labels[kind])+' · '+list.filter(r=>r.kind===kind).length))
+   result.append(exportButton(true,{list,title:select.selectedOptions[0].textContent,key:select.value}))
+  }
+  select.onchange()
+ }
  function open(key='main'){
   view=key
   if(!dlg.open){day=today();dlg.showModal()}
@@ -636,10 +766,19 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
    body.append(button(tr('Aktualisieren'),()=>sync(true)));return
   }
   if(demo)body.append(el('small',tr('Demo · Änderungen verfallen beim Neuladen.')))
+  if(Object.hasOwn(extras,view)){
+   body.append(el('h3',tr(extras[view])))
+   if(view==='recap'&&(monthError||photoError))return body.append(el('p',tr('Daten nicht verfügbar. Bitte erneut versuchen.')))
+   return ({teeth,ideas,firsts,recap})[view]()
+  }
   if(view==='main'){
    if(profile.avatar)body.append(portrait())
    const [m,d]=age(profile.born,today())
    body.append(el('p',num(m)+' '+tr('Monate')+' · '+num(d)+' '+tr('Tage')))
+   if(!monthError&&!photoError){
+    const past=timeline().filter(r=>month(dateOf(r.started),12)===today()).flatMap(frames)
+    if(past.length)body.append(button(tr('Heute vor einem Jahr')+' · '+past.length,()=>gallery(past),'yearAgo'))
+   }
    const strip=el('div','','babyWeek')
    for(let i=6;i>=0;i--){
     const date=shift(today(),-i)
@@ -652,7 +791,12 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
    for(const k in labels){
     const b=button(tr(labels[k]),()=>open(k));b.prepend(icon(k));tiles.append(b)
    }
-   body.append(tiles)
+   const links=el('div','','babyLinks')
+   for(const [key,name] of Object.entries(extras)){
+    const b=button(tr(name)+' ›',()=>open(key))
+    b.dataset.babyView=key;links.append(b)
+   }
+   body.append(tiles,links)
    if(profile.owner_id===uid)body.append(button(tr('Babyprofil'),settings))
    body.append(el('h3',tr('Tagesverlauf')+' · '+fmt(day)))
   }else{
@@ -672,6 +816,8 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
   if(photoError&&['album','moment'].includes(view))body.append(el('p',tr('Fotos nicht verfügbar. Verbindung und SQL-Update 3.3 prüfen.')))
   if(view==='album'&&!monthError&&!photoError){
    const all=list.flatMap(frames)
+   const slides=list.filter(r=>r.months).reverse().flatMap(frames)
+   if(slides.length)body.append(button(tr('Monatsdiashow'),()=>gallery(slides,false,true),'slideOpen'))
    body.append(button(tr('Fotogalerie')+' · '+all.length,()=>gallery(all),'galleryOpen'),
     button(tr('Monatsvergleich'),()=>gallery(all,true),'compareOpen'),exportButton(true))
   }

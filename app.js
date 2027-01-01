@@ -1,24 +1,24 @@
-import {monthlyUsage} from './review.js?v=330'
-import {setupWidgets} from './widgets.js?v=330'
-import {setupDocuments,ownDocuments,recoverDocuments} from './documents.js?v=330'
-import {plans} from './plans.js?v=330'
-import {gate} from './gate.js?v=330'
-import {setupBaby} from './baby.js?v=330'
+import {monthlyUsage} from './review.js?v=340'
+import {setupWidgets} from './widgets.js?v=340'
+import {setupDocuments,ownDocuments,recoverDocuments} from './documents.js?v=340'
+import {plans} from './plans.js?v=340'
+import {gate} from './gate.js?v=340'
+import {setupBaby} from './baby.js?v=340'
 let baby
 let openReview,openDocuments,planning,payments=async()=>[]
-import {setupHousehold} from './household.js?v=330'
+import {setupHousehold} from './household.js?v=340'
 let household,foodSearch=()=>[],financeSearch=async()=>[]
-import {receipts,logbook,prices,thresholds,keyFor} from './insights.js?v=330'
-import {setupMembers} from './members.js?v=330'
+import {receipts,logbook,prices,thresholds,keyFor} from './insights.js?v=340'
+import {setupMembers} from './members.js?v=340'
 let budgetWarnings=[]
-import {periods,report,deadlineState} from './reports.js?v=330'
-import {parseReceipt,enhanceReceipt,suggestCategory,allocation} from './receipt.js?v=330'
+import {periods,report,deadlineState} from './reports.js?v=340'
+import {parseReceipt,enhanceReceipt,suggestCategory,allocation} from './receipt.js?v=340'
 let deadlineCount=0
-import {setupFamily} from './family.js?v=330'
+import {setupFamily} from './family.js?v=340'
 let familyHub
-import * as offline from './offline-store.js?v=330'
-import {tr,countLabel,locale,setupLanguage,onLanguageChange} from './i18n.js?v=330'
-import {setup as setupScan, recognizePage, receiptLines} from "./scan.js?v=330"
+import * as offline from './offline-store.js?v=340'
+import {tr,countLabel,locale,setupLanguage,onLanguageChange} from './i18n.js?v=340'
+import {setup as setupScan, recognizePage, receiptLines} from "./scan.js?v=340"
 import {createClient} from './sdk.js'
 import {url,key} from './config.js'
 let offlineOwner
@@ -1586,7 +1586,7 @@ function initFinance(uid){
   button.disabled=true
   button.textContent=tr('PDF wird erstellt …')
   try{
-   const {financePDF}=await import('./pdf/export.js?v=330')
+   const {financePDF}=await import('./pdf/export.js?v=340')
    const blob=await financePDF({title,period,totals,sections,tr,euro,stamp:fmt(new Date(),{dateStyle:'long'})})
    if(view!=='money'||document.querySelector('dialog[open]')||lang!==locale)return
    pdfFile=new File([blob],filename,{type:'application/pdf'})
