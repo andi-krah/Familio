@@ -4,4 +4,4 @@ Nach dem Merge Familio online neu öffnen und unter **Einstellungen** die Versio
 
 - Im Babyplaner haben alle Bereiche eine Kachel mit Symbol. Die bisherigen Bereiche bleiben in ihrer Reihenfolge.
 - Neben dem Babyalbum findest du den Zahnkalender. Darunter folgen Entwicklungsideen, Erste Male und Monatsrückblick. Das Babyprofil sieht wie bisher nur das Konto, das das Profil angelegt hat.
-- Das Plus zum Hinzufügen bleibt auf der Babyübersicht oben links neben dem Namen sichtbar. In den Untermenüs findest du dort den Zurück-Pfeil und das Plus wie bisher unten rechts.
+- Das Plus bleibt unten rechts. Nur der Inhalt zwischen der Kopfzeile und dem Plus scrollt. So bleiben alle Kacheln erreichbar.

@@ -755,7 +755,7 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
  function open(key='main'){
   view=key
   if(!dlg.open){day=today();dlg.showModal()}
-  draw();dlg.scrollTop=0
+  draw();body.scrollTop=0;dlg.scrollTop=0
  }
  let renderedDay
  function draw(){
@@ -764,11 +764,7 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
   $('babyTitle').textContent=profile?.name||tr('Babyplaner')
   for(const name of document.querySelectorAll('.babyName'))name.textContent=$('babyTitle').textContent
   $('babyBack').hidden=!profile||view==='main'
-  const plus=$('babyPlus'),header=$('babyBack').parentElement
-  plus.hidden=!profile
-  header.classList.toggle('babyMainHeader',view==='main'&&!!profile)
-  if(view==='main'&&plus.parentElement!==header)header.prepend(plus)
-  if(view!=='main'&&plus.parentElement!==dlg)dlg.append(plus)
+  $('babyPlus').hidden=!profile
   if(failed){body.append(el('p',tr('Daten nicht verfügbar. Bitte erneut versuchen.')),button(tr('Aktualisieren'),()=>sync(true)));return}
   if(!profile){
    body.append(el('p',tr('Erstelle ein Profil oder bitte um Elternfreigabe. Nur freigegebene Elternkonten haben Zugriff.')))

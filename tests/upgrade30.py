@@ -40,7 +40,8 @@ with sync_playwright() as pw:
         assert p.locator('#babyBody .tileGrid button svg').count()==14
         assert p.eval_on_selector('#babyBody .tileGrid','''grid=>{
             const tiles=[...grid.children]
-            return tiles.every((tile,i)=>tile.scrollWidth<=tile.clientWidth+1 &&
+            const plus=babyPlus.getBoundingClientRect(),body=babyBody.getBoundingClientRect()
+            return plus.top>=body.bottom && Math.abs(plus.right-body.right)<1 && tiles.every((tile,i)=>tile.scrollWidth<=tile.clientWidth+1 &&
                 tile.offsetTop===tiles[i^1].offsetTop)
         }''')
         p.click('[data-baby-view=profile]')
