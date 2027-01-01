@@ -1,25 +1,26 @@
-import {searchMatches,coincides,calendarDays,droppedTables} from './alltag.js?v=360'
-import {monthlyUsage} from './review.js?v=360'
-import {setupWidgets} from './widgets.js?v=360'
-import {setupDocuments,ownDocuments,recoverDocuments} from './documents.js?v=360'
-import {plans} from './plans.js?v=360'
-import {gate} from './gate.js?v=360'
-import {setupBaby} from './baby.js?v=360'
+import {setupGestures} from './gestures.js?v=370'
+import {searchMatches,coincides,calendarDays,droppedTables} from './alltag.js?v=370'
+import {monthlyUsage} from './review.js?v=370'
+import {setupWidgets} from './widgets.js?v=370'
+import {setupDocuments,ownDocuments,recoverDocuments} from './documents.js?v=370'
+import {plans} from './plans.js?v=370'
+import {gate} from './gate.js?v=370'
+import {setupBaby} from './baby.js?v=370'
 let baby
 let openReview,openDocuments,planning,payments=async()=>[]
-import {setupHousehold} from './household.js?v=360'
+import {setupHousehold} from './household.js?v=370'
 let household,foodSearch=()=>[],financeSearch=async()=>[]
-import {receipts,logbook,prices,latestByStore,thresholds,keyFor} from './insights.js?v=360'
-import {setupMembers} from './members.js?v=360'
+import {receipts,logbook,prices,latestByStore,thresholds,keyFor} from './insights.js?v=370'
+import {setupMembers} from './members.js?v=370'
 let budgetWarnings=[]
-import {periods,report,deadlineState,previousPeriod} from './reports.js?v=360'
-import {parseReceipt,enhanceReceipt,suggestCategory,allocation} from './receipt.js?v=360'
+import {periods,report,deadlineState,previousPeriod} from './reports.js?v=370'
+import {parseReceipt,enhanceReceipt,suggestCategory,allocation} from './receipt.js?v=370'
 let deadlineCount=0
-import {setupFamily} from './family.js?v=360'
+import {setupFamily} from './family.js?v=370'
 let familyHub
-import * as offline from './offline-store.js?v=360'
-import {tr,countLabel,locale,setupLanguage,onLanguageChange} from './i18n.js?v=360'
-import {setup as setupScan, recognizePage, receiptLines} from "./scan.js?v=360"
+import * as offline from './offline-store.js?v=370'
+import {tr,countLabel,locale,setupLanguage,onLanguageChange} from './i18n.js?v=370'
+import {setup as setupScan, recognizePage, receiptLines} from "./scan.js?v=370"
 import {createClient} from './sdk.js'
 import {url,key} from './config.js'
 let offlineOwner
@@ -1006,6 +1007,14 @@ function setupDashboard(account){
    $('layoutStatus').textContent=tr('Auf diesem Gerät gespeichert.')
   }catch{$('layoutStatus').textContent=tr('Nur für diese Sitzung übernommen.')}
  }
+ setupGestures($('dashBlocks'),(card,target,after)=>{
+  const key=card.id.slice(5),anchor=target.id.slice(5)
+  if(!layout.deck.includes(key)||!layout.deck.includes(anchor))return
+  const rest=layout.deck.filter(k=>k!==key)
+  rest.splice(rest.indexOf(anchor)+Number(after),0,key)
+  layout.deck=rest
+  commit();controls()
+ })
  function reorder(){
   layout.deck=[...Array.from(list.children,node=>node.dataset.block),...layout.off]
   for(const [i,row] of Array.from(list.children).entries()){
@@ -1183,6 +1192,7 @@ function setupDashboard(account){
 }
 
 function openStart(){
+ for(const hint of document.querySelectorAll('.swipeHint37'))hint.hidden=!writer
  for(const id of ['quick','detailsBtn','clearDone','goNew'])$(id).hidden=!writer
  $('shopSiri').hidden=demo||!writer
  $('shoppingUrl').value=url+'/rest/v1/rpc/siri_einkauf'
@@ -1764,7 +1774,7 @@ function initFinance(uid){
   button.disabled=true
   button.textContent=tr('PDF wird erstellt …')
   try{
-   const {financePDF}=await import('./pdf/export.js?v=360')
+   const {financePDF}=await import('./pdf/export.js?v=370')
    const blob=await financePDF({title,period,totals,sections,tr,euro,stamp:fmt(new Date(),{dateStyle:'long'})})
    if(view!=='money'||document.querySelector('dialog[open]')||lang!==locale)return
    pdfFile=new File([blob],filename,{type:'application/pdf'})

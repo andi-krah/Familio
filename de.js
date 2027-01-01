@@ -1248,7 +1248,7 @@ globalThis.familio_de = {
   "Weitere 12 Monate": "Weitere 12 Monate",
   "Monat wurde geändert. Bitte erneut öffnen und prüfen.": "Monat wurde geändert. Bitte erneut öffnen und prüfen.",
   "Monatsfotos nicht verfügbar. Verbindung und SQL-Update 3.2.2 prüfen.": "Monatsfotos nicht verfügbar. Verbindung und SQL-Update 3.2.2 prüfen.",
-  "Familio · Version 3.6": "Familio · Version 3.6",
+  "Familio · Version 3.7": "Familio · Version 3.7",
   "Profilbild": "Profilbild",
   "Profilbild entfernen": "Profilbild entfernen",
   "Fotogalerie": "Fotogalerie",
@@ -1318,5 +1318,17 @@ globalThis.familio_de = {
   "Offline-Liste nicht synchronisiert. Verbindung und Gerätespeicher prüfen. Websitedaten behalten.": "Offline-Liste nicht synchronisiert. Verbindung und Gerätespeicher prüfen. Websitedaten behalten.",
   "Weniger Einträge als in der letzten Sicherung. Bitte prüfen.": "Weniger Einträge als in der letzten Sicherung. Bitte prüfen.",
   "Trotzdem sichern?": "Trotzdem sichern?",
-  "Sicherung pausiert. Alte Stände bleiben erhalten.": "Sicherung pausiert. Alte Stände bleiben erhalten."
+  "Sicherung pausiert. Alte Stände bleiben erhalten.": "Sicherung pausiert. Alte Stände bleiben erhalten.",
+  "Auf der Startseite eine Karte gedrückt halten und an die gewünschte Stelle ziehen.": "Auf der Startseite eine Karte gedrückt halten und an die gewünschte Stelle ziehen.",
+  "Wischen · rechts abhaken oder wieder öffnen · links bearbeiten": "Wischen · rechts abhaken oder wieder öffnen · links bearbeiten",
+  "Schlafanalyse": "Schlafanalyse",
+  "Ø Wachphase": "Ø Wachphase",
+  "Erfasste Wachphasen": "Erfasste Wachphasen",
+  "Für eine Wachphase sind zwei aufeinanderfolgende Schlafzeiten nötig.": "Für eine Wachphase sind zwei aufeinanderfolgende Schlafzeiten nötig.",
+  "Vorige Messung": "Vorige Messung",
+  "Nächste Messung": "Nächste Messung",
+  "Zur Vormessung": "Zur Vormessung",
+  "Erste Messung": "Erste Messung",
+  "WHO-Referenz anzeigen": "WHO-Referenz anzeigen",
+  "cm": "cm"
 }

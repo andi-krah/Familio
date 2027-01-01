@@ -1,6 +1,6 @@
-import {tr,onLanguageChange,locale} from './i18n.js?v=360'
-import {monthlyMoments,age,dateOf,instant,local,month,schedule,shift,sleepStats} from './baby-time.js?v=360'
-import {curves} from './baby-who.js?v=360'
+import {tr,onLanguageChange,locale,countLabel} from './i18n.js?v=370'
+import {monthlyMoments,age,dateOf,instant,local,month,schedule,shift,sleepReport} from './baby-time.js?v=370'
+import {curves} from './baby-who.js?v=370'
 const $=id=>document.getElementById(id)
 const labels={sleep:'Schlaf',food:'Beikost',growth:'Wachstum',health:'Krankheit & Fieber',medicine:'Medikament',check:'Vorsorge',vaccine:'Impfungen',moment:'Meilenstein',album:'Babyalbum'}
 const milestones=['Erstes Lächeln','Erstes Drehen','Erster Zahn','Erstes Wort','Erste Schritte']
@@ -511,7 +511,7 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
   const b=button(recap?tr('Monatsrückblick als PDF'):album?tr('Erinnerungsbuch als PDF'):tr('Arztbericht als PDF'),async()=>{
    b.disabled=true
    try{
-    const {babyPDF,photoBook}=await import('./pdf/export.js?v=360')
+    const {babyPDF,photoBook}=await import('./pdf/export.js?v=370')
     const lines=[{text:profile.name+' · '+fmt(profile.born)}]
     const selected=recap?.list||(album?timeline():rows).filter(r=>(album?['album','moment']:['health','medicine','vaccine','check','growth']).includes(r.kind))
     if(recap)lines[0].text=profile.name+' · '+recap.title
@@ -534,7 +534,7 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
   })
   return b
  }
- function graph(title,points,refs=[]){
+ function graph(title,points,refs=[],unit='',container=body,selection){
   const c=el('canvas');c.width=640;c.height=280;c.setAttribute('aria-label',title);c.setAttribute('role','img')
   const g=c.getContext('2d')
   const values=[...points.map(p=>p[1]),...refs.flat()]
@@ -552,14 +552,29 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
   }
   for(const i of [0,1,2])line(refs.map((r,j)=>[j,r[i]]),i===1?'#9382db':'#be99b5')
   line(points,'#20b995',true)
-  body.append(el('h3',title),c)
+  container.append(el('h3',title),c)
   if(!points[0]?.[2])return
   const select=el('select','','growthValues')
   select.setAttribute('aria-label',title)
   points.forEach(([,value,date],i)=>select.add(new Option(stamp(date)+' · '+num(value),i)))
+  const details=el('output','','growthChange37')
+  const prev=button('‹',()=>highlight(select.selectedIndex-1)),next=button('›',()=>highlight(select.selectedIndex+1))
+  prev.setAttribute('aria-label',tr('Vorige Messung'))
+  next.setAttribute('aria-label',tr('Nächste Messung'))
+  const nav=el('div','','growthNav37')
+  nav.append(prev,details,next)
   const background=g.getImageData(0,0,c.width,c.height)
   function highlight(i){
+   if(!points[i])return
    select.selectedIndex=i
+   selection.set(title,i)
+   prev.disabled=i===0;next.disabled=i===points.length-1
+   const [,value,date]=points[i]
+   const [m,d]=age(profile.born,dateOf(date))
+   const delta=i?Math.round((value-points[i-1][1])*1000)/1000:0
+   details.replaceChildren(el('strong',num(value)+' '+unit),
+    el('small',countLabel(m,'Lebensmonat')+' · '+countLabel(d,'Tag')),
+    el('small',i?tr('Zur Vormessung')+' '+(delta>0?'+':'')+num(delta)+' '+unit:tr('Erste Messung')))
    g.putImageData(background,0,0)
    g.beginPath();g.arc(x(points[i][0]),y(points[i][1]),13,0,2*Math.PI)
    g.strokeStyle=getComputedStyle(body).color;g.lineWidth=4;g.stroke()
@@ -570,16 +585,30 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
    const distance=([a,b])=>Math.hypot(x(a)-(e.clientX-rect.left)*c.width/rect.width,y(b)-(e.clientY-rect.top)*c.height/rect.height)
    highlight(points.reduce((best,p,i)=>distance(p)<distance(points[best])?i:best,0))
   }
-  highlight(points.length-1);body.append(select)
+  highlight(selection.get(title)??points.length-1);container.append(select,nav)
  }
  function growth(list){
   body.append(el('p',tr('Alter in Monaten · Messungen in Grün. WHO 0–24 Monate, Median und ±2 SD. Keine Diagnose.')))
-  for(const [k,name] of Object.entries(metrics)){
-   const pts=list.filter(r=>r.payload[k]).reverse().map(r=>{
-    const [m,d]=age(profile.born,dateOf(r.started))
-    return [m+d/((Date.parse(month(profile.born,m+1))-Date.parse(month(profile.born,m)))/86400000),r.payload[k],r.started]
-   })
-   graph(tr(name),pts,curves[profile.curve]?.[k])
+  const selection=new Map()
+  const plots=el('div','','growthPlots37')
+  const reference=el('input');reference.type='checkbox';reference.checked=!!curves[profile.curve]
+  if(reference.checked){
+   const label=el('label','','familyCheck')
+   label.append(reference,tr('WHO-Referenz anzeigen'))
+   body.append(label)
+  }
+  body.append(plots)
+  reference.onchange=paint
+  paint()
+  function paint(){
+   plots.replaceChildren()
+   for(const [k,name] of Object.entries(metrics)){
+    const pts=list.filter(r=>r.payload[k]).reverse().map(r=>{
+     const [m,d]=age(profile.born,dateOf(r.started))
+     return [m+d/((Date.parse(month(profile.born,m+1))-Date.parse(month(profile.born,m)))/86400000),r.payload[k],r.started]
+    })
+    graph(tr(name),pts,reference.checked?curves[profile.curve][k]:[],tr(k==='weight'?'kg':'cm'),plots,selection)
+   }
   }
  }
  function sleep(){
@@ -595,12 +624,20 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
   const s=active()
   if(s)for(const node of document.querySelectorAll('.babyClock'))node.textContent=duration(Math.max(0,Date.now()-Date.parse(s.started)))
  }
+ let windowDays=7
  function report(){
-  const stats=[]
-  for(let i=6;i>=0;i--){
-   const d=shift(day,-i)
-   if(d>=profile.born)stats.push([d,sleepStats(rows,d)])
-  }
+  const period=el('select','','sleepPeriod37')
+  period.setAttribute('aria-label',tr('Schlafanalyse'))
+  for(const n of [7,14,30])period.add(new Option(countLabel(n,'Tag'),n))
+  period.value=windowDays
+  period.onchange=()=>{windowDays=Number(period.value);draw();body.querySelector('.sleepPeriod37').focus({preventScroll:true})}
+  const {stats,count,average}=sleepReport(rows,profile.born,day,windowDays)
+  const panel=el('section','','sleepSummary37')
+  panel.append(el('h3',tr('Schlafanalyse')),period)
+  if(stats.length)panel.append(el('small',fmt(stats[0][0])+' – '+fmt(day)))
+  panel.append(el('span',tr('Ø Wachphase')),el('strong',count?duration(average):'—'),
+   el('small',count?tr('Erfasste Wachphasen')+' · '+num(count):tr('Für eine Wachphase sind zwei aufeinanderfolgende Schlafzeiten nötig.')))
+  body.append(panel)
   const tracked=stats.filter(([,r])=>r.total)
   if(tracked.length)body.append(el('p',tr('Ø Schlaf an erfassten Tagen')+' · '+duration(tracked.reduce((n,[,r])=>n+r.total,0)/tracked.length)))
   body.append(el('p',tr('Nacht 20–6 Uhr · Wachphasen zwischen Einträgen. Lücken können die Werte verfälschen.')))
@@ -782,7 +819,7 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
   if(view==='main'){
    if(profile.avatar)body.append(portrait())
    const [m,d]=age(profile.born,today())
-   body.append(el('p',num(m)+' '+tr('Monate')+' · '+num(d)+' '+tr('Tage')))
+   body.append(el('p',countLabel(m,'Lebensmonat')+' · '+countLabel(d,'Tag')))
    if(!monthError&&!photoError){
     const past=timeline().filter(r=>month(dateOf(r.started),12)===today()).flatMap(frames)
     if(past.length)body.append(button(tr('Heute vor einem Jahr')+' · '+past.length,()=>gallery(past),'yearAgo'))

@@ -31,11 +31,18 @@ export function schedule(b){
 // Zeitanteile an Berliner Tagesgrenzen, auch bei Sommerzeitwechsel.
 export function sleepStats(rows,d,now=Date.now()){
  const from=Date.parse(instant(d+'T00:00')),to=Math.min(now,Date.parse(instant(shift(d,1)+'T00:00')))
+ return dailySleep(sortedSleep(rows),from,to,d,now)
+}
+function sortedSleep(rows){
+ return rows.filter(x=>x.kind==='sleep').map(r=>[Date.parse(r.started),r.ended?Date.parse(r.ended):null]).sort((a,b)=>a[0]-b[0])
+}
+function dailySleep(intervals,from,to,d,now){
  let total=0,night=0
  const wake=[]
  let prev
- for(const r of rows.filter(x=>x.kind==='sleep').sort((a,b)=>Date.parse(a.started)-Date.parse(b.started))){
-  const a=Date.parse(r.started),b=r.ended?Date.parse(r.ended):now
+ for(const [a,endTime] of intervals){
+  if(a>=to)break
+  const b=endTime??now
   if(prev&&a>=from&&a<to&&a>prev)wake.push(a-prev)
   prev=b
   const start=Math.max(a,from),end=Math.min(b,to)
@@ -44,6 +51,19 @@ export function sleepStats(rows,d,now=Date.now()){
   night+=Math.max(0,Math.min(end,Date.parse(instant(d+'T06:00')))-start)+Math.max(0,end-Math.max(start,Date.parse(instant(d+'T20:00'))))
  }
  return {total,night,wake}
+}
+
+// Jede abgeschlossene Wachphase zählt einmal, am Tag des Einschlafens.
+export function sleepReport(rows,born,last,count,now=Date.now()){
+ const intervals=sortedSleep(rows),stats=[]
+ for(let i=count-1;i>=0;i--){
+  const d=shift(last,-i)
+  if(d<born)continue
+  const from=Date.parse(instant(d+'T00:00')),to=Math.min(now,Date.parse(instant(shift(d,1)+'T00:00')))
+  stats.push([d,dailySleep(intervals,from,to,d,now)])
+ }
+ const gaps=stats.flatMap(([,r])=>r.wake)
+ return {stats,count:gaps.length,average:gaps.length?gaps.reduce((a,b)=>a+b)/gaps.length:null}
 }
 
 // Jeder vollendete Lebensmonat, unabhängig von früheren App-Starts.
