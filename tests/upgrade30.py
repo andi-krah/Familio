@@ -40,9 +40,9 @@ with sync_playwright() as pw:
         assert p.locator('#babyBody .tileGrid button svg').count()==14
         assert p.eval_on_selector('#babyBody .tileGrid','''grid=>{
             const tiles=[...grid.children]
-            const plus=babyPlus.getBoundingClientRect(),body=babyBody.getBoundingClientRect()
-            return plus.top>=body.bottom && Math.abs(body.right-innerWidth)<1 &&
-                Math.abs(plus.right-grid.getBoundingClientRect().right)<1 &&
+            const plus=goNew.getBoundingClientRect()
+            return plus.bottom<=innerHeight && plus.top>innerHeight-115 &&
+                plus.right>innerWidth-24 && !document.querySelector("dialog[open]") &&
                 babyBody.scrollWidth<=babyBody.clientWidth+1 && tiles.every((tile,i)=>tile.scrollWidth<=tile.clientWidth+1 &&
                 tile.offsetTop===tiles[i^1].offsetTop)
         }''')
@@ -57,7 +57,7 @@ with sync_playwright() as pw:
         def tab(n):
             p.locator('#babyBody .tileGrid button').nth(n).click()
         def add(n):
-            p.click('#babyPlus')
+            p.click('#goNew')
             p.locator('#babyTiles button').nth(n).click()
         def submit():
             p.click('#babyForm button')
@@ -95,9 +95,9 @@ with sync_playwright() as pw:
             }''')
         for n in range(9):
             tab(n)
-            assert p.locator('#babyDlg').evaluate('(d)=>d.scrollWidth<=d.clientWidth+1')
+            assert p.locator('#baby').evaluate('(d)=>d.scrollWidth<=d.clientWidth+1')
             assert p.evaluate('''() => {
-              const title=babyTitle.getBoundingClientRect(),dlg=babyDlg.getBoundingClientRect()
+              const title=babyTitle.getBoundingClientRect(),dlg=document.querySelector('#baby').getBoundingClientRect()
               return Math.abs(title.x+title.width/2-dlg.x-dlg.width/2)<1 && babyBack.offsetWidth===44
             }''')
             if n in [7,8]:
@@ -169,7 +169,7 @@ with sync_playwright() as pw:
             p.click('#babyBack')
         def section(name):
             p.click(f'[data-baby-view="{name}"]')
-            assert p.eval_on_selector('#babyDlg','d=>d.scrollWidth<=d.clientWidth+1')
+            assert p.eval_on_selector('#baby','d=>d.scrollWidth<=d.clientWidth+1')
         section('ideas')
         assert p.locator('#babyBody .dayExtra').count()==2
         p.click('#babyBack')
@@ -212,7 +212,7 @@ with sync_playwright() as pw:
         p.click('.yearAgo')
         assert p.inner_text('.babyGallery span')=='1 / 2'
         p.click('.babyGallery .close')
-        p.click('#babyDlg .close')
+        p.click('#goStart')
         p.clock.set_fixed_time('2026-06-01T10:00:00Z')
         p.click('#babyHome')
         tab(8)
@@ -222,7 +222,7 @@ with sync_playwright() as pw:
         p.check('#babyForm input[type=checkbox]')
         submit()
         assert p.locator('#babyBody .monthMoment').first.locator('img').count()==0
-        p.click('#babyDlg .close')
+        p.click('#goStart')
         p.click('#babyHome')
         assert not errors,errors
         print(lang,'Baby OK')

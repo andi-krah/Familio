@@ -1,26 +1,26 @@
-import {setupGestures} from './gestures.js?v=370'
-import {searchMatches,coincides,calendarDays,droppedTables} from './alltag.js?v=370'
-import {monthlyUsage} from './review.js?v=370'
-import {setupWidgets} from './widgets.js?v=370'
-import {setupDocuments,ownDocuments,recoverDocuments} from './documents.js?v=370'
-import {plans} from './plans.js?v=370'
-import {gate} from './gate.js?v=370'
-import {setupBaby} from './baby.js?v=370'
+import {setupGestures} from './gestures.js?v=371'
+import {searchMatches,coincides,calendarDays,droppedTables} from './alltag.js?v=371'
+import {monthlyUsage} from './review.js?v=371'
+import {setupWidgets} from './widgets.js?v=371'
+import {setupDocuments,ownDocuments,recoverDocuments} from './documents.js?v=371'
+import {plans} from './plans.js?v=371'
+import {gate} from './gate.js?v=371'
+import {setupBaby} from './baby.js?v=371'
 let baby
 let openReview,openDocuments,planning,payments=async()=>[]
-import {setupHousehold} from './household.js?v=370'
+import {setupHousehold} from './household.js?v=371'
 let household,foodSearch=()=>[],financeSearch=async()=>[]
-import {receipts,logbook,prices,latestByStore,thresholds,keyFor} from './insights.js?v=370'
-import {setupMembers} from './members.js?v=370'
+import {receipts,logbook,prices,latestByStore,thresholds,keyFor} from './insights.js?v=371'
+import {setupMembers} from './members.js?v=371'
 let budgetWarnings=[]
-import {periods,report,deadlineState,previousPeriod} from './reports.js?v=370'
-import {parseReceipt,enhanceReceipt,suggestCategory,allocation} from './receipt.js?v=370'
+import {periods,report,deadlineState,previousPeriod} from './reports.js?v=371'
+import {parseReceipt,enhanceReceipt,suggestCategory,allocation} from './receipt.js?v=371'
 let deadlineCount=0
-import {setupFamily} from './family.js?v=370'
+import {setupFamily} from './family.js?v=371'
 let familyHub
-import * as offline from './offline-store.js?v=370'
-import {tr,countLabel,locale,setupLanguage,onLanguageChange} from './i18n.js?v=370'
-import {setup as setupScan, recognizePage, receiptLines} from "./scan.js?v=370"
+import * as offline from './offline-store.js?v=371'
+import {tr,countLabel,locale,setupLanguage,onLanguageChange} from './i18n.js?v=371'
+import {setup as setupScan, recognizePage, receiptLines} from "./scan.js?v=371"
 import {createClient} from './sdk.js'
 import {url,key} from './config.js'
 let offlineOwner
@@ -561,6 +561,9 @@ function initFood(){
 
 let refreshCashHome
 function navigate(page){
+ if(view==='baby'&&page!=='baby')baby.leave()
+ $('baby').hidden=page!=='baby'
+ if(page!=='baby')$('goNew').hidden=!writer
  $('money').hidden=page!=='money'
  $('tabs').hidden=false
  $('food').hidden=page!=='food'
@@ -727,6 +730,7 @@ function initTasks(){
 }
 
 $('goNew').onclick=()=>{
+ if(view==='baby')return baby.add()
  const order={home:['newEvent','newTask'],tasks:['newTask','newEvent'],shop:['newItem','newReceipt'],
   money:['newMoney','newReceipt'],food:$('book').hidden?['newMeal','newDish']:['newDish','newMeal']}
  const priority=$('smartPlus').checked?order[view]||[]:[]
@@ -1438,7 +1442,7 @@ async function start(){
    ...familyHub.searchRows()
   ]
  })
- baby=setupBaby({db:demo?null:db,uid:sessionId,writer,check,today,jump,render})
+ baby=setupBaby({navigate,db:demo?null:db,uid:sessionId,writer,check,today,jump,render})
  const familyReady=familyHub.load()
  planning=plans({uid:sessionId,writer,today,shift,region:household.region,jump,entries:async days=>{
   const result={}
@@ -1774,7 +1778,7 @@ function initFinance(uid){
   button.disabled=true
   button.textContent=tr('PDF wird erstellt …')
   try{
-   const {financePDF}=await import('./pdf/export.js?v=370')
+   const {financePDF}=await import('./pdf/export.js?v=371')
    const blob=await financePDF({title,period,totals,sections,tr,euro,stamp:fmt(new Date(),{dateStyle:'long'})})
    if(view!=='money'||document.querySelector('dialog[open]')||lang!==locale)return
    pdfFile=new File([blob],filename,{type:'application/pdf'})
@@ -3375,7 +3379,7 @@ function navCount(id,n){
  b.setAttribute('aria-label',b.textContent.trim()+(n?', '+n+tr(' offen'):''))
 }
 function markNav(){
- const key={start:'goStart',home:'goCal',tasks:'goTasks',shop:'goShop',food:$('recipeTab').classList.contains('chosen')?'goRecipes':'goFood',money:'goMoney'}[view]
+ const key={start:'goStart',home:'goCal',tasks:'goTasks',shop:'goShop',food:$('recipeTab').classList.contains('chosen')?'goRecipes':'goFood',money:'goMoney',baby:'goBaby'}[view]
  for(const b of $('tabs').children)b.removeAttribute('aria-current')
  if(key)$($(key).hidden?'goMore':key).setAttribute('aria-current','page')
 }

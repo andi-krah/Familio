@@ -110,6 +110,14 @@ with sync_playwright() as pw:
         assert p.input_value('.growthValues')=='1'
         assert p.locator('.growthPlots37 canvas').count()==1
         assert p.evaluate('babyBody.scrollWidth<=babyBody.clientWidth+1')
+        assert p.get_attribute('#goMore','aria-current')=='page'
+        p.click('#goNew')
+        p.click('#babyMenu .close')
+        p.click('#goCal')
+        assert p.is_hidden('#baby') and p.is_visible('#home')
+        assert p.locator('#babyBody > *').count()==0
+        p.click('#goNew')
+        p.wait_for_selector('#newMenu')
         assert not errors,errors
         print(lang,'3.7 OK')
         p.close()

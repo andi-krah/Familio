@@ -67,7 +67,11 @@ with sync_playwright() as pw:
         assert p.evaluate("document.querySelector('#dash-docsHome').matches('[data-color=mint]')")
         assert p.evaluate("document.querySelector('#newMenu .tileGrid').firstElementChild.id==='newTask'")
         p.click('#goBaby')
-        p.click('#babyDlg .close')
+        assert p.is_visible('#baby') and p.is_visible('#tabs')
+        assert p.get_attribute('#goBaby','aria-current')=='page'
+        assert not p.locator('dialog[open]').count()
+        p.click('#goStart')
+        assert p.is_hidden('#baby') and p.is_visible('#start')
         p.click('#goMore')
         assert p.is_visible('#moreGrid h3')
         p.fill('#menuQuery','докум' if lang=='uk-UA' else 'Doku')
