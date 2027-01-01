@@ -704,7 +704,7 @@ body.locked22 #gate22{visibility:visible!important}
 #dashBlocks>[data-color]:not([data-color=""]):not(.extra31){background:var(--card31);border-radius:20px;padding:10px}
 #dashBlocks>[data-color]:not([data-color=""]) :is(#cashHome,.basket,#foodLink),
 #dashBlocks>.extra31[data-color]:not([data-color=""])>button{background:var(--card31)!important;color:var(--tile)}
-#profile #layoutList .layoutRow{grid-template-columns:26px minmax(0,1fr) repeat(3,36px);padding:3px}
+#profile #layoutList .layoutRow{grid-template-columns:minmax(0,1fr);padding:3px}
 #profile #layoutList .layoutRow button{min-height:44px;padding:4px}
 #profile .cardOptions{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:6px}
 #profile .cardOptions select{width:100%;min-width:0;margin:0;font-size:14px}
@@ -774,7 +774,7 @@ body.locked22 #gate22{visibility:visible!important}
 #profile #navModes button{font-size:13px;padding:4px}
 #profile .switch32 button[aria-pressed=true]{background:var(--mint);color:var(--deep)}
 #profile #cardHelp,#profile #layoutStatus{font-size:13px;line-height:1.4;margin:8px 0 12px}
-#profile .adding32 .layoutRow,#profile #menuOrder.pins32 .layoutRow{grid-template-columns:1fr}
+#profile #menuOrder.pins32 .layoutRow{grid-template-columns:minmax(0,1fr)}
 #profile .adding32 .layoutRow :is(.moveUp,.moveDown),#profile .pins32 .layoutRow button:not(.showBlock){display:none}
 #layoutList .showBlock:before{content:'−';border:0;background:var(--soft);color:var(--brand);border-radius:50%;width:21px;height:21px}
 #layoutList.adding32 .showBlock:before{content:'+';background:var(--mint);color:var(--deep)}

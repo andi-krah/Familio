@@ -1,8 +1,8 @@
-importScripts('./de.js?v=350','./uk.js?v=350')
-const CACHE='familio-offline-v350'
-const assets=['offline.html','offline-store.js?v=350','de.js?v=350','uk.js?v=350','i18n.js?v=350'].map(path=>new URL(path,self.registration.scope).href)
+importScripts('./de.js?v=351','./uk.js?v=351')
+const CACHE='familio-offline-v351'
+const assets=['offline.html','offline-store.js?v=350','de.js?v=351','uk.js?v=351','i18n.js?v=350'].map(path=>new URL(path,self.registration.scope).href)
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
- await Promise.all(['familio-offline-v1','familio-offline-v150','familio-offline-v151','familio-offline-v160','familio-offline-v161','familio-offline-v170','familio-offline-v171','familio-offline-v172','familio-offline-v180','familio-offline-v190','familio-offline-v200','familio-offline-v210','familio-offline-v220','familio-offline-v300','familio-offline-v310','familio-offline-v320','familio-offline-v321','familio-offline-v322','familio-offline-v330','familio-offline-v340','familio-offline-v341','familio-offline-v342','familio-offline-v343'].map(name=>caches.delete(name)))
+ await Promise.all(['familio-offline-v1','familio-offline-v150','familio-offline-v151','familio-offline-v160','familio-offline-v161','familio-offline-v170','familio-offline-v171','familio-offline-v172','familio-offline-v180','familio-offline-v190','familio-offline-v200','familio-offline-v210','familio-offline-v220','familio-offline-v300','familio-offline-v310','familio-offline-v320','familio-offline-v321','familio-offline-v322','familio-offline-v330','familio-offline-v340','familio-offline-v341','familio-offline-v342','familio-offline-v343','familio-offline-v350'].map(name=>caches.delete(name)))
  await self.clients.claim()
 })()))
 const OFFLINE=new URL('offline.html',self.registration.scope).href
