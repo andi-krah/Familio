@@ -1,6 +1,6 @@
-import {tr,onLanguageChange,locale} from './i18n.js?v=340'
-import {monthlyMoments,age,dateOf,instant,local,month,schedule,shift,sleepStats} from './baby-time.js?v=340'
-import {curves} from './baby-who.js?v=340'
+import {tr,onLanguageChange,locale} from './i18n.js?v=341'
+import {monthlyMoments,age,dateOf,instant,local,month,schedule,shift,sleepStats} from './baby-time.js?v=341'
+import {curves} from './baby-who.js?v=341'
 const $=id=>document.getElementById(id)
 const labels={sleep:'Schlaf',food:'Beikost',growth:'Wachstum',health:'Krankheit & Fieber',medicine:'Medikament',check:'Vorsorge',vaccine:'Impfungen',moment:'Meilenstein',album:'Babyalbum'}
 const milestones=['Erstes Lächeln','Erstes Drehen','Erster Zahn','Erstes Wort','Erste Schritte']
@@ -14,7 +14,13 @@ function button(text,fn,cls=''){
  const b=el('button',text,cls);b.type='button';b.onclick=fn;return b
 }
 function icon(kind){
- const paths={sleep:'M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z',food:'M3 12h18a9 9 0 0 1-18 0ZM11 12l8-9',growth:'M3 20h18M6 17v-4m6 4V9m6 8V4',health:'M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0Z',medicine:'M4 13l9-9a5 5 0 0 1 7 7l-9 9a5 5 0 0 1-7-7Zm5-5 7 7',check:'M4 4h16v17H4ZM8 12l3 3 6-7',vaccine:'M8 3h8v4H8ZM7 8h10v13H7Zm2 6h6m-3-3v6',moment:'M12 2l3 7 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1Z',album:'M3 4h18v16H3ZM3 17l6-6 4 4 3-3 5 5'}
+ const paths={
+  teeth:'M12 5C8 2 3 3 3 8c0 3 2 4 2 8 0 3 1 5 3 5s1-8 4-8 2 8 4 8 3-2 3-5c0-4 2-5 2-8 0-5-5-6-9-3Zm0 0 2 1',
+  ideas:'M9 17c0-4-4-4-4-9a7 7 0 1 1 14 0c0 5-4 5-4 9ZM9 20h6m-5 2h4',
+  firsts:'M7 3h10v5a5 5 0 0 1-10 0ZM7 5H3v2a4 4 0 0 0 5 4m9-6h4v2a4 4 0 0 1-5 4m-4 2v7m-5 1h10',
+  recap:'M4 5h16v16H4ZM8 3v4m8-4v4M4 10h16M8 17v-2m4 2v-4m4 4v-3',
+  profile:'M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2Z',
+  sleep:'M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z',food:'M3 12h18a9 9 0 0 1-18 0ZM11 12l8-9',growth:'M3 20h18M6 17v-4m6 4V9m6 8V4',health:'M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0Z',medicine:'M4 13l9-9a5 5 0 0 1 7 7l-9 9a5 5 0 0 1-7-7Zm5-5 7 7',check:'M4 4h16v17H4ZM8 12l3 3 6-7',vaccine:'M8 3h8v4H8ZM7 8h10v13H7Zm2 6h6m-3-3v6',moment:'M12 2l3 7 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1Z',album:'M3 4h18v16H3ZM3 17l6-6 4 4 3-3 5 5'}
  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
  svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true')
  const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d',paths[kind]);svg.append(path);return svg
@@ -503,7 +509,7 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
   const b=button(recap?tr('Monatsrückblick als PDF'):album?tr('Erinnerungsbuch als PDF'):tr('Arztbericht als PDF'),async()=>{
    b.disabled=true
    try{
-    const {babyPDF,photoBook}=await import('./pdf/export.js?v=340')
+    const {babyPDF,photoBook}=await import('./pdf/export.js?v=341')
     const lines=[{text:profile.name+' · '+fmt(profile.born)}]
     const selected=recap?.list||(album?timeline():rows).filter(r=>(album?['album','moment']:['health','medicine','vaccine','check','growth']).includes(r.kind))
     if(recap)lines[0].text=profile.name+' · '+recap.title
@@ -758,7 +764,11 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
   $('babyTitle').textContent=profile?.name||tr('Babyplaner')
   for(const name of document.querySelectorAll('.babyName'))name.textContent=$('babyTitle').textContent
   $('babyBack').hidden=!profile||view==='main'
-  $('babyPlus').hidden=!profile
+  const plus=$('babyPlus'),header=$('babyBack').parentElement
+  plus.hidden=!profile
+  header.classList.toggle('babyMainHeader',view==='main'&&!!profile)
+  if(view==='main'&&plus.parentElement!==header)header.prepend(plus)
+  if(view!=='main'&&plus.parentElement!==dlg)dlg.append(plus)
   if(failed){body.append(el('p',tr('Daten nicht verfügbar. Bitte erneut versuchen.')),button(tr('Aktualisieren'),()=>sync(true)));return}
   if(!profile){
    body.append(el('p',tr('Erstelle ein Profil oder bitte um Elternfreigabe. Nur freigegebene Elternkonten haben Zugriff.')))
@@ -788,16 +798,15 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
    body.append(strip);sleep()
    for(const text of reminders())body.append(el('p',text,'dayExtra'))
    const tiles=el('div','','tileGrid')
-   for(const k in labels){
-    const b=button(tr(labels[k]),()=>open(k));b.prepend(icon(k));tiles.append(b)
+   const menu={...labels,...extras}
+   if(profile.owner_id===uid)menu.profile='Babyprofil'
+   for(const [key,name] of Object.entries(menu)){
+    const b=button('',key==='profile'?settings:()=>open(key))
+    b.dataset.babyView=key
+    b.append(icon(key),el('span',tr(name)))
+    tiles.append(b)
    }
-   const links=el('div','','babyLinks')
-   for(const [key,name] of Object.entries(extras)){
-    const b=button(tr(name)+' ›',()=>open(key))
-    b.dataset.babyView=key;links.append(b)
-   }
-   body.append(tiles,links)
-   if(profile.owner_id===uid)body.append(button(tr('Babyprofil'),settings))
+   body.append(tiles)
    body.append(el('h3',tr('Tagesverlauf')+' · '+fmt(day)))
   }else{
    body.append(el('h3',tr(labels[view])),button('＋ '+tr(labels[view]),()=>entry(view),'primary'))

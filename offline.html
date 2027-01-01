@@ -1,9 +1,9 @@
 <!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Familio offline</title>
 <style>:root{color-scheme:light dark}body{font-family:system-ui,sans-serif;margin:0;padding:max(24px,env(safe-area-inset-top)) 20px 40px}span{overflow-wrap:anywhere}label{display:flex;gap:14px;align-items:center;min-height:52px;border-bottom:1px solid #8884;font-size:18px}input{width:24px;height:24px}input:checked+span{text-decoration:line-through;opacity:.6}button{width:100%;min-height:50px;margin-top:24px;border:0;border-radius:25px;background:#392d8b;color:#fff;font:600 16px system-ui}</style></head><body>
 <h1>Einkauf (offline)</h1><p id="info"></p><div id="list"></div><button onclick="location.reload()">Wieder verbinden</button>
-<script src="de.js?v=340"></script><script src="uk.js?v=340"></script><script type="module">
-import {tr} from './i18n.js?v=340'
-import {current,snapshot,toggle,watch} from './offline-store.js?v=340'
+<script src="de.js?v=341"></script><script src="uk.js?v=341"></script><script type="module">
+import {tr} from './i18n.js?v=341'
+import {current,snapshot,toggle,watch} from './offline-store.js?v=341'
 const owner=current()
 const info=document.getElementById('info')
 function render(){

@@ -37,6 +37,14 @@ with sync_playwright() as pw:
         p.set_input_files('#babyForm input[type=file]','familio-180.png')
         p.click('#babyForm button')
         p.wait_for_selector('#babyHome .babyPortrait',state='attached')
+        assert p.locator('#babyBody .tileGrid button svg').count()==14
+        assert p.eval_on_selector('#babyBody .tileGrid','''grid=>{
+            const tiles=[...grid.children]
+            return tiles.every((tile,i)=>tile.scrollWidth<=tile.clientWidth+1 &&
+                tile.offsetTop===tiles[i^1].offsetTop)
+        }''')
+        p.click('[data-baby-view=profile]')
+        p.click('#babyEdit .close')
         p.click('.babyTimer button')
         p.wait_for_selector('#babyBody .babyClock')
         p.clock.set_fixed_time('2026-05-10T11:00:00Z')
