@@ -1,6 +1,6 @@
-import {tr,locale,onLanguageChange} from './i18n.js?v=350'
-import {consumption,distinctWaste} from './collections.js?v=350'
-import {setupRegion} from './region.js?v=350'
+import {tr,locale,onLanguageChange} from './i18n.js?v=360'
+import {consumption,distinctWaste} from './collections.js?v=360'
+import {setupRegion} from './region.js?v=360'
 import Fuse from './lib/fuse-7.5.0.js'
 const $=id=>document.getElementById(id)
 const titles={waste:'Müllabfuhr',meter:'Energie & Wasser',wish:'Wunschlisten'}
@@ -238,7 +238,7 @@ export function setupHousehold(options){
   if(file.size>3000000)return fail()
   preview.textContent=tr('Wird geladen …')
   try{
-   worker=new Worker(new URL('./waste-worker.js?v=350',import.meta.url),{type:'module'})
+   worker=new Worker(new URL('./waste-worker.js?v=360',import.meta.url),{type:'module'})
    const job=worker
    timeout=setTimeout(fail,15000)
    worker.onerror=fail

@@ -865,3 +865,28 @@ body.locked22 #gate22{visibility:visible!important}
 #similarItems button,#useBonSum{width:100%;margin-top:5px;text-align:left;background:var(--mint);color:var(--deep);overflow-wrap:anywhere}
 #priorReport summary{cursor:pointer;font-weight:650}
 #priorTotals .moneyLine{flex-wrap:wrap}
+
+/* Persönliche Breiten werden nur für ausgewählte Karten gesetzt. */
+#dashBlocks{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:10px}
+#dashBlocks>.half36{grid-column:span 1}
+#dashBlocks .half36 :is(button,.mini31){max-width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere;hyphens:auto}
+#dashBlocks .half36 .mini31{grid-template-columns:minmax(0,1fr);padding:12px}
+#dashBlocks .half36.link31 button{flex-direction:column;justify-content:center;text-align:center}
+#dashBlocks .half36.extra31>button{height:100%;padding:12px}
+#profile #layoutList .width36{grid-column:1/-1}
+#calendarMode{margin:12px 0}
+#weekTimeline>.row{justify-content:space-between;margin-bottom:10px}
+#weekTimeline>.row button{min-width:44px}
+.timelineDay{border:1px solid var(--line);background:var(--paper);border-radius:18px;margin:8px 0;padding:6px;overflow-wrap:anywhere}
+.timelineDay>button:first-child{text-align:left;width:100%;color:var(--ink);background:transparent}
+.timelineDay>button[aria-pressed=true]:first-child{color:var(--deep);background:var(--mint)}
+.timelineEvent{display:grid;grid-template-columns:6.5em minmax(0,1fr);align-items:center;width:100%;padding:9px 5px;text-align:left;background:transparent;overflow-wrap:anywhere}
+.timelineEvent strong{font-size:13px;font-variant-numeric:tabular-nums}
+.timelineEvent span{padding:5px 10px;border-left:3px solid var(--dot)}
+.timelineEvent small{display:block;color:var(--sub);font-weight:450;text-transform:none;letter-spacing:normal}
+#shopPrices{width:100%;background:var(--mint);color:var(--deep);margin-top:8px}
+#offlineWarning,#backupWarning{padding:12px;border-radius:16px;background:var(--peach);color:var(--tile);overflow-wrap:anywhere}
+.formSection{margin:20px 0 4px;padding-top:12px;border-top:1px solid var(--line);font-size:15px;color:var(--deep)}
+.formIcon36{width:23px;height:23px;flex:none;stroke:var(--brand);stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.row:has(.formIcon36) h2{flex:1;min-width:0;font-size:19px;overflow-wrap:anywhere}
+@media(max-width:360px){.row:has(.formIcon36) h2{font-size:16px}.row:has(.formIcon36){gap:5px}}

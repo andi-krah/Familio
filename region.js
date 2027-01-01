@@ -1,5 +1,5 @@
-import {bridges} from './review.js?v=350'
-import {tr,locale,onLanguageChange} from './i18n.js?v=350'
+import {bridges} from './review.js?v=360'
+import {tr,locale,onLanguageChange} from './i18n.js?v=360'
 const $=id=>document.getElementById(id)
 const states={BW:'Baden-Württemberg',BY:'Bayern',BE:'Berlin',BB:'Brandenburg',HB:'Bremen',HH:'Hamburg',HE:'Hessen',MV:'Mecklenburg-Vorpommern',NI:'Niedersachsen',NW:'Nordrhein-Westfalen',RP:'Rheinland-Pfalz',SL:'Saarland',SN:'Sachsen',ST:'Sachsen-Anhalt',SH:'Schleswig-Holstein',TH:'Thüringen'}
 const condition=n=>n===0?'☀️ '+tr('Klar'):n<=2?'🌤️ '+tr('Leicht bewölkt'):n===3?'☁️ '+tr('Bewölkt'):n<=48?'🌫️ '+tr('Nebel'):n>=95?'⛈️ '+tr('Gewitter'):n>=71&&n<=77||n>=85?'❄️ '+tr('Schnee'):'🌧️ '+tr('Regen')
@@ -118,8 +118,11 @@ export function setupRegion({uid,today,jump,render,selected,node,button,date}){
    const data=sets.flatMap((entries,i)=>entries.map(h=>({start:h.startDate,end:h.endDate,icon:i?'🎒':'📅',title:h.name[0].text}))).sort((a,b)=>a.start.localeCompare(b.start))
    const included=data.filter(h=>h.end>=y+'-01-01'&&h.start<=y+'-12-31')
    holidays.set(y,[...included,...bridges(sets[0],y)])
-   if(year()===y)$('regionStatus').textContent=data.length?'':tr('Keine passenden Einträge.')
-   drawDates();render()
+   if(year()===y){
+    $('regionStatus').textContent=data.length?'':tr('Keine passenden Einträge.')
+    drawDates()
+   }
+   render()
   }catch{
    if(token===regionTicket){
     holidays.set(y,null)
@@ -127,8 +130,12 @@ export function setupRegion({uid,today,jump,render,selected,node,button,date}){
    }
   }finally{if(token===regionTicket)pending.delete(y)}
  }
- function reload(){
+ let requestedYear
+ function reload(event){
   if(!$('regionYear').reportValidity()||!year())return
+  // Ein später Fokusverlust darf das gerade angetippte Ziel nicht ersetzen.
+  if(event.type==='change'&&requestedYear===year()&&state===$('region20').value)return
+  requestedYear=year()
   regionTicket++;pending.clear();holidays.clear()
   state=$('region20').value;persist()
   $('regionStatus').textContent='';drawDates();render()

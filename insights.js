@@ -57,3 +57,16 @@ export function logbook(bons){
  }
  return entries.reverse()
 }
+
+// Pro Händler zählt der jüngste Einkauf. Bei gleichem Datum den
+// niedrigeren Positionspreis zeigen. Preiseinheiten bleiben getrennt.
+export function latestByStore(offers){
+ const stores=new Map()
+ for(const offer of offers){
+  const key=keyFor(offer.row.titel||'')
+  if(!key||offer.row.gemeinsam!==true)continue
+  const old=stores.get(key)
+  if(!old||offer.row.tag>old.row.tag||offer.row.tag===old.row.tag&&offer.price<old.price)stores.set(key,offer)
+ }
+ return [...stores.values()].sort((a,b)=>a.price-b.price)
+}

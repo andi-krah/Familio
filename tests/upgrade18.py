@@ -49,6 +49,8 @@ with sync_playwright() as pw:
         p.click('#pricePanel summary')
         p.wait_for_selector('#prices details summary')
         assert '1,333' in p.inner_text('#prices'),p.inner_text('#prices')
+        p.click('#prices details summary')
+        assert p.locator('#prices details h3').count()==2
         p.click('#archivePanel summary')
         p.fill('#findReceipt','Tank 1')
         assert p.locator('#archive button').count()==1

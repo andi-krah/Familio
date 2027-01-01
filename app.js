@@ -1,25 +1,25 @@
-import {searchMatches,coincides} from './alltag.js?v=350'
-import {monthlyUsage} from './review.js?v=350'
-import {setupWidgets} from './widgets.js?v=350'
-import {setupDocuments,ownDocuments,recoverDocuments} from './documents.js?v=350'
-import {plans} from './plans.js?v=350'
-import {gate} from './gate.js?v=350'
-import {setupBaby} from './baby.js?v=350'
+import {searchMatches,coincides,calendarDays,droppedTables} from './alltag.js?v=360'
+import {monthlyUsage} from './review.js?v=360'
+import {setupWidgets} from './widgets.js?v=360'
+import {setupDocuments,ownDocuments,recoverDocuments} from './documents.js?v=360'
+import {plans} from './plans.js?v=360'
+import {gate} from './gate.js?v=360'
+import {setupBaby} from './baby.js?v=360'
 let baby
 let openReview,openDocuments,planning,payments=async()=>[]
-import {setupHousehold} from './household.js?v=350'
+import {setupHousehold} from './household.js?v=360'
 let household,foodSearch=()=>[],financeSearch=async()=>[]
-import {receipts,logbook,prices,thresholds,keyFor} from './insights.js?v=350'
-import {setupMembers} from './members.js?v=350'
+import {receipts,logbook,prices,latestByStore,thresholds,keyFor} from './insights.js?v=360'
+import {setupMembers} from './members.js?v=360'
 let budgetWarnings=[]
-import {periods,report,deadlineState,previousPeriod} from './reports.js?v=350'
-import {parseReceipt,enhanceReceipt,suggestCategory,allocation} from './receipt.js?v=350'
+import {periods,report,deadlineState,previousPeriod} from './reports.js?v=360'
+import {parseReceipt,enhanceReceipt,suggestCategory,allocation} from './receipt.js?v=360'
 let deadlineCount=0
-import {setupFamily} from './family.js?v=350'
+import {setupFamily} from './family.js?v=360'
 let familyHub
-import * as offline from './offline-store.js?v=350'
-import {tr,countLabel,locale,setupLanguage,onLanguageChange} from './i18n.js?v=350'
-import {setup as setupScan, recognizePage, receiptLines} from "./scan.js?v=350"
+import * as offline from './offline-store.js?v=360'
+import {tr,countLabel,locale,setupLanguage,onLanguageChange} from './i18n.js?v=360'
+import {setup as setupScan, recognizePage, receiptLines} from "./scan.js?v=360"
 import {createClient} from './sdk.js'
 import {url,key} from './config.js'
 let offlineOwner
@@ -35,7 +35,8 @@ function fmt(date,options){
 }
 const iso=d=>d.toISOString().slice(0,10)
 const shift=(day,n)=>iso(new Date(Date.parse(day)+n*86400000))
-const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin'}).format(new Date())
+const berlinDate=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin'})
+const today=()=>berlinDate.format(new Date())
 let selected=today(), events=[], demo=false,user,editId,editRev,writer,seq=0
 // Nur unveränderte Beispieldaten lokalisieren, niemals frei eingegebene Texte.
 const demoFields=new Map()
@@ -724,7 +725,19 @@ function initTasks(){
  if(demo)tasks=['Altglas wegbringen','Sporttasche packen','Wochenmarkt besuchen','Pflanzen gießen','Bücher zurückgeben','Fotos sortieren'].map((titel,i)=>({id:String(i),titel,person:[null,'3','1','2','3',null][i],tag:i===5?null:shift(today(),[-1,0,1,1,3,0][i]),zeit:[null,null,'09:00','17:00',null,null][i],vorlauf:i===2?15:null,prioritaet:i===0?'Hoch':i===5?'Niedrig':'Normal',erledigt:false}))
 }
 
-$('goNew').onclick=()=>$('newMenu').showModal()
+$('goNew').onclick=()=>{
+ const order={home:['newEvent','newTask'],tasks:['newTask','newEvent'],shop:['newItem','newReceipt'],
+  money:['newMoney','newReceipt'],food:$('book').hidden?['newMeal','newDish']:['newDish','newMeal']}
+ const priority=$('smartPlus').checked?order[view]||[]:[]
+ const grid=$('newMenu').querySelector('.tileGrid')
+ const buttons=[...grid.children]
+ const first=buttons.filter(b=>priority.includes(b.id)&&!b.hidden&&!b.classList.contains('omit22'))
+ if(first.length){
+  grid.prepend(...first)
+  $('newMenu').addEventListener('close',()=>grid.append(...buttons),{once:true})
+ }
+ $('newMenu').showModal()
+}
 $('newEvent').onclick=()=>{
  $('newMenu').close()
  if(view!=='home')jump(today())
@@ -745,11 +758,12 @@ function dashboard(){
   b.setAttribute('aria-label',tr('Kalender öffnen · ')+day)
   b.onclick=()=>jump(day);$('week').append(b)
  }
+ const week=calendarDays(events,d,7,shift)
  const upcoming=$('weekAhead')
  upcoming.replaceChildren(element('h2',tr('Nächste sieben Tage')))
  for(let n=0;n<7;n++){
   const day=shift(d,n)
-  const entries=events.filter(e=>onDay(e,day))
+  const entries=week.get(day)
   if(!entries.length)continue
   const b=element('button','','aheadDay')
   const label=fmt(new Date(day),{weekday:'short',day:'numeric',month:'numeric'})
@@ -758,7 +772,7 @@ function dashboard(){
   upcoming.append(b)
  }
  if(upcoming.children.length===1)upcoming.append(element('p',tr('Keine Termine in den nächsten sieben Tagen.')))
- const daily=events.filter(e=>onDay(e,d))
+ const daily=week.get(d)
  $('agendaCount').textContent=' · '+daily.length
  summary31('calendar',countLabel(daily.length,'Termin'),daily[0]?.titel)
  $('agenda').replaceChildren()
@@ -846,11 +860,16 @@ async function loadItems(){
 }
 // Offline gesetzte Haken übertragen und die offene Liste für später merken.
 async function syncOffline(list){
+ if(!offlineOwner)return
  try{
   await offline.sync(offlineOwner,list,async ids=>{
    check(await db.from('einkauf').update({erledigt:true}).in('id',ids).eq('erledigt',false))
   })
- }catch(e){console.warn(e)}
+  $('offlineWarning').hidden=true
+ }catch{
+  $('offlineWarning').hidden=false
+  $('offlineWarning').textContent=tr('Offline-Liste nicht synchronisiert. Verbindung und Gerätespeicher prüfen. Websitedaten behalten.')
+ }
 }
 function productForm(x){
  itemId=x?.id||null
@@ -940,7 +959,7 @@ function setupDashboard(account){
   return {deck:clean([...order,...keys]),off:keys.filter(k=>!visible.includes(k)||legacy&&k==='week'&&v.week===false),
    compact:v.compact===true,greet:v.greet!==false,date:v.date!==false,icons:v.icons!==false,
    tone:['sea','berry','forest','apricot'].includes(v.tone)?v.tone:'default',space:['tight','wide'].includes(v.space)?v.space:'normal',
-   brief:clean(v.brief),colors:Object.fromEntries(keys.filter(k=>['mint','lilac','peach'].includes(v.colors?.[k])).map(k=>[k,v.colors[k]]))}
+   half:clean(v.half),brief:clean(v.brief),colors:Object.fromEntries(keys.filter(k=>['mint','lilac','peach'].includes(v.colors?.[k])).map(k=>[k,v.colors[k]]))}
  }
  function snapshot(){return {...layout,visible:keys.filter(k=>!layout.off.includes(k))}}
  let layout=restore(),presets=[]
@@ -970,7 +989,9 @@ function setupDashboard(account){
   for(const k of layout.deck){
    const section=group(k)
    section.hidden=layout.off.includes(k)||k==='intro'&&!layout.date&&!layout.greet&&!layout.icons
-   section.classList.toggle('brief31',layout.brief.includes(k))
+   const half=layout.half.includes(k)
+   section.classList.toggle('half36',half)
+   section.classList.toggle('brief31',half||layout.brief.includes(k))
    section.dataset.color=layout.colors[k]||''
    $('dashBlocks').append(section)
   }
@@ -1060,8 +1081,10 @@ function setupDashboard(account){
     options.hidden=!options.hidden
     style.setAttribute('aria-expanded',String(!options.hidden))
    }
-   if(['shopping','tasks','calendar'].includes(k)){
-    const size=element('button',tr(layout.brief.includes(k)?'Kompakt':'Ausführlich'))
+   const mini=['shopping','tasks','calendar'].includes(k)
+   let size
+   if(mini){
+    size=element('button',tr(layout.brief.includes(k)?'Kompakt':'Ausführlich'))
     size.onclick=()=>{
      layout.brief=layout.brief.includes(k)?layout.brief.filter(id=>id!==k):[...layout.brief,k]
      size.textContent=tr(layout.brief.includes(k)?'Kompakt':'Ausführlich')
@@ -1074,7 +1097,23 @@ function setupDashboard(account){
    for(const [id,title] of Object.entries({'':'Standard',mint:'Minze',lilac:'Lavendel',peach:'Aprikose'}))color.add(new Option(tr(title),id))
    color.value=layout.colors[k]||''
    color.onchange=()=>{layout.colors[k]=color.value;commit()}
-   options.append(color,arrows);row.append(style,options)
+   options.append(color)
+   if(mini||group(k).classList.contains('link31')||['globalSearch','docsHome','weatherHome','daysHome','bridgeHome','wasteHome','meterHome','reviewHome'].includes(k)){
+    const width=element('select','','width36')
+    width.setAttribute('aria-label',tr('Kartenbreite'))
+    width.add(new Option(tr('Ganze Breite'),'wide'))
+    width.add(new Option(tr('Halbe Breite'),'half'))
+    width.value=layout.half.includes(k)?'half':'wide'
+    const updateSize=()=>{if(size){size.disabled=width.value==='half';size.textContent=tr(size.disabled||layout.brief.includes(k)?'Kompakt':'Ausführlich')}}
+    updateSize()
+    width.onchange=()=>{
+     layout.half=layout.half.filter(id=>id!==k)
+     if(width.value==='half')layout.half.push(k)
+     updateSize();commit()
+    }
+    options.append(width)
+   }
+   options.append(arrows);row.append(style,options)
    handle.onpointerdown=e=>{
     if(!e.isPrimary||e.button!==0)return
     list.setPointerCapture(e.pointerId)
@@ -1179,6 +1218,52 @@ function drawSearch(){
  else if(found.length>20)box.append(element('p',tr('Weitere Treffer: Bitte genauer suchen.'),'empty'))
 }
 $('search').oninput=drawSearch
+let weekMode=false
+function weekly(visible){
+ const root=$('weekTimeline')
+ root.replaceChildren()
+ root.hidden=!weekMode
+ $('monthPanel').hidden=weekMode
+ $('calendarMonth').setAttribute('aria-pressed',String(!weekMode))
+ $('calendarWeek').setAttribute('aria-pressed',String(weekMode))
+ if(!weekMode)return
+ const monday=shift(selected,-((new Date(selected).getUTCDay()+6)%7))
+ const header=element('div','','row')
+ for(const n of [-7,0,7]){
+  const b=element('button',n<0?'‹':n>0?'›':tr('Heute'))
+  const target=n?shift(selected,n):today()
+  b.disabled=target<'2000-01-01'||target>'2100-12-31'
+  b.setAttribute('aria-label',tr(n<0?'Vorige Woche':n?'Nächste Woche':'Heute'))
+  b.onclick=()=>show(target)
+  header.append(b)
+ }
+ root.append(header)
+ for(const [day,list] of calendarDays(visible,monday,7,shift)){
+  const section=element('section','','timelineDay')
+  const heading=element('button',fmt(new Date(day),{weekday:'long',day:'numeric',month:'short',year:'numeric'}))
+  heading.disabled=day<'2000-01-01'||day>'2100-12-31'
+  heading.setAttribute('aria-pressed',String(selected===day))
+  heading.onclick=()=>{show(day);$('date').scrollIntoView({block:'start'})}
+  section.append(heading)
+  const birthdays=familyHub?.occurrences(day)||[]
+  if(birthdays.length)section.append(...familyHub.dayCards(day))
+  const extras=[...(household?.badges(day)||[]),...(baby?.badges(day)||[])]
+  for(const item of extras)section.append(element('p',item.label,'dayExtra'))
+  const time=e=>e.ganztags||e.tag<day?'':e.zeit.slice(0,5)
+  for(const e of list.sort((a,b)=>time(a).localeCompare(time(b)))){
+   const row=element('button','','timelineEvent')
+   row.style.setProperty('--dot',eventColor(e))
+   const text=element('span',e.titel)
+   text.append(element('small',[personFor(e)?.name||tr('Alle'),e.ort,range(e)].filter(Boolean).join(' · ')))
+   row.append(element('strong',time(e)||tr(e.ganztags?'ganztags':'Fortsetzung')),text)
+   row.onclick=()=>writer?editor(e):heading.click()
+   section.append(row)
+  }
+  root.append(section)
+ }
+}
+$('calendarWeek').onclick=()=>{weekMode=true;render()}
+$('calendarMonth').onclick=()=>{weekMode=false;render()}
 function render(){
  const order=e=>e.tag+(e.ganztags?'00:00':e.zeit)
  events.sort((a,b)=>order(a).localeCompare(order(b)))
@@ -1199,12 +1284,14 @@ function render(){
  const first=selected.slice(0,7)+'-01', offset=(new Date(first).getUTCDay()+6)%7
  $('month').textContent=fmt(new Date(first),{month:'long',year:'numeric'})
  $('date').textContent=fmt(new Date(selected),{weekday:'short',day:'numeric',month:'short'})
+ weekly(visible)
+ const monthDays=calendarDays(visible,shift(first,-offset),42,shift)
  const grid=$('grid'); grid.replaceChildren(...tr('Mo Di Mi Do Fr Sa So').split(' ').map(s=>element('span',s)))
  for(let i=-offset;i<42-offset;i++){
   const d=shift(first,i)
   if(i>=28&&i+offset>=35&&(i+offset)%7===0&&d.slice(0,7)!==first.slice(0,7))break
   const b=element('button',Number(d.slice(-2)),[d===selected?'chosen':'',d===today()?'now':'',d.slice(0,7)!==first.slice(0,7)?'muted':''].join(' '))
-  const matches=visible.filter(e=>onDay(e,d))
+  const matches=monthDays.get(d)
   b.setAttribute('aria-label',d+tr(' · Termine ')+matches.length)
   b.setAttribute('aria-pressed',String(d===selected))
   const extra=[...(household?.badges(d)||[]),...(baby?.badges(d)||[])]
@@ -1270,7 +1357,13 @@ async function start(){
  if(!user){await db.auth.signOut({scope:'local'});throw new DisplayError(tr('Profil fehlt. Bitte die Freigabe in Supabase prüfen.'))}
  writer=user.rolle==='planen'
  const sessionId=demo?'demo':(await db.auth.getSession()).data.session?.user.id
- if(!demo)offlineOwner=offline.activate(sessionId,writer)
+ if(!demo){
+  offlineOwner=offline.activate(sessionId,writer)
+  if(!offlineOwner){
+   $('offlineWarning').hidden=false
+   $('offlineWarning').textContent=tr('Offline-Liste nicht synchronisiert. Verbindung und Gerätespeicher prüfen. Websitedaten behalten.')
+  }
+ }
  await setupLanguage(demo?null:db,sessionId)
  if(!demo)await gate(sessionId)
  $('login').hidden=true
@@ -1398,6 +1491,40 @@ for(const id of ['generate','revoke'])$(id).onclick=async()=>{
   $('state').textContent=value?tr('Siri-Zugang aktiv.'):tr('Zugang widerrufen.')
  }catch(e){error(e)}
 }
+// Eingaben nur im Speicher beobachten. Erfolgreiches Speichern schließt direkt.
+function guardForms(){
+ const icons={edit:'newEvent',taskDialog:'newTask',product:'newItem',moneyDlg:'newMoney',mealDlg:'newMeal',recipeDlg:'newDish'}
+ for(const [id,source] of Object.entries(icons)){
+  const icon=$(source).querySelector('svg').cloneNode(true)
+  icon.setAttribute('class','formIcon36')
+  icon.setAttribute('aria-hidden','true')
+  $(id).querySelector('h2').before(icon)
+ }
+ const pending=new Set()
+ const question=()=>confirm(tr('Ungespeicherte Änderungen verwerfen?'))
+ const leave=e=>{if([...pending].some(d=>d.open)){e.preventDefault();e.returnValue=true}}
+ for(const id of ['edit','taskDialog','product','moneyDlg','bankDialog','mealDlg','recipeDlg','babyEdit','familyEditor','houseEdit']){
+  const dialog=$(id)
+  const changed=()=>{
+   if(!dialog.open)return
+   pending.add(dialog)
+   window.addEventListener('beforeunload',leave)
+  }
+  dialog.addEventListener('input',changed)
+  dialog.addEventListener('change',changed)
+  dialog.addEventListener('click',e=>{
+   if(e.target.closest('.close')&&pending.has(dialog)&&!question()){
+    e.preventDefault();e.stopImmediatePropagation()
+   }
+  },true)
+  dialog.addEventListener('cancel',e=>{if(pending.has(dialog)&&!question())e.preventDefault()})
+  dialog.addEventListener('close',()=>{
+   pending.delete(dialog)
+   if(!pending.size)window.removeEventListener('beforeunload',leave)
+  })
+ }
+}
+guardForms()
 document.querySelectorAll('.close').forEach(b=>b.onclick=()=>b.closest('dialog').close())
 $('repeat').onchange=()=>{
  const v=$('repeat').value
@@ -1637,7 +1764,7 @@ function initFinance(uid){
   button.disabled=true
   button.textContent=tr('PDF wird erstellt …')
   try{
-   const {financePDF}=await import('./pdf/export.js?v=350')
+   const {financePDF}=await import('./pdf/export.js?v=360')
    const blob=await financePDF({title,period,totals,sections,tr,euro,stamp:fmt(new Date(),{dateStyle:'long'})})
    if(view!=='money'||document.querySelector('dialog[open]')||lang!==locale)return
    pdfFile=new File([blob],filename,{type:'application/pdf'})
@@ -1832,13 +1959,24 @@ function initFinance(uid){
    const list=bons.filter(r=>search('findReceipt',[r.titel,r.tag,date(r),shortDate(r.tag),euro(r.cent),...(r.bon_artikel||[]).map(i=>i.name)]))
    show('archive',list.map(r=>line(r.titel,euro(r.cent),date(r)+(r.mit_foto?' · '+tr('Foto'):''),r)))
   }
+  let priceGroups
   function compare(){
-   const groups=prices(bons).filter(g=>search('findPrice',[g.name]))
+   priceGroups??=prices(bons)
+   const groups=priceGroups.filter(g=>search('findPrice',[g.name]))
    show('prices',groups.map(g=>{
     const box=document.createElement('details')
     const cost=n=>g.fuel?literPrice(n):euro(n)
     const best=g.offers.reduce((a,b)=>a.price<=b.price?a:b)
     box.append(element('summary',g.name+' · '+tr('Günstigster Preis')+' '+cost(best.price)+' · '+best.row.titel))
+    const stores=latestByStore(g.offers)
+    if(stores.length>1){
+     box.append(element('h3',tr('Letzter Preis je Händler')))
+     for(const {row,price} of stores){
+      const diff=price-stores[0].price
+      box.append(line(row.titel,cost(price),date(row)+' · '+(diff?'+'+cost(diff):tr('Günstigster Preis')),row))
+     }
+     box.append(element('h3',tr('Alle erfassten Preise')))
+    }
     for(const {row,price} of g.offers)box.append(line(row.titel,cost(price),date(row),row))
     return box
    }))
@@ -2867,6 +3005,16 @@ function initFinance(uid){
  })
  $('moneyLink').hidden=$('newMoney').hidden=false
  $('moneyLink').onclick=()=>{month=monthOf(today());navigate('money');return load()}
+ $('shopPrices').hidden=false
+ $('shopPrices').onclick=async()=>{
+  const text=$('quickName').value.trim()
+  await $('moneyLink').onclick()
+  if(view!=='money'||$('moneyContent').hidden)return
+  $('findPrice').value=text
+  $('pricePanel').open=true
+  $('findPrice').dispatchEvent(new Event('input'))
+  $('pricePanel').scrollIntoView({block:'start'})
+ }
  $('newReceipt').hidden=false
  $('newReceipt').onclick=async()=>{
   $('newMenu').close()
@@ -3101,8 +3249,11 @@ function setupBackups(uid){
   }
  }
  const includeDocs=$('includeDocs')
- includeDocs.checked=localStorage.getItem(scope+':docs')==='1'
- includeDocs.onchange=()=>localStorage.setItem(scope+':docs',Number(includeDocs.checked))
+ try{includeDocs.checked=localStorage.getItem(scope+':docs')==='1'}catch{includeDocs.checked=false}
+ includeDocs.onchange=()=>{
+  try{localStorage.setItem(scope+':docs',Number(includeDocs.checked))}
+  catch{includeDocs.checked=!includeDocs.checked;status.textContent=tr('Einstellung konnte nicht gespeichert werden.')}
+ }
  function recover(local){
   run(async()=>{
    await verify()
@@ -3114,7 +3265,7 @@ function setupBackups(uid){
  }
  $('recoverDocs').onclick=()=>recover(true)
  $('importDocs').onclick=()=>recover(false)
- async function save(){
+ async function save(automatic=false){
   status.textContent=tr('Sicherung läuft …')
   await verify()
   const data={}
@@ -3135,6 +3286,19 @@ function setupBackups(uid){
    }
   }
   await verify()
+  const keys=await transaction('readonly',s=>s.getAllKeys())
+  const previous=keys.length?await transaction('readonly',s=>s.get(keys.at(-1))):null
+  const drops=droppedTables(previous?.data,data)
+  const warning=$('backupWarning')
+  warning.hidden=!drops.length
+  if(drops.length){
+   const counts=drops.map(k=>tr(names[Object.keys(sources).indexOf(k)])+' '+previous.data[k].length+' → '+data[k].length)
+   warning.textContent=tr('Weniger Einträge als in der letzten Sicherung. Bitte prüfen.')+' '+counts.join(' · ')
+   if(automatic||!confirm(warning.textContent+' '+tr('Trotzdem sichern?'))){
+    status.textContent=tr('Sicherung pausiert. Alte Stände bleiben erhalten.')
+    return
+   }
+  }
   const stamp=new Date().toISOString()
   const snapshot={format:'Familio-1.2',created:stamp,data}
   if(includeDocs.checked){
@@ -3154,7 +3318,7 @@ function setupBackups(uid){
   if(document.hidden||!auto.checked||busy)return
   run(async()=>{
    await list()
-   if(!choice.value||new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin'}).format(new Date(choice.value))!==today())await save()
+   if(!choice.value||new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin'}).format(new Date(choice.value))!==today())await save(true)
   })
  }
  now.onclick=()=>run(save)
@@ -3178,6 +3342,7 @@ function setupBackups(uid){
    auto.checked=false
    await transaction('readwrite',s=>s.clear())
    await list()
+   $('backupWarning').hidden=true
    status.textContent=tr('Lokale Sicherungen gelöscht.')
   })
  }
