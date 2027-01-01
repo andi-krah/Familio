@@ -17,3 +17,17 @@ assert.equal(monthlyMoments('2025-02-03','2025-03-02').length,0)
 assert.equal(monthlyMoments('2025-02-03','2025-03-03')[0].months,1)
 assert.equal(month('2024-02-29',12),'2025-02-28')
 assert.equal(month(dateOf('2025-12-31T23:15:00Z'),12),'2027-01-01')
+
+import {sleepReport} from '../baby-time.js'
+const episode=(start,end)=>({kind:'sleep',started:instant(start),ended:end&&instant(end)})
+const nights=[
+ episode('2026-03-29T05:30'),
+ episode('2026-03-28T22:00','2026-03-28T23:30'),
+ episode('2026-03-29T03:30','2026-03-29T04:30')
+]
+const report=sleepReport(nights,'2026-03-28','2026-03-29',7,Date.parse(instant('2026-03-29T06:00')))
+assert.equal(report.stats.length,2)
+assert.equal(report.count,2)
+assert.equal(report.average,2*3600000)
+assert.equal(report.stats[1][1].total,90*60000)
+assert.equal(sleepReport([], '2026-03-28','2026-03-29',7).average,null)

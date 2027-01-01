@@ -1248,7 +1248,7 @@ globalThis.familio_uk = {
   "Weitere 12 Monate": "Ще 12 місяців",
   "Monat wurde geändert. Bitte erneut öffnen und prüfen.": "Запис за місяць змінено. Відкрийте знову й перевірте.",
   "Monatsfotos nicht verfügbar. Verbindung und SQL-Update 3.2.2 prüfen.": "Фото за місяцями недоступні. Перевірте з’єднання та оновлення SQL 3.2.2.",
-  "Familio · Version 3.6": "Familio · Версія 3.6",
+  "Familio · Version 3.7": "Familio · Версія 3.7",
   "Profilbild": "Фото профілю",
   "Profilbild entfernen": "Видалити фото профілю",
   "Fotogalerie": "Фотогалерея",
@@ -1318,5 +1318,17 @@ globalThis.familio_uk = {
   "Offline-Liste nicht synchronisiert. Verbindung und Gerätespeicher prüfen. Websitedaten behalten.": "Офлайн-список не синхронізовано. Перевір з’єднання й пам’ять пристрою. Не видаляй дані сайту.",
   "Weniger Einträge als in der letzten Sicherung. Bitte prüfen.": "Записів менше, ніж у попередній резервній копії. Перевір дані.",
   "Trotzdem sichern?": "Усе одно створити копію?",
-  "Sicherung pausiert. Alte Stände bleiben erhalten.": "Резервне копіювання призупинено. Попередні копії збережено."
+  "Sicherung pausiert. Alte Stände bleiben erhalten.": "Резервне копіювання призупинено. Попередні копії збережено.",
+  "Auf der Startseite eine Karte gedrückt halten und an die gewünschte Stelle ziehen.": "На головній сторінці утримуйте картку й перетягніть її в потрібне місце.",
+  "Wischen · rechts abhaken oder wieder öffnen · links bearbeiten": "Проведіть праворуч, щоб відмітити або повернути, ліворуч — щоб редагувати",
+  "Schlafanalyse": "Аналіз сну",
+  "Ø Wachphase": "Середній час неспання",
+  "Erfasste Wachphasen": "Записані періоди неспання",
+  "Für eine Wachphase sind zwei aufeinanderfolgende Schlafzeiten nötig.": "Для визначення періоду неспання потрібні два послідовні записи сну.",
+  "Vorige Messung": "Попереднє вимірювання",
+  "Nächste Messung": "Наступне вимірювання",
+  "Zur Vormessung": "Зміна від попереднього вимірювання",
+  "Erste Messung": "Перше вимірювання",
+  "WHO-Referenz anzeigen": "Показати норми ВООЗ",
+  "cm": "см"
 }
