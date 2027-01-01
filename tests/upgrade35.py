@@ -40,6 +40,7 @@ with sync_playwright() as pw:
         assert p.is_hidden('#calendarConflicts')
         p.check('#allDay')
         assert p.is_visible('#calendarConflicts')
+        p.once('dialog',lambda dialog:dialog.accept())
         p.click('#edit .close')
         p.click('#goShop')
         p.fill('#quickName','Hafermilch')

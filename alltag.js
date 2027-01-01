@@ -16,3 +16,23 @@ export function coincides(a,b){
  // Für Einzeltermine ist nur der Beginn bekannt.
  return !!(a.ganztags||b.ganztags||a.bis||b.bis||a.zeit.slice(0,5)===b.zeit.slice(0,5))
 }
+
+// Termine auf den sichtbaren Zeitraum begrenzen, dann einmal je Tag zuordnen.
+export function calendarDays(events,start,length,shift){
+ const days=new Map(Array.from({length},(_,i)=>[shift(start,i),[]]))
+ const last=shift(start,length-1)
+ for(const event of events){
+  if(event.tag>last)break
+  const end=event.bis||event.tag
+  if(end<start)continue
+  for(let day=event.tag<start?start:event.tag;day<=last&&day<=end;day=shift(day,1))days.get(day).push(event)
+ }
+ return days
+}
+
+export function droppedTables(previous,data){
+ return Object.keys(data).filter(key=>{
+  const before=previous?.[key]?.length,after=data[key].length
+  return before>0&&(after===0||before>=10&&after*2<=before)
+ })
+}

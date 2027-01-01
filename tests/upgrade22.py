@@ -81,7 +81,7 @@ with sync_playwright() as pw:
         c=p.context.new_cdp_session(p)
         c.send('WebAuthn.enable')
         c.send('WebAuthn.addVirtualAuthenticator',{'options':{'protocol':'ctap2','transport':'internal','hasResidentKey':True,'hasUserVerification':True,'isUserVerified':True}})
-        p.evaluate("async()=>{await (await import('./gate.js?v=350')).gate('tester')}")
+        p.evaluate("async()=>{await (await import('./gate.js?v=360')).gate('tester')}")
         p.click('#settings')
         p.on('dialog',lambda d:d.accept())
         p.click('#security32 summary');p.click('#protect')

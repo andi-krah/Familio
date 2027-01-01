@@ -1,4 +1,4 @@
-import {tr,locale,onLanguageChange} from './i18n.js?v=350'
+import {tr,locale,onLanguageChange} from './i18n.js?v=360'
 const $=id=>document.getElementById(id)
 function make(tag,text){
  const el=document.createElement(tag);el.textContent=text;return el
@@ -69,6 +69,8 @@ export function plans({uid,today,shift,region,entries,jump,writer}){
   }
   if(tiles.every(x=>x.classList.contains('omit22'))&&tiles.length){set(tiles[0].id,'on');prefs()}
  }
+ $('smartPlus').checked=get('smartPlus')!=='off'
+ $('smartPlus').onchange=()=>set('smartPlus',$('smartPlus').checked?'on':'off')
  prefs();onLanguageChange(prefs)
  $('sunday').checked=get('sun')==='1'
  $('sunday').onchange=()=>set('sun',Number($('sunday').checked))
