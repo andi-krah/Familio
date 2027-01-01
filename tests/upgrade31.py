@@ -28,6 +28,14 @@ with sync_playwright() as pw:
         p.goto(url)
         p.click('#demo')
         p.click('#settings');p.click('#layoutSettings summary');p.click('[data-show=add]')
+        for width in [320,393,430,360]:
+            p.set_viewport_size({'width':width,'height':800})
+            assert p.eval_on_selector_all('#layoutList.adding32 .layoutRow',"""rows=>
+                rows.length>0 && rows.every(row=>{
+                    const button=row.querySelector('.showBlock')
+                    return button.clientWidth>=row.clientWidth-8 &&
+                        button.scrollWidth<=button.clientWidth+1 && button.offsetHeight<=72
+                })"""),(lang,width)
         p.fill('#cardQuery','Докум' if lang=='uk-UA' else 'Doku')
         assert p.locator('#layoutList .layoutRow:visible').count()==1
         p.click('#docsHomeSwitch')
