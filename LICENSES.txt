@@ -7555,3 +7555,5 @@ Fuse.js 7.5.0 · Apache License 2.0
 Lizenz: lib/fuse.js-LICENSE.txt · https://github.com/krisk/Fuse
 Open-Meteo und GeoNames · CC BY 4.0 · https://open-meteo.com/ · gerundete Werte, übersetzte Wetterzustände
 OpenHolidays API · Open Database License · https://www.openholidaysapi.org/ · übersetzte Bezeichnungen
+
+Fuse.js 7.1.0 (Basic), Copyright 2025 Kiro Risk. https://github.com/krisk/Fuse · Apache 2.0, siehe lib/fuse/LICENSE

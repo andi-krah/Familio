@@ -1,24 +1,25 @@
-import {monthlyUsage} from './review.js?v=343'
-import {setupWidgets} from './widgets.js?v=343'
-import {setupDocuments,ownDocuments,recoverDocuments} from './documents.js?v=343'
-import {plans} from './plans.js?v=343'
-import {gate} from './gate.js?v=343'
-import {setupBaby} from './baby.js?v=343'
+import {searchMatches,coincides} from './alltag.js?v=350'
+import {monthlyUsage} from './review.js?v=350'
+import {setupWidgets} from './widgets.js?v=350'
+import {setupDocuments,ownDocuments,recoverDocuments} from './documents.js?v=350'
+import {plans} from './plans.js?v=350'
+import {gate} from './gate.js?v=350'
+import {setupBaby} from './baby.js?v=350'
 let baby
 let openReview,openDocuments,planning,payments=async()=>[]
-import {setupHousehold} from './household.js?v=343'
+import {setupHousehold} from './household.js?v=350'
 let household,foodSearch=()=>[],financeSearch=async()=>[]
-import {receipts,logbook,prices,thresholds,keyFor} from './insights.js?v=343'
-import {setupMembers} from './members.js?v=343'
+import {receipts,logbook,prices,thresholds,keyFor} from './insights.js?v=350'
+import {setupMembers} from './members.js?v=350'
 let budgetWarnings=[]
-import {periods,report,deadlineState} from './reports.js?v=343'
-import {parseReceipt,enhanceReceipt,suggestCategory,allocation} from './receipt.js?v=343'
+import {periods,report,deadlineState,previousPeriod} from './reports.js?v=350'
+import {parseReceipt,enhanceReceipt,suggestCategory,allocation} from './receipt.js?v=350'
 let deadlineCount=0
-import {setupFamily} from './family.js?v=343'
+import {setupFamily} from './family.js?v=350'
 let familyHub
-import * as offline from './offline-store.js?v=343'
-import {tr,countLabel,locale,setupLanguage,onLanguageChange} from './i18n.js?v=343'
-import {setup as setupScan, recognizePage, receiptLines} from "./scan.js?v=343"
+import * as offline from './offline-store.js?v=350'
+import {tr,countLabel,locale,setupLanguage,onLanguageChange} from './i18n.js?v=350'
+import {setup as setupScan, recognizePage, receiptLines} from "./scan.js?v=350"
 import {createClient} from './sdk.js'
 import {url,key} from './config.js'
 let offlineOwner
@@ -744,6 +745,19 @@ function dashboard(){
   b.setAttribute('aria-label',tr('Kalender öffnen · ')+day)
   b.onclick=()=>jump(day);$('week').append(b)
  }
+ const upcoming=$('weekAhead')
+ upcoming.replaceChildren(element('h2',tr('Nächste sieben Tage')))
+ for(let n=0;n<7;n++){
+  const day=shift(d,n)
+  const entries=events.filter(e=>onDay(e,day))
+  if(!entries.length)continue
+  const b=element('button','','aheadDay')
+  const label=fmt(new Date(day),{weekday:'short',day:'numeric',month:'numeric'})
+  b.append(element('strong',label),element('span',entries.slice(0,3).map(e=>(e.ganztags?'':e.zeit.slice(0,5)+' · ')+e.titel).join('\n')+(entries.length>3?'\n＋ '+(entries.length-3):'')),element('b','›'))
+  b.onclick=()=>jump(day)
+  upcoming.append(b)
+ }
+ if(upcoming.children.length===1)upcoming.append(element('p',tr('Keine Termine in den nächsten sieben Tagen.')))
  const daily=events.filter(e=>onDay(e,d))
  $('agendaCount').textContent=' · '+daily.length
  summary31('calendar',countLabel(daily.length,'Termin'),daily[0]?.titel)
@@ -773,7 +787,24 @@ function itemRow(x){
  if(writer){label.append(element('span','›','arrow'));label.onclick=()=>productForm(x)}
  r.append(tick,label);return r
 }
+function suggestItems(){
+ const box=$('similarItems'),field=$('quickName')
+ const q=field.value.trim()
+ box.replaceChildren();box.hidden=true
+ if(!writer||q.length<2||shopError)return
+ const found=searchMatches(items.filter(i=>!i.erledigt),q,x=>x.produkt)
+ if(!found.length)return
+ box.hidden=false
+ box.append(element('small',tr('Schon auf der Liste · zum Bearbeiten antippen')))
+ for(const x of found.slice(0,4)){
+  const b=element('button',[x.produkt,x.menge].filter(Boolean).join(' · '))
+  b.onclick=()=>productForm(x)
+  box.append(b)
+ }
+}
+$('quickName').oninput=suggestItems
 function drawItems(){
+ suggestItems()
  const open=items.filter(x=>!x.erledigt),done=items.filter(x=>x.erledigt)
  navCount('goShop',shopError?0:open.length)
  $('totals').textContent=shopError?tr('Liste nicht aktuell'):open.length+tr(' offen · ')+done.length+tr(' gekauft')
@@ -865,13 +896,13 @@ async function saveItem(action,x){
 }
 $('quick').onsubmit=async e=>{
  e.preventDefault();const produkt=$('quickName').value.trim()
- if(produkt&&await saveItem('save',{produkt,menge:'',gruppe:'Automatisch'})&&$('quickName').value.trim()===produkt)$('quickName').value=''
+ if(produkt&&await saveItem('save',{produkt,menge:'',gruppe:'Automatisch'})&&$('quickName').value.trim()===produkt){$('quickName').value='';suggestItems()}
 }
 $('itemForm').onsubmit=async e=>{
  e.preventDefault();const produkt=$('productName').value.trim()
  if(!produkt)return alert(tr('Bitte gib einen Produktnamen ein.'))
  if(await saveItem('save',{id:itemId,revision:itemRev,produkt,menge:$('itemAmount').value.trim(),gruppe:$('group').value})){
-  if(!itemId)$('quickName').value=''
+  if(!itemId){$('quickName').value='';suggestItems()}
   $('product').close()
  }
 }
@@ -981,7 +1012,8 @@ function setupDashboard(account){
   list.replaceChildren()
   const adding=mode==='add'
   const q=$('cardQuery').value.trim().toLocaleLowerCase(locale)
-  const shown=layout.deck.filter(k=>layout.off.includes(k)===adding&&(!adding||tr(names[k]).toLocaleLowerCase(locale).includes(q)))
+  const candidates=layout.deck.filter(k=>layout.off.includes(k)===adding)
+  const shown=adding?searchMatches(candidates,q,k=>tr(names[k])):candidates
   $('cardEmpty').hidden=shown.length>0
   $('cardEmpty').textContent=tr(adding?'Keine passenden Einträge.':'Noch keine Karten ausgewählt.')
   list.classList.toggle('adding32',adding)
@@ -1133,7 +1165,7 @@ function drawSearch(){
  const q=$('search').value.trim().toLowerCase(),box=$('hits')
  box.replaceChildren()
  if(q.length<2)return
- const found=events.filter(e=>[e.titel,e.ort,personFor(e)?.name].join(' ').toLowerCase().includes(q))
+ const found=searchMatches(events,q,e=>[e.titel,e.ort,personFor(e)?.name].join(' '))
  const now=today(),next=found.filter(e=>lastDay(e)>=now),past=found.filter(e=>lastDay(e)<now).reverse()
  for(const e of [...next,...past].slice(0,20)){
   const b=element('button','','card'),info=element('div','')
@@ -1389,7 +1421,7 @@ function editor(item){
  $('person').replaceChildren(new Option(tr('Ganze Familie'),''),...people.map(p=>new Option(p.name,p.id)))
  $('person').value=item?(item.person||''):filter
  $('lead').value=item?String(item.vorlauf??''):'30'
- $('series').hidden=!!item;$('remove').hidden=!item;$('repeat').onchange();$('edit').showModal()
+ $('series').hidden=!!item;$('remove').hidden=!item;$('repeat').onchange();previewConflicts();$('edit').showModal()
 }
 $('add').onclick=()=>editor()
 function toggleAllDay(){
@@ -1401,16 +1433,35 @@ async function termError(e){
  await refresh()
  alert(tr('Dieser Termin wurde inzwischen geändert oder gelöscht. Deine Aktion wurde nicht gespeichert. Bitte schließe das Fenster und öffne den Termin neu.'))
 }
+function eventSeries(data){
+ const step=$('repeat').value
+ return Array.from({length:step!=='0'?Number($('count').value):1},(_,i)=>{
+  const tag=repeatDay(data.tag,step,i)
+  return {...data,tag,bis:data.bis&&shift(tag,(Date.parse(data.bis)-Date.parse(data.tag))/86400000)}
+ })
+}
+function previewConflicts(){
+ const box=$('calendarConflicts')
+ box.hidden=true;box.replaceChildren()
+ const tag=$('day').value,bis=$('until').value
+ if(!tag||!$('day').validity.valid||bis&&bis<tag||!$('count').validity.valid)return
+ const series=eventSeries({tag,bis:bis>tag?bis:null,person:$('person').value,zeit:$('time').value,ganztags:$('allDay').checked})
+ const conflicts=events.filter(x=>x.id!==editId&&series.some(r=>coincides(r,x)))
+ if(!conflicts.length)return
+ box.hidden=false
+ box.append(element('strong',tr('Mögliche Überschneidungen')+' · '+conflicts.length))
+ for(const x of conflicts.slice(0,3)){
+  box.append(element('p',[fmt(new Date(x.tag),{dateStyle:'short'}),x.ganztags?tr('ganztags'):x.zeit.slice(0,5),x.titel].join(' · ')))
+ }
+}
+$('event').addEventListener('input',previewConflicts)
+$('event').addEventListener('change',previewConflicts)
 $('event').onsubmit=async e=>{
  e.preventDefault()
  const data={person:$('person').value||null,vorlauf:$('lead').value===''?null:Number($('lead').value),titel:$('title').value.trim(),tag:$('day').value,zeit:$('allDay').checked?'09:00':$('time').value,ganztags:$('allDay').checked,bis:$('until').value>$('day').value?$('until').value:null,ort:$('place').value.trim(),art:$('eventKind').value}
  if(!data.titel)return alert(tr('Bitte gib einen Titel ein.'))
  if($('until').value&&$('until').value<data.tag)return alert(tr('Das Enddatum liegt vor dem Beginn.'))
- const step=$('repeat').value
- const rows=Array.from({length:step!=='0'?Number($('count').value):1},(_,i)=>{
-  const tag=repeatDay(data.tag,step,i)
-  return {...data,tag,bis:data.bis&&shift(tag,(Date.parse(data.bis)-Date.parse(data.tag))/86400000)}
- })
+ const rows=eventSeries(data)
  e.submitter.disabled=true
  try{
   if(demo){events=events.filter(x=>x.id!==editId);events.push(...rows.map(r=>({...r,id:crypto.randomUUID()})))}
@@ -1586,7 +1637,7 @@ function initFinance(uid){
   button.disabled=true
   button.textContent=tr('PDF wird erstellt …')
   try{
-   const {financePDF}=await import('./pdf/export.js?v=343')
+   const {financePDF}=await import('./pdf/export.js?v=350')
    const blob=await financePDF({title,period,totals,sections,tr,euro,stamp:fmt(new Date(),{dateStyle:'long'})})
    if(view!=='money'||document.querySelector('dialog[open]')||lang!==locale)return
    pdfFile=new File([blob],filename,{type:'application/pdf'})
@@ -1610,6 +1661,18 @@ function initFinance(uid){
   $('reportNext').disabled=keys.at(-1)==='2100-12'
   $('reportTotals').replaceChildren(line(tr('Einnahmen'),euro(totals.income)),line(tr('Ausgaben'),euro(totals.expenses)),
    line(tr('Rücklagen'),euro(totals.saved)),line(tr('Saldo'),euro(totals.net)))
+  const prior=previousPeriod(keys)
+  $('priorReport').hidden=!prior.length
+  const comparison=$('priorTotals')
+  comparison.replaceChildren()
+  if(prior.length){
+   const before=report(prior,rows,dates).totals
+   comparison.append(element('p',monthName(prior[0])+' – '+monthName(prior.at(-1))))
+   for(const [key,name] of Object.entries({income:'Einnahmen',expenses:'Ausgaben',saved:'Rücklagen',net:'Saldo'})){
+    const delta=totals[key]-before[key]
+    comparison.append(line(tr(name),(delta>0?'+':'')+euro(delta),tr('Zuvor')+' '+euro(before[key])))
+   }
+  }
   const peak=Math.max(1,...months.flatMap(m=>[m.income,m.expenses]))
   const box=$('reportRows')
   box.replaceChildren()
@@ -2569,6 +2632,13 @@ function initFinance(uid){
   note.classList.toggle('warning',!items.length||!Number.isFinite(difference)||difference!==0)
   note.textContent=!items.length?tr('Keine Artikel erfasst. Du kannst sie ergänzen oder nur den Gesamtbetrag buchen.'):
    !Number.isFinite(difference)?tr('Bitte Preise und Betrag prüfen.'):tr('Artikelsumme ')+euro(sum)+(difference?tr(' · Abweichung ')+euro(Math.abs(difference)):tr(' · stimmt mit dem Betrag überein'))
+  const use=$('useBonSum')
+  use.hidden=!allowed||!difference||!Number.isSafeInteger(sum)||sum<=0||sum>999999999||items.some(x=>!x.name)
+  use.textContent=use.hidden?'':tr('Artikelsumme übernehmen')+' · '+euro(sum)
+  use.onclick=()=>{
+   $('amount').value=(sum/100).toFixed(2).replace('.',',')
+   $('amount').dispatchEvent(new Event('input',{bubbles:true}))
+  }
   const day=$('moneyDay').value
   const found=day&&total>0&&forMonth(monthOf(day)).find(r=>r.id!==draftId&&r.date===day&&r.cent===total&&['Ausgabe','Fixkosten'].includes(r.art))
   $('bonDupe').textContent=found?tr('Möglicher Doppelbeleg · ')+found.titel+tr(' wurde am ')+shortDate(day)+tr(' mit ')+euro(total)+tr(' erfasst.'):''
@@ -3197,7 +3267,9 @@ function setupNav(uid){
  function drawMenu(){
   menu.replaceChildren()
   const term=query.value.trim().toLocaleLowerCase(locale)
-  const matches=text=>text.toLocaleLowerCase(locale).includes(term)
+  const names=[...order.map(id=>label(id)),tr('Einstellungen'),tr('Menü anpassen'),tr('Startseite anpassen')]
+  const results=new Set(searchMatches(names,term,x=>x))
+  const matches=text=>results.has(text)
   function tile(id,text,action){
    if(!matches(text))return
    const b=element('button','')
@@ -3214,9 +3286,22 @@ function setupNav(uid){
   tile('settings',tr('Einstellungen'),()=>$('settings').click())
   if(term)tile('navIcon',tr('Menü anpassen'),()=>settings('navPrefs'))
   tile('navIcon',tr('Startseite anpassen'),()=>settings('layoutSettings'))
-  if(!menu.children.length)menu.append(element('p',tr('Keine passenden Einträge.')))
+  if(!menu.children.length){
+   const reset=element('button',tr('Suche zurücksetzen'))
+   reset.onclick=()=>{query.value='';drawMenu();query.focus()}
+   menu.append(element('p',tr('Keine passenden Einträge.')),reset)
+  }
  }
  query.oninput=()=>{drawMenu();menu.scrollTop=0}
+ query.onkeydown=e=>{
+  if(e.isComposing)return
+  const hits=menu.querySelectorAll('button')
+  if(e.key==='Enter'&&query.value.trim()&&hits.length===1){
+   e.preventDefault();hits[0].click()
+  }else if(e.key==='ArrowDown'&&hits.length){
+   e.preventDefault();hits[0].focus()
+  }
+ }
  $('manageMenu').append($('navIcon').querySelector('svg').cloneNode(true))
  $('manageMenu').onclick=()=>{more.close();settings('navPrefs')}
  onLanguageChange(renderNav)

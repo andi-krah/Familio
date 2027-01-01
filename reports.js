@@ -28,3 +28,12 @@ export function deadlineState(row,now){
     !row.kuendigen_bis||(row.ende&&row.ende<now))return null
  return (Date.parse(row.kuendigen_bis)-Date.parse(now))/86400000
 }
+
+// Vorangegangener gleich langer Zeitraum innerhalb des unterstützten Kalenders.
+export function previousPeriod(keys){
+ if(!keys.length)return []
+ const [year,m]=keys[0].split('-').map(Number)
+ const last=new Date(Date.UTC(year,m-2,1)).toISOString().slice(0,7)
+ const prior=periods(last,keys.length)
+ return prior.length===keys.length?prior:[]
+}

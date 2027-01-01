@@ -854,3 +854,14 @@ body.locked22 #gate22{visibility:visible!important}
  }
  #moreGrid{padding-right:calc(var(--gutter) + 2px)}
 }
+
+/* Wochenvorschau und Prüfhinweise */
+#weekAhead .aheadDay{display:grid;grid-template-columns:6.5em minmax(0,1fr) 14px;align-items:center;gap:8px;width:100%;margin:6px 0;padding:12px;text-align:left;background:var(--paper);border:1px solid var(--line)}
+.aheadDay strong,.aheadDay b{color:var(--deep)}
+.aheadDay span{white-space:pre-line;overflow-wrap:anywhere;line-height:1.55}
+#calendarConflicts,#similarItems,#priorReport{border-radius:16px;padding:12px 14px;margin:10px 0;overflow-wrap:anywhere;background:var(--lilac);color:var(--tile)}
+#calendarConflicts{background:var(--peach)}
+#calendarConflicts p{color:inherit;margin:5px 0}
+#similarItems button,#useBonSum{width:100%;margin-top:5px;text-align:left;background:var(--mint);color:var(--deep);overflow-wrap:anywhere}
+#priorReport summary{cursor:pointer;font-weight:650}
+#priorTotals .moneyLine{flex-wrap:wrap}

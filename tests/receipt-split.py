@@ -56,7 +56,8 @@ with sync_playwright() as pw:
         page.fill('#amount','40,00')
         page.click('#saveMoney')
         assert page.is_visible('#moneyDlg')
-        page.fill('#amount','39,50')
+        page.click('#useBonSum')
+        assert page.input_value('#amount')=='39,50'
         page.click('#saveMoney')
         page.wait_for_selector('#moneyDlg',state='hidden')
         page.click('#stats summary')
