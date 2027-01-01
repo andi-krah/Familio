@@ -1248,7 +1248,7 @@ globalThis.familio_de = {
   "Weitere 12 Monate": "Weitere 12 Monate",
   "Monat wurde geändert. Bitte erneut öffnen und prüfen.": "Monat wurde geändert. Bitte erneut öffnen und prüfen.",
   "Monatsfotos nicht verfügbar. Verbindung und SQL-Update 3.2.2 prüfen.": "Monatsfotos nicht verfügbar. Verbindung und SQL-Update 3.2.2 prüfen.",
-  "Familio · Version 3.4.3": "Familio · Version 3.4.3",
+  "Familio · Version 3.5": "Familio · Version 3.5",
   "Profilbild": "Profilbild",
   "Profilbild entfernen": "Profilbild entfernen",
   "Fotogalerie": "Fotogalerie",
@@ -1294,5 +1294,13 @@ globalThis.familio_de = {
   "Erfindet zu einem Bild eine kurze Geschichte.": "Erfindet zu einem Bild eine kurze Geschichte.",
   "Spielt abwechselnd ein Tier vor und ratet, welches es ist.": "Spielt abwechselnd ein Tier vor und ratet, welches es ist.",
   "Vom ersten Mal bis heute. Markiere besondere Momente beim Speichern.": "Vom ersten Mal bis heute. Markiere besondere Momente beim Speichern.",
-  "Enthält Meilensteine, Albumfotos und Wachstumsmessungen.": "Enthält Meilensteine, Albumfotos und Wachstumsmessungen."
+  "Enthält Meilensteine, Albumfotos und Wachstumsmessungen.": "Enthält Meilensteine, Albumfotos und Wachstumsmessungen.",
+  "Nächste sieben Tage": "Nächste sieben Tage",
+  "Keine Termine in den nächsten sieben Tagen.": "Keine Termine in den nächsten sieben Tagen.",
+  "Vergleich mit dem Vorzeitraum": "Vergleich mit dem Vorzeitraum",
+  "Zuvor": "Zuvor",
+  "Schon auf der Liste · zum Bearbeiten antippen": "Schon auf der Liste · zum Bearbeiten antippen",
+  "Mögliche Überschneidungen": "Mögliche Überschneidungen",
+  "Artikelsumme übernehmen": "Artikelsumme übernehmen",
+  "Suche zurücksetzen": "Suche zurücksetzen"
 }

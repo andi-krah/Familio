@@ -1248,7 +1248,7 @@ globalThis.familio_uk = {
   "Weitere 12 Monate": "Ще 12 місяців",
   "Monat wurde geändert. Bitte erneut öffnen und prüfen.": "Запис за місяць змінено. Відкрийте знову й перевірте.",
   "Monatsfotos nicht verfügbar. Verbindung und SQL-Update 3.2.2 prüfen.": "Фото за місяцями недоступні. Перевірте з’єднання та оновлення SQL 3.2.2.",
-  "Familio · Version 3.4.3": "Familio · Версія 3.4.3",
+  "Familio · Version 3.5": "Familio · Версія 3.5",
   "Profilbild": "Фото профілю",
   "Profilbild entfernen": "Видалити фото профілю",
   "Fotogalerie": "Фотогалерея",
@@ -1294,5 +1294,13 @@ globalThis.familio_uk = {
   "Erfindet zu einem Bild eine kurze Geschichte.": "Вигадайте коротку історію за малюнком.",
   "Spielt abwechselnd ein Tier vor und ratet, welches es ist.": "По черзі зображайте тварин і вгадуйте, хто це.",
   "Vom ersten Mal bis heute. Markiere besondere Momente beim Speichern.": "Від першої події до сьогодні. Позначай особливі моменти під час збереження.",
-  "Enthält Meilensteine, Albumfotos und Wachstumsmessungen.": "Містить важливі події, фото з альбому та вимірювання розвитку."
+  "Enthält Meilensteine, Albumfotos und Wachstumsmessungen.": "Містить важливі події, фото з альбому та вимірювання розвитку.",
+  "Nächste sieben Tage": "Наступні сім днів",
+  "Keine Termine in den nächsten sieben Tagen.": "На наступні сім днів подій немає.",
+  "Vergleich mit dem Vorzeitraum": "Порівняння з попереднім періодом",
+  "Zuvor": "Раніше",
+  "Schon auf der Liste · zum Bearbeiten antippen": "Уже в списку · натисни, щоб змінити",
+  "Mögliche Überschneidungen": "Можливі збіги в розкладі",
+  "Artikelsumme übernehmen": "Використати суму товарів",
+  "Suche zurücksetzen": "Очистити пошук"
 }

@@ -36,6 +36,8 @@ function bonItems(lines){
 // Nur typische OCR-Fehler in Geldbeträgen korrigieren. Den Rohtext zur Kontrolle behalten.
 function normalize(raw){
  return raw.normalize('NFKC').replace(/[−–]/g,'-').trim()
+  .replace(/^(?:S\s*U\s*M\s*M\s*E|5UMME)(?=\s*[:=€\d]|\s+EUR\b|$)/i,'Summe')
+  .replace(/^G\s*E\s*S\s*A\s*M\s*T(?=\s*[:=€\d]|\s+(?:EUR|Brutto)\b|$)/i,'Gesamt')
   .replace(/(\d)\s*([.,])\s*([0-9Oo]{2})(?!\d)/g,(_,n,sep,cents)=>n+sep+cents.replace(/[Oo]/g,'0'))
   .replace(/(\d)\s+(\d{3}[.,]\d{2})(?=\s*(?:€|EUR)?$)/i,'$1.$2')
   .replace(/(\d)\s*([./-])\s*(\d{1,2})\s*\2\s*(20\d\d|\d\d)\b/g,'$1$2$3$2$4')

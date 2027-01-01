@@ -1,6 +1,6 @@
 <!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f4f5ff" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#10131a" media="(prefers-color-scheme:dark)"><meta name="apple-mobile-web-app-title" content="Familio"><link rel="apple-touch-icon" sizes="180x180" href="familio-180.png"><title>Familio · Familienplaner</title>
-<link rel="manifest" href="manifest.webmanifest?v=343"><link rel="icon" href="familio-192.png"><link rel="stylesheet" href="style.css?v=343"><script src="de.js?v=343"></script><script src="uk.js?v=343"></script><script type="module" src="app.js?v=343"></script></head>
+<link rel="manifest" href="manifest.webmanifest?v=350"><link rel="icon" href="familio-192.png"><link rel="stylesheet" href="style.css?v=350"><script src="de.js?v=350"></script><script src="uk.js?v=350"></script><script type="module" src="app.js?v=350"></script></head>
 <body><main><header><img src="familio-192.png" width="44" alt=""><b>Familio</b><button hidden id="settings"><svg aria-hidden="true" viewBox="0 0 24 24" class="symbol"><path d="M4 7H8M14 7H20M4 17H12M18 17H20M14 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0M18 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg>Einstellungen</button></header>
 <section id="login"><small>FAMILIENKALENDER</small><h1>Schön, dass du da bist.</h1><p>Termine, Aufgaben und Einkäufe für die ganze Familie.</p>
 <form id="auth"><label>E-Mail<input type="email" id="email" autocomplete="username" required></label><label>Passwort<input type="password" id="pass" autocomplete="current-password" required></label><button class="primary">Anmelden</button></form>
@@ -15,6 +15,7 @@
 </div></div><div id="week"></div></div>
 <div id="homeExtras"><div id="familyToday"></div>
 <button id="globalSearch"><svg class="symbol" aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15L22 22"/></svg>Globale Suche</button>
+<section id="weekAhead"></section>
 <button hidden id="babyHome"></button>
 <button hidden id="bridgeHome"></button>
 <button hidden id="meterHome"></button>
@@ -85,6 +86,7 @@
 <div class="row"><button id="reportPrev" aria-label="Voriger Zeitraum">‹</button><strong id="reportPeriod"></strong><button id="reportNext" aria-label="Nächster Zeitraum">›</button></div>
 <p>Inklusive geplanter Buchungen. Ausgaben enthalten Fixkosten. Rücklagen werden beim Saldo separat abgezogen.</p>
 <div id="reportTotals" aria-live="polite"></div>
+<details id="priorReport"><summary>Vergleich mit dem Vorzeitraum</summary><div id="priorTotals"></div></details>
 <div class="reportLegend"><span>Einnahmen</span><span>Ausgaben</span></div>
 <p>Monat antippen, um die Buchungen zu öffnen.</p>
 <button id="pdfPeriod">Bericht als PDF</button><div id="reportRows"></div>
@@ -196,6 +198,7 @@
 <button type="button" id="bonAdd">+ Artikel</button>
 </details>
 <p id="bonSum" role="status"></p>
+<button type="button" hidden id="useBonSum"></button>
 </section>
 <label id="repeatLabel">Wiederholung<select id="repeatMoney"><option value="0">Einmalig</option><option value="7">Wöchentlich</option><option value="1">Monatlich</option><option value="3">Vierteljährlich</option><option value="12">Jährlich</option></select></label>
 <label id="endLabel">Bis einschließlich (optional)<input type="date" id="moneyEnd" max="2100-12-31"></label>
@@ -298,6 +301,7 @@
 <section hidden id="shop">
  <small>Gemeinsam einkaufen</small><h1>Einkaufsliste</h1>
  <form id="quick"><input id="quickName" maxlength="90" required aria-label="Produkt" placeholder="Produkt hinzufügen …"><button class="primary" aria-label="Hinzufügen">＋</button></form>
+ <div id="similarItems" hidden></div>
  <button id="detailsBtn">Mit Menge & Kategorie hinzufügen</button>
  <p id="shoppingState" role="status"></p><div id="groups"></div>
  <div id="bought"><div class="bar"><h2 id="doneTitle"></h2><button id="clearDone">Gekaufte löschen</button></div><div id="checked"></div></div>
@@ -425,6 +429,7 @@
 <label>Für wen?<select id="person"></select></label>
 <label>Erinnerung für angemeldete Geräte<select id="lead"><option value="">Keine</option><option value="0">Zum Beginn</option><option value="5">5 Minuten vorher</option><option value="10">10 Minuten vorher</option><option value="15">15 Minuten vorher</option><option value="30">30 Minuten vorher</option><option value="60">1 Stunde vorher</option><option value="120">2 Stunden vorher</option><option value="1440">24 Stunden vorher</option></select></label>
 <div id="series"><label>Wiederholung<select id="repeat"><option value="0">Einmalig</option><option value="7">Wöchentlich</option><option value="14">Alle zwei Wochen</option><option value="month">Monatlich</option><option value="year">Jährlich (z. B. Geburtstag)</option></select></label><label hidden id="number">Anzahl inkl. erstem Termin<input type="number" id="count" min="2" max="52" value="4"></label></div>
+<div id="calendarConflicts" role="status" hidden></div>
 <button class="primary">Speichern</button><button id="remove" type="button">Termin löschen</button></form></dialog>
 <dialog id="family"><div class="row"><h2>Meine Familie</h2><button class="close">Schließen</button></div>
 <p>Profile bestimmen die Farbe im Kalender. Alle mit Kalenderzugang sehen weiterhin alle Termine.</p>
@@ -457,7 +462,7 @@
 </fieldset><p role="status" id="prefStatus"></p>
 <div id="extraPush" hidden><p>Für Geburtstage und Pinnwand zuerst unten die Erinnerungen aktivieren. Der Zusatzversand muss eingerichtet sein.</p>
 <button id="extraToggle"></button><p role="status" id="extraStatus"></p></div>
-</details><details id="releaseInfo"><summary>Familio · Version 3.4.3</summary><p id="note"></p><p>Die Symbole neben der Begrüßung öffnen Pinnwand, Geburtstage und Hinweise.</p><p>Offline-Einkauf und Sprachwechsel wurden verbessert.</p><p>Die Sprache kannst du unter „Sprache &amp; Region“ ändern.</p><p>In den Finanzen findest du Verträge und Abos. Öffne eine wiederkehrende Fixkostenbuchung und ergänze den Anbieter, um sie dort aufzunehmen.</p><p>Orange markierte Fristen liegen höchstens 30 Tage in der Zukunft oder sind bereits verstrichen. Prüfe sie direkt in der App.</p></details>
+</details><details id="releaseInfo"><summary>Familio · Version 3.5</summary><p id="note"></p><p>Die Symbole neben der Begrüßung öffnen Pinnwand, Geburtstage und Hinweise.</p><p>Offline-Einkauf und Sprachwechsel wurden verbessert.</p><p>Die Sprache kannst du unter „Sprache &amp; Region“ ändern.</p><p>In den Finanzen findest du Verträge und Abos. Öffne eine wiederkehrende Fixkostenbuchung und ergänze den Anbieter, um sie dort aufzunehmen.</p><p>Orange markierte Fristen liegen höchstens 30 Tage in der Zukunft oder sind bereits verstrichen. Prüfe sie direkt in der App.</p></details>
 <details id="backups" hidden><summary>Datensicherung &amp; Export</summary>
 <p>Enthält Kalender, Aufgaben, Einkauf, Rezepte, Essensplan, Konten, Umbuchungen und gemeinsame Buchungen einschließlich Verträgen und Bonartikeln. Ohne Fotos, Zugangsdaten und Geräteeinstellungen.</p>
 <p>Nur auf diesem Gerät. Die letzten sieben Stände bleiben auch nach dem Abmelden im Browser gespeichert. Beim Löschen der Websitedaten gehen sie verloren. Sichere die unverschlüsselte JSON-Datei an einem geschützten Ort.</p>
