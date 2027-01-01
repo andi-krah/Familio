@@ -835,3 +835,22 @@ body.locked22 #gate22{visibility:visible!important}
 #babyBody .toothGrid .toothDone{background:var(--mint);color:var(--deep)}
 .toothGrid [aria-pressed=true]{outline:2px solid var(--brand)}
 .babyGallery .slideToggle{min-height:44px;margin:10px auto}
+
+/* Mobile Dialoge scrollen an der Bildschirmkante. Der seitliche Abstand
+   bleibt innerhalb der Scrollfläche, auch bei feststehender Kopfzeile. */
+@media(max-width:600px),(pointer:coarse) and (max-width:950px){
+ dialog[open]:not(.babyGallery),#babyDlg[open],#profile[open]{
+  --gutter:max(calc(50vw - 220px + 22px),calc(3vw + clamp(14px,4.6vw,22px)),env(safe-area-inset-left),env(safe-area-inset-right));
+  width:100%;max-width:100%;padding-inline:var(--gutter);border-inline:0
+ }
+ dialog.sheet[open]{--gutter:max(calc(50vw - 234px),calc(2vw + 16px),env(safe-area-inset-left),env(safe-area-inset-right))}
+ #profile[open]{--gutter:max(calc(50vw - 204px),calc(3vw + 16px),env(safe-area-inset-left),env(safe-area-inset-right))}
+ #babyDlg[open]{
+  --gutter:max(calc(50vw - 248px),min(9vw,38px),env(safe-area-inset-left),env(safe-area-inset-right));
+  grid-template-columns:minmax(0,1fr)
+ }
+ #babyBody,#moreGrid,#checks,#receiptText,#wastePreview{
+  margin-right:calc(-1 * var(--gutter));padding-right:var(--gutter)
+ }
+ #moreGrid{padding-right:calc(var(--gutter) + 2px)}
+}
