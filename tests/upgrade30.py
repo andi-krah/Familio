@@ -71,6 +71,26 @@ with sync_playwright() as pw:
             if n in [6,7,8]:
                 p.set_input_files('#babyForm input[type=file]','familio-180.png')
             submit()
+        import base64
+        portrait={'name':'portrait.png','mimeType':'image/png','buffer':base64.b64decode(p.evaluate('''() => {
+            const c=document.createElement('canvas')
+            c.width=600;c.height=1000
+            c.getContext('2d').fillRect(0,0,600,1000)
+            return c.toDataURL().split(',')[1]
+        }'''))}
+        def check_photo(selector):
+            p.locator(selector).first.scroll_into_view_if_needed()
+            img=p.locator(selector+' img').first
+            img.scroll_into_view_if_needed()
+            img.evaluate('e=>e.decode()')
+            assert img.evaluate('''img=>{
+                const card=img.closest('.monthMoment'), actions=card.nextElementSibling
+                const photo=img.getBoundingClientRect(), box=card.getBoundingClientRect()
+                return photo.height>100 && photo.bottom<=box.bottom &&
+                    photo.top>=img.previousElementSibling.getBoundingClientRect().bottom &&
+                    actions.getBoundingClientRect().top>=box.bottom &&
+                    actions.nextElementSibling.getBoundingClientRect().top>=actions.getBoundingClientRect().bottom
+            }''')
         for n in range(9):
             tab(n)
             assert p.locator('#babyDlg').evaluate('(d)=>d.scrollWidth<=d.clientWidth+1')
@@ -87,13 +107,14 @@ with sync_playwright() as pw:
                 upcoming='.futureMonths .monthMoment'
                 p.click(past)
                 p.locator('#babyForm input[type=text]').first.fill('Memory')
-                p.set_input_files('#babyForm input[type=file]','familio-180.png')
+                p.set_input_files('#babyForm input[type=file]',portrait)
                 submit()
                 p.wait_for_selector(past+' img')
                 p.click(past)
                 p.locator('#babyForm input[type=text]').last.fill('Note')
                 submit()
                 p.wait_for_selector(past+' img')
+                check_photo(past)
                 p.locator(past).nth(1).click()
                 p.set_input_files('#babyForm input[type=file]','familio-180.png')
                 submit()
@@ -110,10 +131,12 @@ with sync_playwright() as pw:
                 p.set_input_files('#babyForm input[type=file]','familio-180.png')
                 submit()
                 p.wait_for_selector(upcoming+' img')
+                check_photo(upcoming)
                 p.click('.futureMonths summary')
             if n==8:
                 assert 'Memory' in p.inner_text('#babyBody') and 'Note' in p.inner_text('#babyBody')
                 assert 'Future' not in p.inner_text('#babyBody')
+                check_photo(past)
                 p.click('.galleryOpen')
                 assert p.inner_text('.babyGallery span')=='1 / 5'
                 p.keyboard.press('ArrowRight')
