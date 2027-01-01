@@ -19,6 +19,7 @@ await db.exec(readFileSync('supabase-1.8.sql','utf8'))
 for(let i=0;i<2;i++)await db.exec(readFileSync('supabase-3.0.sql','utf8'))
 await db.exec(`insert into familio_members values('${id(2)}','${id(7)}'),('${id(3)}','${id(8)}'),('${id(4)}','${id(7)}')`)
 for(let i=0;i<2;i++)await db.exec(readFileSync('supabase-3.2.2.sql','utf8'))
+for(let i=0;i<2;i++)await db.exec(readFileSync('supabase-3.3.sql','utf8'))
 const login=n=>db.exec(`set role authenticated;set app.uid='${id(n)}';set app.role='planen'`)
 const rows=async()=> (await db.query('select * from familio_baby_log')).rows
 const profile="insert into familio_baby(name,born,curve) values('Test','2023-01-01','none')"
@@ -63,9 +64,40 @@ const dose=`insert into familio_baby_log(baby,kind,started,payload) values('${ba
 await db.exec(dose)
 await assert.rejects(db.exec(dose.replace('10:00','11:00')))
 await db.exec(dose.replace('10:00','11:00').replace('":0','":1'))
+const photo='data:image/jpeg;base64,abc'
+await db.exec(`update familio_baby set avatar='${photo}'`)
+const getProfile=async()=> (await db.query('select * from familio_baby')).rows[0]
+const getPhotos=async()=> (await db.query('select * from familio_baby_photos')).rows
+const revision=(await getProfile()).revision
+const extra=`insert into familio_baby_photos(baby,months,photo) values('${baby}',3,'${photo}')`
+await login(2)
+await db.exec(extra)
+assert.notEqual((await getProfile()).revision,revision)
+await db.exec('update familio_baby set avatar=null')
+assert.equal((await getProfile()).avatar,photo)
+const attach=kind=>db.exec(`insert into familio_baby_photos(baby,log_id,photo) select baby,id,'${photo}' from familio_baby_log where kind='${kind}'`)
+await assert.rejects(attach('sleep'))
+await db.exec(`insert into familio_baby_log(baby,kind,started,photo) values('${baby}','moment','2024-01-03 10:00Z','${photo}')`)
+assert((await rows()).some(r=>r.has_photo))
+await attach('moment')
+assert.equal((await getPhotos()).length,2)
+await db.exec("delete from familio_baby_log where kind='moment'")
+assert.equal((await getPhotos()).length,1)
+for(const n of [3,4]){
+ await login(n)
+ assert.equal((await getPhotos()).length,0)
+ await assert.rejects(db.exec(extra))
+ await db.exec('delete from familio_baby_photos')
+}
+await login(1)
+assert.equal((await getPhotos()).length,1)
 await db.exec('update familio_baby set partner=null')
 await login(2)
 assert.equal((await rows()).length,0)
 console.log('Elternrechte, Widerruf, Timer und Überlappungen OK')
 
 assert.equal((await readMonth()).length,0)
+
+assert.equal((await getPhotos()).length,0)
+await assert.rejects(db.exec(extra))
+console.log('Fotorechte und Profilbild OK')
