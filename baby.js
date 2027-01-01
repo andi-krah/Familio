@@ -1,6 +1,6 @@
-import {tr,onLanguageChange,locale} from './i18n.js?v=341'
-import {monthlyMoments,age,dateOf,instant,local,month,schedule,shift,sleepStats} from './baby-time.js?v=341'
-import {curves} from './baby-who.js?v=341'
+import {tr,onLanguageChange,locale} from './i18n.js?v=342'
+import {monthlyMoments,age,dateOf,instant,local,month,schedule,shift,sleepStats} from './baby-time.js?v=342'
+import {curves} from './baby-who.js?v=342'
 const $=id=>document.getElementById(id)
 const labels={sleep:'Schlaf',food:'Beikost',growth:'Wachstum',health:'Krankheit & Fieber',medicine:'Medikament',check:'Vorsorge',vaccine:'Impfungen',moment:'Meilenstein',album:'Babyalbum'}
 const milestones=['Erstes Lächeln','Erstes Drehen','Erster Zahn','Erstes Wort','Erste Schritte']
@@ -455,7 +455,9 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
   if(r.months){
    item.classList.add('monthMoment')
    item.disabled=monthError
-   item.append(icon('moment'),el('strong',monthLabel(r)),el('span','✎'))
+   const heading=el('span','','monthHeading')
+   heading.append(icon('moment'),el('strong',monthLabel(r)),el('span','✎'))
+   item.append(heading)
    for(const text of [r.memory?.title,r.memory?.note])if(text)item.append(el('span',text,'monthText'))
   }else item.append(el('strong',summary(r)),el('p',r.author===uid?tr('Ich'):tr('Zweites Elternkonto')))
   const images=frames(r)
@@ -509,7 +511,7 @@ export function setupBaby({db,uid,writer,check,today,jump,render}){
   const b=button(recap?tr('Monatsrückblick als PDF'):album?tr('Erinnerungsbuch als PDF'):tr('Arztbericht als PDF'),async()=>{
    b.disabled=true
    try{
-    const {babyPDF,photoBook}=await import('./pdf/export.js?v=341')
+    const {babyPDF,photoBook}=await import('./pdf/export.js?v=342')
     const lines=[{text:profile.name+' · '+fmt(profile.born)}]
     const selected=recap?.list||(album?timeline():rows).filter(r=>(album?['album','moment']:['health','medicine','vaccine','check','growth']).includes(r.kind))
     if(recap)lines[0].text=profile.name+' · '+recap.title
