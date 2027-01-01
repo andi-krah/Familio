@@ -18,7 +18,7 @@ with sync_playwright() as pw:
     from pathlib import Path
     from datetime import date
     for lang in ['de-DE','uk-UA']:
-        p=browser.new_page(locale=lang,viewport={'width':360,'height':800},color_scheme='dark')
+        p=browser.new_page(locale=lang,viewport={'width':320 if lang=='de-DE' else 390,'height':800},color_scheme='dark' if lang=='de-DE' else 'light')
         p.set_default_timeout(10000)
         errors=[]
         p.on('pageerror',lambda e:errors.append(str(e)))
@@ -133,7 +133,54 @@ with sync_playwright() as pw:
                     text=subprocess.check_output(['pdftotext',str(downloaded.value.path()),'-'],text=True)
                     assert 'Memory' in text and 'Note' in text and 'Future' not in text and 'Test6' not in text
             p.click('#babyBack')
+        def section(name):
+            p.click(f'[data-baby-view="{name}"]')
+            assert p.eval_on_selector('#babyDlg','d=>d.scrollWidth<=d.clientWidth+1')
+        section('ideas')
+        assert p.locator('#babyBody .dayExtra').count()==2
+        p.click('#babyBack')
+        section('teeth')
+        assert p.locator('[data-tooth]').count()==20
+        for n in [51,61]:
+            p.click(f'[data-tooth="{n}"]')
+            p.fill('#babyForm input[type=text]','Zahn'+str(n))
+            submit()
+            p.click(f'[data-tooth="{n}"]')
+            assert 'Zahn'+str(n) in p.inner_text('.toothDetail')
+        assert '2 / 20' in p.inner_text('#babyBody')
+        p.click('#babyBack')
+        section('firsts')
+        assert p.locator('#babyBody article').count()==1
+        p.click('#babyBody .primary')
+        p.locator('#babyForm input[type=text]').first.fill('Schwimmen')
+        assert p.is_checked('#babyForm input[type=checkbox]')
+        submit()
+        assert 'Schwimmen' in p.inner_text('#babyBody') and 'Test7' not in p.inner_text('#babyBody')
+        p.click('#babyBack')
+        section('recap')
+        p.select_option('.recapMonth','2026-04')
+        p.select_option('.recapMonth','2026-05')
+        p.click('.recapResult button')
+        with p.expect_download() as downloaded:p.click('.recapResult a')
+        assert downloaded.value.suggested_filename=='Familio-2026-05.pdf'
+        if shutil.which('pdftotext'):
+            text=subprocess.check_output(['pdftotext',str(downloaded.value.path()),'-'],text=True)
+            assert all(x in text for x in ['Schwimmen','Memory','6,8','Zahn51'])
+            assert all(x not in text for x in ['Test6','Test4','Future'])
+        p.click('#babyBack')
+        tab(8)
+        p.click('.slideOpen')
+        p.wait_for_function("document.querySelector('.babyGallery span').textContent==='2 / 3'",timeout=9000)
+        p.click('.slideToggle')
+        p.click('.babyGallery .close')
+        p.clock.set_fixed_time('2027-05-10T10:00:00Z')
+        p.click('#babyBack')
+        p.click('.yearAgo')
+        assert p.inner_text('.babyGallery span')=='1 / 2'
+        p.click('.babyGallery .close')
+        p.click('#babyDlg .close')
         p.clock.set_fixed_time('2026-06-01T10:00:00Z')
+        p.click('#babyHome')
         tab(8)
         assert 'Future' in p.inner_text('#babyBody')
         p.wait_for_selector('#babyBody .monthMoment img')
