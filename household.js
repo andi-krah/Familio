@@ -1,6 +1,6 @@
-import {tr,locale,onLanguageChange} from './i18n.js?v=371'
-import {consumption,distinctWaste} from './collections.js?v=371'
-import {setupRegion} from './region.js?v=371'
+import {tr,locale,onLanguageChange} from './i18n.js?v=380'
+import {consumption,distinctWaste} from './collections.js?v=380'
+import {setupRegion} from './region.js?v=380'
 import Fuse from './lib/fuse-7.5.0.js'
 const $=id=>document.getElementById(id)
 const titles={waste:'Müllabfuhr',meter:'Energie & Wasser',wish:'Wunschlisten'}
@@ -55,7 +55,7 @@ export function setupHousehold(options){
  $('wasteHome').onclick=()=>open('waste')
  function draw(){
   home()
-  if(!dialog.open)return
+  if(dialog.hidden)return
   $('houseTitle').textContent=tr(titles[kind])
   $('wasteTools').hidden=kind!=='waste'||!writer
   $('meterHelp').hidden=kind!=='meter'
@@ -218,7 +218,7 @@ export function setupHousehold(options){
  $('houseReload').onclick=load
  async function open(key,id){
   kind=key
-  dialog.showModal();dialog.scrollTop=0
+  options.navigate('houseDlg',{waste:'goWaste',meter:'goEnergy',wish:'goWish'}[key]);dialog.scrollTop=0
   draw();await load()
   if(id)$('house-'+id)?.scrollIntoView({block:'center'})
  }
@@ -229,7 +229,7 @@ export function setupHousehold(options){
   preview.replaceChildren();save.hidden=true
   $('wasteFile').value=''
  }
- dialog.addEventListener('close',clearPreview)
+ dialog.addEventListener('pageleave',clearPreview)
  $('wasteFile').onchange=async e=>{
   const file=e.target.files[0]
   clearPreview()
@@ -238,7 +238,7 @@ export function setupHousehold(options){
   if(file.size>3000000)return fail()
   preview.textContent=tr('Wird geladen …')
   try{
-   worker=new Worker(new URL('./waste-worker.js?v=371',import.meta.url),{type:'module'})
+   worker=new Worker(new URL('./waste-worker.js?v=380',import.meta.url),{type:'module'})
    const job=worker
    timeout=setTimeout(fail,15000)
    worker.onerror=fail
@@ -276,13 +276,13 @@ export function setupHousehold(options){
   const hits=index.search(term,{limit:40})
   if(!hits.length)results.textContent=tr('Kein Treffer.')
   for(const {item} of hits)results.append(button(item.title+' · '+item.detail,()=>{
-   lookup.close();item.go()
+   options.backPage();item.go()
   }))
  }
  async function search(){
   const token=++searchTicket
   q.value='';results.replaceChildren();index=null
-  lookup.showModal();q.focus()
+  options.navigate('lookupDlg','goSearch');q.focus()
   $('lookupStatus').textContent=tr('Wird geladen …')
   const data=searchRows()
   await load()
@@ -298,10 +298,10 @@ export function setupHousehold(options){
   find()
  }
  q.oninput=find
- lookup.onclose=()=>{searchTicket++;index=null;results.replaceChildren();q.value=''}
+ lookup.addEventListener('pageleave',()=>{searchTicket++;index=null;results.replaceChildren();q.value=''})
  $('globalSearch').onclick=search
  onLanguageChange(draw)
- document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!edit.open&&!lookup.open)load()})
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!edit.open&&lookup.hidden)load()})
  load()
  return {open,region,search,badges,home,refresh:load,meters:()=>loaded?rows.filter(r=>r.kind==='meter'):null,alerts:()=>{
   const tomorrow=shift(today(),1)

@@ -1,6 +1,7 @@
-import {tr,onLanguageChange,locale,countLabel} from './i18n.js?v=371'
-import {monthlyMoments,age,dateOf,instant,local,month,schedule,shift,sleepReport} from './baby-time.js?v=371'
-import {curves} from './baby-who.js?v=371'
+import {shortcuts,babyOrder} from './personal.js?v=380'
+import {tr,onLanguageChange,locale,countLabel} from './i18n.js?v=380'
+import {monthlyMoments,age,dateOf,instant,local,month,schedule,shift,sleepReport} from './baby-time.js?v=380'
+import {curves} from './baby-who.js?v=380'
 const $=id=>document.getElementById(id)
 const labels={sleep:'Schlaf',food:'Beikost',growth:'Wachstum',health:'Krankheit & Fieber',medicine:'Medikament',check:'Vorsorge',vaccine:'Impfungen',moment:'Meilenstein',album:'Babyalbum'}
 const milestones=['Erstes Lächeln','Erstes Drehen','Erster Zahn','Erstes Wort','Erste Schritte']
@@ -30,7 +31,7 @@ const fmt=d=>new Date(d+'T12:00Z').toLocaleDateString(locale,{timeZone:'Europe/B
 const stamp=d=>fmt(dateOf(d))+' · '+local(d).slice(11)
 const num=x=>Number(x).toLocaleString(locale)
 const planName=p=>p.vaccine?tr(vaccineNames[p.key]):p.key
-export function setupBaby({navigate,db,uid,writer,check,today,jump,render}){
+export function setupBaby({navigate,backPage,db,uid,writer,check,today,jump,render}){
  const page=$('baby'),body=$('babyBody'),editor=$('babyEdit'),form=$('babyForm'),home=$('babyHome')
  const demo=!db
  let profile=null,rows=[],seq=0,busy=false,failed=false,view='main',day=today(),plans=[],members=[],pdfUrl
@@ -511,7 +512,7 @@ export function setupBaby({navigate,db,uid,writer,check,today,jump,render}){
   const b=button(recap?tr('Monatsrückblick als PDF'):album?tr('Erinnerungsbuch als PDF'):tr('Arztbericht als PDF'),async()=>{
    b.disabled=true
    try{
-    const {babyPDF,photoBook}=await import('./pdf/export.js?v=371')
+    const {babyPDF,photoBook}=await import('./pdf/export.js?v=380')
     const lines=[{text:profile.name+' · '+fmt(profile.born)}]
     const selected=recap?.list||(album?timeline():rows).filter(r=>(album?['album','moment']:['health','medicine','vaccine','check','growth']).includes(r.kind))
     if(recap)lines[0].text=profile.name+' · '+recap.title
@@ -684,7 +685,7 @@ export function setupBaby({navigate,db,uid,writer,check,today,jump,render}){
   if(last)home.append(el('small',tr(labels.food)+' · '+stamp(last.started)))
   if(active())home.append(icon('sleep'),el('span','','babyClock'))
   else home.append(el('span',tr('Babyplaner')+' ›'))
-  for(const k of ['food','sleep','growth']){
+  for(const k of quickKeys){
    const b=button('',()=>{open(k);if(k!=='sleep')entry(k)})
    b.append(icon(k));b.setAttribute('aria-label',tr(labels[k]));$('babyQuick').append(b)
   }
@@ -803,7 +804,7 @@ export function setupBaby({navigate,db,uid,writer,check,today,jump,render}){
   cleanup();body.replaceChildren()
   $('babyTitle').textContent=profile?.name||tr('Babyplaner')
   for(const name of document.querySelectorAll('.babyName'))name.textContent=$('babyTitle').textContent
-  $('babyBack').hidden=!profile||view==='main'
+  $('babyBack').hidden=false
   $('goNew').hidden=!profile
   if(failed){body.append(el('p',tr('Daten nicht verfügbar. Bitte erneut versuchen.')),button(tr('Aktualisieren'),()=>sync(true)));return}
   if(!profile){
@@ -836,7 +837,9 @@ export function setupBaby({navigate,db,uid,writer,check,today,jump,render}){
    const tiles=el('div','','tileGrid')
    const menu={...labels,...extras}
    if(profile.owner_id===uid)menu.profile='Babyprofil'
-   for(const [key,name] of Object.entries(menu)){
+   for(const key of menuKeys){
+    if(!Object.hasOwn(menu,key))continue
+    const name=menu[key]
     const b=button('',key==='profile'?settings:()=>open(key))
     b.dataset.babyView=key
     b.append(icon(key),el('span',tr(name)))
@@ -878,11 +881,19 @@ export function setupBaby({navigate,db,uid,writer,check,today,jump,render}){
   }
   if(!list.length)body.append(el('p',tr('Keine passenden Einträge.')))
  }
- $('babyBack').onclick=()=>open()
+ let quickKeys=[],menuKeys=[]
+ shortcuts(uid,$('babySlots38'),()=>Object.fromEntries(Object.entries(labels).map(([k,v])=>[k,tr(v)])),['food','sleep','growth'],keys=>{
+  quickKeys=keys;updateHome()
+ })
+ babyOrder(uid,{...labels,...extras,profile:'Babyprofil'},keys=>{
+  menuKeys=keys
+  if(!page.hidden&&view==='main')draw()
+ })
+ $('babyBack').onclick=()=>view==='main'||!profile?backPage():open()
  function addMenu(){
   if(!profile||page.hidden)return
   const grid=$('babyTiles');grid.replaceChildren()
-  for(const k in labels){
+  for(const k of menuKeys.filter(key=>Object.hasOwn(labels,key))){
    const b=button(tr(labels[k]),()=>{$('babyMenu').close();entry(k)})
    b.prepend(icon(k));grid.append(b)
   }

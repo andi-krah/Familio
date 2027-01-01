@@ -1248,7 +1248,7 @@ globalThis.familio_uk = {
   "Weitere 12 Monate": "Ще 12 місяців",
   "Monat wurde geändert. Bitte erneut öffnen und prüfen.": "Запис за місяць змінено. Відкрийте знову й перевірте.",
   "Monatsfotos nicht verfügbar. Verbindung und SQL-Update 3.2.2 prüfen.": "Фото за місяцями недоступні. Перевірте з’єднання та оновлення SQL 3.2.2.",
-  "Familio · Version 3.7.1": "Familio · Версія 3.7.1",
+  "Familio · Version 3.8": "Familio · Версія 3.8",
   "Profilbild": "Фото профілю",
   "Profilbild entfernen": "Видалити фото профілю",
   "Fotogalerie": "Фотогалерея",
@@ -1330,5 +1330,13 @@ globalThis.familio_uk = {
   "Zur Vormessung": "Зміна від попереднього вимірювання",
   "Erste Messung": "Перше вимірювання",
   "WHO-Referenz anzeigen": "Показати норми ВООЗ",
-  "cm": "см"
+  "cm": "см",
+  "Schnellaktionen": "Швидкі дії",
+  "Babykarte": "Картка малюка",
+  "Baby-Menü": "Меню малюка",
+  "Verschiebe die Bereiche mit den Pfeilen.": "Змінюй порядок розділів за допомогою стрілок.",
+  "Reihenfolge zurücksetzen": "Відновити порядок",
+  "Eigene Farbwelt": "Власна палітра",
+  "Eigene Farbe verwenden": "Використовувати власний колір",
+  "Startseite": "Головна"
 }

@@ -1,5 +1,5 @@
-import {bridges} from './review.js?v=371'
-import {tr,locale,onLanguageChange} from './i18n.js?v=371'
+import {bridges} from './review.js?v=380'
+import {tr,locale,onLanguageChange} from './i18n.js?v=380'
 const $=id=>document.getElementById(id)
 const states={BW:'Baden-Württemberg',BY:'Bayern',BE:'Berlin',BB:'Brandenburg',HB:'Bremen',HH:'Hamburg',HE:'Hessen',MV:'Mecklenburg-Vorpommern',NI:'Niedersachsen',NW:'Nordrhein-Westfalen',RP:'Rheinland-Pfalz',SL:'Saarland',SN:'Sachsen',ST:'Sachsen-Anhalt',SH:'Schleswig-Holstein',TH:'Thüringen'}
 const condition=n=>n===0?'☀️ '+tr('Klar'):n<=2?'🌤️ '+tr('Leicht bewölkt'):n===3?'☁️ '+tr('Bewölkt'):n<=48?'🌫️ '+tr('Nebel'):n>=95?'⛈️ '+tr('Gewitter'):n>=71&&n<=77||n>=85?'❄️ '+tr('Schnee'):'🌧️ '+tr('Regen')
@@ -8,7 +8,7 @@ async function api(url,params){
  if(!response.ok)throw Error()
  return response.json()
 }
-export function setupRegion({uid,today,jump,render,selected,node,button,date}){
+export function setupRegion({navigate,uid,today,jump,render,selected,node,button,date}){
  const key='familio-region-'+uid
  let place=null,forecast=null,state='',weatherTicket=0,regionTicket=0,loadedAt=0
  const holidays=new Map(),pending=new Map()
@@ -38,7 +38,7 @@ export function setupRegion({uid,today,jump,render,selected,node,button,date}){
   const now=forecast.current
   home.replaceChildren(node('strong',place.name+' · '+Math.round(now.temperature_2m)+' °C'),node('small',weather(today())||condition(now.weather_code)))
   $('weatherWeek').append(node('h3',place.name))
-  for(const d of days())$('weatherWeek').append(button(date(d)+' · '+weather(d),()=>{$('regionDlg').close();jump(d)}))
+  for(const d of days())$('weatherWeek').append(button(date(d)+' · '+weather(d),()=>{jump(d)}))
  }
  async function refreshWeather(){
   const ticket=++weatherTicket
@@ -89,14 +89,14 @@ export function setupRegion({uid,today,jump,render,selected,node,button,date}){
   if(suggestions.length){
    bridgeBox.append(node('h3',tr('Brückentage')),node('p',tr('Vorschläge für eine Arbeitswoche von Montag bis Freitag. Kein gesetzlicher Feiertag.')))
    for(const h of suggestions)bridgeBox.append(button('🌉 '+date(h.start)+' · '+tr('Urlaubstag')+' · '+tr('Frei von')+' '+date(h.from)+' – '+date(h.to),()=>{
-    $('regionDlg').close();jump(h.start)
+    jump(h.start)
    }))
   }
   const box=$('regionDates')
   box.replaceChildren()
   if(!state)return
   for(const h of list(year()).filter(h=>!h.from))box.append(button(h.icon+' '+tr(h.title)+' · '+date(h.start)+(h.start===h.end?'':' – '+date(h.end)),()=>{
-   $('regionDlg').close();jump(h.start)
+   jump(h.start)
   }))
  }
  function ensure(y){
@@ -146,7 +146,7 @@ export function setupRegion({uid,today,jump,render,selected,node,button,date}){
  $('regionYear').value=today().slice(0,4)
  $('region20').onchange=$('regionYear').onchange=$('reloadRegion').onclick=reload
  function open(){
-  $('regionDlg').showModal()
+  navigate('regionDlg','goRegion')
   $('regionDlg').scrollTop=0
   ensure(year())
   if(Date.now()-loadedAt>1800000)refreshWeather()

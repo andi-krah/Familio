@@ -1,4 +1,4 @@
-import {tr,locale,onLanguageChange} from './i18n.js?v=371'
+import {tr,locale,onLanguageChange} from './i18n.js?v=380'
 const $=id=>document.getElementById(id)
 const node=(tag,text,cls='')=>{
  const el=document.createElement(tag)
@@ -22,7 +22,7 @@ export function nextBirthday(born,day){
  const date=anniversary(born,year)
  return date>=day?date:anniversary(born,year+1)
 }
-export function setupFamily({db,uid,writer,today,shift,render,getEvents,getTasks,openContracts,getWaste,getBudgets,getDeadlines}){
+export function setupFamily({navigate,backPage,db,uid,writer,today,shift,render,getEvents,getTasks,openContracts,getWaste,getBudgets,getDeadlines}){
  const demo=!db
  let rows=[],ready=demo,editing=null,kind='note',ticket=0,busy=false
  let prefs={lead:1,board:true,agenda:true,seen:null}
@@ -46,12 +46,12 @@ export function setupFamily({db,uid,writer,today,shift,render,getEvents,getTasks
  function openHub(key){
   panel=key
   updateHub()
-  hub.showModal()
+  navigate('familyHub',{board:'goBoard',birthday:'goBirth',alert:'goAlerts'}[key])
   hub.scrollTop=0
  }
  for(const key of Object.keys(sections))$(key+'Shortcut').onclick=()=>openHub(key)
  $('alertOptions').onclick=()=>{
-  hub.close()
+  backPage()
   $('settings').click()
   $('alertSettings').open=true
   $('alertSettings').scrollIntoView({block:'start'})
@@ -167,7 +167,6 @@ export function setupFamily({db,uid,writer,today,shift,render,getEvents,getTasks
   $('alertList').replaceChildren(...alerts.map(a=>node('li',a)))
   if(budgets.length){
    const button=action(tr('Finanzanalysen'),async()=>{
-    hub.close()
     await $('moneyLink').onclick()
     $('analysisPanel').open=true
     $('budgetAlerts').scrollIntoView({block:'center'})
@@ -175,7 +174,7 @@ export function setupFamily({db,uid,writer,today,shift,render,getEvents,getTasks
    $('alertList').children[firstBudget+budgets.length-1].append(document.createElement('br'),button)
   }
   if(deadlines){
-   const button=action(tr('Verträge & Abos'),()=>{hub.close();openContracts()})
+   const button=action(tr('Verträge & Abos'),()=>{openContracts()})
    $('alertList').lastElementChild.append(document.createElement('br'),button)
   }
   if(!alerts.length)$('alertList').append(node('li',tr('Keine aktuellen Hinweise.')))

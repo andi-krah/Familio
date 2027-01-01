@@ -717,12 +717,9 @@ body.locked22 #gate22{visibility:visible!important}
 #profile .plusRow button{padding:5px;font-size:18px}
 #profile .plusRow button:disabled{opacity:.35}
 #tabs button{min-width:0;line-height:1.05}
-#moreMenu[open]{display:flex;flex-direction:column;overflow:hidden}
-#moreMenu>.row,#moreMenu>input{flex:none}
-#moreMenu h2{margin-right:auto}
 #manageMenu{display:grid;place-items:center;min-width:42px;padding:8px}
 #manageMenu svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8}
-#moreGrid{overflow:auto;overscroll-behavior:contain;min-height:0;padding:2px}
+#moreGrid{min-height:0;padding:2px}
 #moreGrid button{hyphens:auto}
 #cardQuery{margin:8px 0 12px}
 @media(max-width:440px){
@@ -844,10 +841,9 @@ body.locked22 #gate22{visibility:visible!important}
  }
  dialog.sheet[open]{--gutter:max(calc(50vw - 234px),calc(2vw + 16px),env(safe-area-inset-left),env(safe-area-inset-right))}
  #profile[open]{--gutter:max(calc(50vw - 204px),calc(3vw + 16px),env(safe-area-inset-left),env(safe-area-inset-right))}
- #moreGrid,#checks,#receiptText,#wastePreview{
+ #checks,#receiptText,#wastePreview{
   margin-right:calc(-1 * var(--gutter));padding-right:var(--gutter)
  }
- #moreGrid{padding-right:calc(var(--gutter) + 2px)}
 }
 
 /* Wochenvorschau und Prüfhinweise */
@@ -909,3 +905,55 @@ body.locked22 #gate22{visibility:visible!important}
 .growthChange37{display:grid;gap:4px;text-align:center}
 #babyBody :is(.growthChange37,.sleepSummary37) small{color:inherit}
 #babyBody .growthPlots37 canvas{cursor:crosshair}
+
+/* Gemeinsame Seitenköpfe und persönliche Schnellaktionen */
+main>section>.head38,#baby>.head38:first-child{
+ display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:6px;align-items:center;
+ position:sticky;top:0;z-index:3;background:var(--bg);padding:env(safe-area-inset-top) 0 8px;margin:0 0 14px
+}
+main>section>.head38 h1,#babyTitle{
+ grid-column:2;grid-row:1;text-align:center;font-size:clamp(20px,5.6vw,25px);
+ line-height:1.16;letter-spacing:-.6px;overflow-wrap:anywhere;hyphens:auto;margin:0
+}
+main>section>.head38 button.back38,#baby>.head38 #babyBack{
+ grid-column:1;grid-row:1;display:grid;place-items:center;
+ width:44px;height:44px;padding:0;margin:0;border-radius:50%;font-size:26px;
+ background:var(--soft);color:var(--brand);line-height:1
+}
+main>section:not(#start) :is(input,textarea,select,button,summary){scroll-margin-block:86px 104px}
+main>[data-page38] :is(aside,article){background:var(--paper)}
+#quick38{display:flex;gap:8px;margin:12px 0}
+#quick38 button{display:grid;justify-items:center;align-content:center;gap:5px;flex:1;min-width:0;padding:10px 4px;overflow-wrap:anywhere;hyphens:auto;font-size:14px}
+#quick38 svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8}
+#quick38 button:nth-child(2){background:var(--mint);color:var(--deep)}
+#quick38 button:nth-child(3){background:var(--peach);color:var(--tile)}
+#profile #actions38 label{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px;margin:10px 0}
+#actions38 select{min-width:0;width:100%;margin:0}
+#babyOrder38 span{min-width:0;overflow-wrap:anywhere}
+#profile #color38{padding:3px;width:62px;height:44px;cursor:pointer}
+#custom38[aria-pressed=true]{outline:2px solid var(--brand)}
+:root[data-tone=custom]{
+ --accent:color-mix(in srgb,var(--personal38) 42%,#171329);--brand:var(--accent);
+ --soft:color-mix(in srgb,var(--personal38) 14%,white);
+ --lilac:color-mix(in srgb,var(--personal38) 25%,white);
+ --mint:color-mix(in srgb,var(--personal38) 14%,#d1faec);
+ --peach:color-mix(in srgb,var(--personal38) 12%,#ffe4d1);
+ --bg:color-mix(in srgb,var(--personal38) 5%,white)
+}
+@media(prefers-color-scheme:dark){
+ :root[data-tone=custom]{
+  --brand:color-mix(in srgb,var(--personal38) 34%,white);
+  --soft:color-mix(in srgb,var(--personal38) 16%,#20212e);
+  --lilac:color-mix(in srgb,var(--personal38) 19%,#242437);
+  --mint:color-mix(in srgb,var(--personal38) 12%,#163832);
+  --peach:color-mix(in srgb,var(--personal38) 15%,#352821);
+  --bg:color-mix(in srgb,var(--personal38) 4%,#10131a)
+ }
+}
+
+#money.contracts38 #moneyContent>:not(#contracts,#contractMissing),
+#money.contracts38>.row:not(.head38),#money.contracts38 h1 span:first-child,
+#money:not(.contracts38) h1 span:last-child,
+#food:has(#recipeTab.chosen) h1 span:first-child,
+#food:not(:has(#recipeTab.chosen)) h1 span:last-child{display:none}
+#manageMenu{grid-column:3;grid-row:1;width:44px;height:44px;border-radius:50%}

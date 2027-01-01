@@ -1,26 +1,27 @@
-import {setupGestures} from './gestures.js?v=371'
-import {searchMatches,coincides,calendarDays,droppedTables} from './alltag.js?v=371'
-import {monthlyUsage} from './review.js?v=371'
-import {setupWidgets} from './widgets.js?v=371'
-import {setupDocuments,ownDocuments,recoverDocuments} from './documents.js?v=371'
-import {plans} from './plans.js?v=371'
-import {gate} from './gate.js?v=371'
-import {setupBaby} from './baby.js?v=371'
+import {shortcuts} from './personal.js?v=380'
+import {setupGestures} from './gestures.js?v=380'
+import {searchMatches,coincides,calendarDays,droppedTables} from './alltag.js?v=380'
+import {monthlyUsage} from './review.js?v=380'
+import {setupWidgets} from './widgets.js?v=380'
+import {setupDocuments,ownDocuments,recoverDocuments} from './documents.js?v=380'
+import {plans} from './plans.js?v=380'
+import {gate} from './gate.js?v=380'
+import {setupBaby} from './baby.js?v=380'
 let baby
 let openReview,openDocuments,planning,payments=async()=>[]
-import {setupHousehold} from './household.js?v=371'
+import {setupHousehold} from './household.js?v=380'
 let household,foodSearch=()=>[],financeSearch=async()=>[]
-import {receipts,logbook,prices,latestByStore,thresholds,keyFor} from './insights.js?v=371'
-import {setupMembers} from './members.js?v=371'
+import {receipts,logbook,prices,latestByStore,thresholds,keyFor} from './insights.js?v=380'
+import {setupMembers} from './members.js?v=380'
 let budgetWarnings=[]
-import {periods,report,deadlineState,previousPeriod} from './reports.js?v=371'
-import {parseReceipt,enhanceReceipt,suggestCategory,allocation} from './receipt.js?v=371'
+import {periods,report,deadlineState,previousPeriod} from './reports.js?v=380'
+import {parseReceipt,enhanceReceipt,suggestCategory,allocation} from './receipt.js?v=380'
 let deadlineCount=0
-import {setupFamily} from './family.js?v=371'
+import {setupFamily} from './family.js?v=380'
 let familyHub
-import * as offline from './offline-store.js?v=371'
-import {tr,countLabel,locale,setupLanguage,onLanguageChange} from './i18n.js?v=371'
-import {setup as setupScan, recognizePage, receiptLines} from "./scan.js?v=371"
+import * as offline from './offline-store.js?v=380'
+import {tr,countLabel,locale,setupLanguage,onLanguageChange} from './i18n.js?v=380'
+import {setup as setupScan, recognizePage, receiptLines} from "./scan.js?v=380"
 import {createClient} from './sdk.js'
 import {url,key} from './config.js'
 let offlineOwner
@@ -560,11 +561,39 @@ function initFood(){
 }
 
 let refreshCashHome
-function navigate(page){
+const extraPages=[...document.querySelectorAll('[data-page38]')]
+let activeExtra='',returning=false
+const trail=[]
+function currentTab(){
+ return activeExtra||{start:'goStart',home:'goCal',tasks:'goTasks',shop:'goShop',food:$('recipeTab').classList.contains('chosen')?'goRecipes':'goFood',money:'goMoney',baby:'goBaby'}[view]
+}
+function backPage(){
+ const previous=trail.pop()
+ returning=true
+ try{ $(previous?.tab||'goStart').click() }finally{returning=false}
+ if(previous)window.scrollTo(0,previous.scroll)
+}
+for(const button of document.querySelectorAll('.back38'))button.onclick=backPage
+function navigate(page,tab=''){
+ const previous=currentTab()
+ if(page==='start')trail.length=0
+ else if(view!=='moreMenu'&&!returning&&(view!==page||activeExtra!==tab)&&previous){
+  trail.push({tab:previous,scroll:window.scrollY})
+  if(trail.length>24)trail.shift()
+ }
+ for(const section of extraPages){
+  if(!section.hidden&&(section.id!==page||activeExtra!==tab)){
+   section.dispatchEvent(new Event('pageleave'))
+  }
+  section.hidden=section.id!==page
+ }
+ activeExtra=tab
  if(view==='baby'&&page!=='baby')baby.leave()
  $('baby').hidden=page!=='baby'
  if(page!=='baby')$('goNew').hidden=!writer
  $('money').hidden=page!=='money'
+ $('money').classList.toggle('contracts38',tab==='goContracts')
+ if(tab==='goContracts')$('contracts').open=true
  $('tabs').hidden=false
  $('food').hidden=page!=='food'
 
@@ -963,7 +992,8 @@ function setupDashboard(account){
   const visible=clean(show).filter(k=>!legacy||!clean(v.off).includes(k))
   return {deck:clean([...order,...keys]),off:keys.filter(k=>!visible.includes(k)||legacy&&k==='week'&&v.week===false),
    compact:v.compact===true,greet:v.greet!==false,date:v.date!==false,icons:v.icons!==false,
-   tone:['sea','berry','forest','apricot'].includes(v.tone)?v.tone:'default',space:['tight','wide'].includes(v.space)?v.space:'normal',
+   custom:/^#[0-9a-f]{6}$/i.test(v.custom)?v.custom:'#7151ce',
+   tone:['sea','berry','forest','apricot','custom'].includes(v.tone)?v.tone:'default',space:['tight','wide'].includes(v.space)?v.space:'normal',
    half:clean(v.half),brief:clean(v.brief),colors:Object.fromEntries(keys.filter(k=>['mint','lilac','peach'].includes(v.colors?.[k])).map(k=>[k,v.colors[k]]))}
  }
  function snapshot(){return {...layout,visible:keys.filter(k=>!layout.off.includes(k))}}
@@ -985,6 +1015,9 @@ function setupDashboard(account){
   $('showFamily').checked=layout.icons
   $('start').classList.toggle('compactHome',layout.compact)
   document.documentElement.dataset.tone=layout.tone
+  document.documentElement.style.setProperty('--personal38',layout.custom)
+  $('color38').value=layout.custom
+  $('custom38').setAttribute('aria-pressed',String(layout.tone==='custom'))
   for(const b of $('accents').children)b.setAttribute('aria-pressed',String(b.dataset.tone===layout.tone))
   $('showGreeting').checked=layout.greet
   $('greet').hidden=!layout.greet
@@ -1154,6 +1187,9 @@ function setupDashboard(account){
    }
    list.append(row)
   })
+ }
+ $('custom38').onclick=$('color38').onchange=()=>{
+  layout.custom=$('color38').value;layout.tone='custom';commit()
  }
  for(const b of $('accents').children)b.onclick=()=>{layout.tone=b.dataset.tone;commit()}
  $('showGreeting').onchange=()=>{layout.greet=$('showGreeting').checked;commit()}
@@ -1383,7 +1419,7 @@ async function start(){
  $('login').hidden=true
  $('settings').hidden=false
  openStart()
- openDocuments=setupDocuments({db:demo?null:db,uid:sessionId,writer,check})
+ openDocuments=setupDocuments({navigate,db:demo?null:db,uid:sessionId,writer,check})
  $('docsHome').onclick=openDocuments
  setupPreferences()
  setupNav(sessionId)
@@ -1420,8 +1456,8 @@ async function start(){
   }
  }
  initFood();initTasks()
- familyHub=setupFamily({db:demo?null:db,uid:sessionId,writer,today,shift,render,getEvents:()=>events,getTasks:()=>tasks,openContracts,getWaste:()=>household?.alerts()||[],getBudgets:()=>budgetWarnings,getDeadlines:()=>deadlineCount})
- household=setupHousehold({
+ familyHub=setupFamily({navigate,backPage,db:demo?null:db,uid:sessionId,writer,today,shift,render,getEvents:()=>events,getTasks:()=>tasks,openContracts,getWaste:()=>household?.alerts()||[],getBudgets:()=>budgetWarnings,getDeadlines:()=>deadlineCount})
+ household=setupHousehold({navigate,backPage,
   db:demo?null:db,uid:sessionId,writer,today,shift,render,jump,selected:()=>selected,check,
   documents:()=>openDocuments.search(),foodSearch:()=>foodSearch(),financeRows:()=>financeSearch(),
   remind:r=>{
@@ -1442,9 +1478,9 @@ async function start(){
    ...familyHub.searchRows()
   ]
  })
- baby=setupBaby({navigate,db:demo?null:db,uid:sessionId,writer,check,today,jump,render})
+ baby=setupBaby({navigate,backPage,db:demo?null:db,uid:sessionId,writer,check,today,jump,render})
  const familyReady=familyHub.load()
- planning=plans({uid:sessionId,writer,today,shift,region:household.region,jump,entries:async days=>{
+ planning=plans({navigate,uid:sessionId,writer,today,shift,region:household.region,jump,entries:async days=>{
   const result={}
   for(const d of days)result[d]=[
    ...events.filter(e=>onDay(e,d)).map(e=>'📅 '+(e.ganztags?'':e.zeit.slice(0,5)+' ')+e.titel),
@@ -1454,6 +1490,22 @@ async function start(){
   catch{result.partial=true}
   return result
  }})
+ $('dashPrefs38').hidden=!writer
+ if(writer){
+  const targets=[...document.querySelectorAll('#newMenu .tileGrid button:not([hidden])')]
+  shortcuts(sessionId,$('homeSlots38'),()=>Object.fromEntries(targets.map(b=>[b.id,b.textContent.trim()])),[],keys=>{
+   const strip=$('quick38')
+   strip.hidden=!keys.length
+   strip.replaceChildren()
+   for(const id of keys){
+    const source=$(id)
+    const b=element('button',source.textContent.trim())
+    b.prepend(source.querySelector('svg').cloneNode(true))
+    b.onclick=()=>source.click()
+    strip.append(b)
+   }
+  })
+ }
  setupMembers(demo?null:db)
  if(demo)registerExamples(tasks,['titel'])
  render()
@@ -1778,7 +1830,7 @@ function initFinance(uid){
   button.disabled=true
   button.textContent=tr('PDF wird erstellt …')
   try{
-   const {financePDF}=await import('./pdf/export.js?v=371')
+   const {financePDF}=await import('./pdf/export.js?v=380')
    const blob=await financePDF({title,period,totals,sections,tr,euro,stamp:fmt(new Date(),{dateStyle:'long'})})
    if(view!=='money'||document.querySelector('dialog[open]')||lang!==locale)return
    pdfFile=new File([blob],filename,{type:'application/pdf'})
@@ -2159,16 +2211,16 @@ function initFinance(uid){
   $('reviewBack').disabled=$('reviewNext').disabled=true
   $('reviewMonth').textContent=monthName(reviewKey)
   $('reviewData').textContent=tr('Wird geladen …')
-  reviewDialog.showModal()
+  navigate('reviewDlg','goReview')
   reviewDialog.scrollTop=0
   try{
    const [source]=await Promise.all([fetchRows(()=>token!==reviewTicket),household.refresh()])
-   if(token!==reviewTicket||!reviewDialog.open)return
+   if(token!==reviewTicket||reviewDialog.hidden)return
    reviewSource=source
    drawReview()
   }catch{if(token===reviewTicket)$('reviewData').textContent=tr('Daten nicht verfügbar. Bitte erneut versuchen.')}
  }
- reviewDialog.onclose=()=>{reviewTicket++;reviewSource=[];$('reviewData').replaceChildren()}
+ reviewDialog.addEventListener('pageleave',()=>{reviewTicket++;reviewSource=[];$('reviewData').replaceChildren()})
  $('reviewHome').onclick=()=>openReview()
  $('reviewSelected').onclick=()=>openReview(month)
  $('reviewBack').onclick=()=>{reviewKey=monthOf(shift(reviewKey+'-01',-1));drawReview()}
@@ -3018,7 +3070,11 @@ function initFinance(uid){
   $('accessNote').textContent=tr('Prüfe die erkannten Angaben und ergänze leere Felder. Speichern übernimmt die Ausgabe in die gemeinsame Haushaltskasse.')
  })
  $('moneyLink').hidden=$('newMoney').hidden=false
- $('moneyLink').onclick=()=>{month=monthOf(today());navigate('money');return load()}
+ $('moneyLink').onclick=target=>{
+  month=monthOf(today())
+  navigate('money',target==='goContracts'?'goContracts':'')
+  return load()
+ }
  $('shopPrices').hidden=false
  $('shopPrices').onclick=async()=>{
   const text=$('quickName').value.trim()
@@ -3379,22 +3435,18 @@ function navCount(id,n){
  b.setAttribute('aria-label',b.textContent.trim()+(n?', '+n+tr(' offen'):''))
 }
 function markNav(){
- const key={start:'goStart',home:'goCal',tasks:'goTasks',shop:'goShop',food:$('recipeTab').classList.contains('chosen')?'goRecipes':'goFood',money:'goMoney',baby:'goBaby'}[view]
+ const key=currentTab()
  for(const b of $('tabs').children)b.removeAttribute('aria-current')
  if(key)$($(key).hidden?'goMore':key).setAttribute('aria-current','page')
 }
-async function openContracts(){
-   await $('moneyLink').onclick()
-   if(view==='money'&&!$('moneyContent').hidden&&!$('contracts').hidden){
-    $('contracts').open=true
-    $('contracts').scrollIntoView({block:'start'})
-   }
+function openContracts(){
+ return $('moneyLink').onclick('goContracts')
 }
 function setupNav(uid){
  const key='familio-nav-v1:'+url+':'+uid
  const defaults=['goCal','goTasks','goShop']
  const ids=[...defaults,'goFood','goRecipes',...(writer?['goMoney']:[])]
- const more=$('moreMenu'),menu=$('moreGrid'),query=$('menuQuery')
+ const menu=$('moreGrid'),query=$('menuQuery')
  const extras={}
  function destination(id,icon,label,short,action){
   const b=element('button','')
@@ -3435,7 +3487,7 @@ function setupNav(uid){
  $('goRecipes').onclick=()=>{$('foodLink').click();$('recipeTab').click()}
  $('goMoney').onclick=()=>$('moneyLink').click()
  $('goMore').onclick=()=>{
-  query.value='';drawMenu();more.showModal();more.scrollTop=0;menu.scrollTop=0
+  query.value='';drawMenu();navigate('moreMenu','goMore')
  }
  $('newDish').onclick=()=>{$('newMenu').close();$('goRecipes').click();$('addRecipe').click()}
  function settings(id){
@@ -3453,7 +3505,7 @@ function setupNav(uid){
    if(!matches(text))return
    const b=element('button','')
    b.append($(id).querySelector('svg').cloneNode(true),text)
-   b.onclick=()=>{more.close();action()}
+   b.onclick=action
    menu.append(b)
   }
   for(const fav of [true,false]){
@@ -3482,7 +3534,7 @@ function setupNav(uid){
   }
  }
  $('manageMenu').append($('navIcon').querySelector('svg').cloneNode(true))
- $('manageMenu').onclick=()=>{more.close();settings('navPrefs')}
+ $('manageMenu').onclick=()=>settings('navPrefs')
  onLanguageChange(renderNav)
  function renderNav(){
   for(const [id,item] of Object.entries(extras)){
@@ -3551,7 +3603,7 @@ function setupPreferences(){
  $('siri32').append($('siri'))
  const pages=[]
  for(const [title,ids] of [
-  ['Personalisierung',['layoutSettings','navPrefs','extras22']],
+  ['Personalisierung',['layoutSettings','navPrefs','actions38','order38','extras22']],
   ['Konto & Familie',['languageSettings','familyAccess','alertSettings','security32']],
   ['Daten & Verbindungen',['backups','calAbo','siri32','releaseInfo']]
  ]){

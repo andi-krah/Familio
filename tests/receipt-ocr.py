@@ -19,8 +19,8 @@ with sync_playwright() as pw:
     page.route('https://**', lambda route: route.abort())
     page.goto(url)
     result = page.evaluate("""async()=>{
-      const {recognizePage,receiptLines}=await import('./scan.js?v=371')
-      const {parseReceipt,enhanceReceipt}=await import('./receipt.js?v=371')
+      const {recognizePage,receiptLines}=await import('./scan.js?v=380')
+      const {parseReceipt,enhanceReceipt}=await import('./receipt.js?v=380')
       const paper=document.createElement('canvas')
       paper.width=800
       paper.height=650

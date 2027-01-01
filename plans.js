@@ -1,4 +1,4 @@
-import {tr,locale,onLanguageChange} from './i18n.js?v=371'
+import {tr,locale,onLanguageChange} from './i18n.js?v=380'
 const $=id=>document.getElementById(id)
 function make(tag,text){
  const el=document.createElement(tag);el.textContent=text;return el
@@ -23,14 +23,14 @@ export function breaks(days,budget,schoolOnly){
  }
  return best
 }
-export function plans({uid,today,shift,region,entries,jump,writer}){
+export function plans({navigate,uid,today,shift,region,entries,jump,writer}){
  const key='familio22:'+uid+':'
  const get=k=>localStorage.getItem(key+k)
  const set=(k,v)=>localStorage.setItem(key+k,v)
  const dlg=$('plan22'),body=$('planBody')
  let token=0
  function open(title){
-  $('planTitle').textContent=tr(title);body.replaceChildren();dlg.showModal();dlg.scrollTop=0
+  $('planTitle').textContent=tr(title);body.replaceChildren();navigate('plan22',title==='Wochenübersicht'?'goWeek':'goVacation');dlg.scrollTop=0
   return ++token
  }
  function prefs(){
@@ -80,18 +80,18 @@ export function plans({uid,today,shift,region,entries,jump,writer}){
   const days=Array.from({length:7},(_,i)=>shift(first,i))
   body.textContent=tr('Wird geladen …')
   const rows=await entries(days)
-  if(id!==token||!dlg.open)return
+  if(id!==token||dlg.hidden)return
   body.replaceChildren()
   if(rows.partial)body.append(make('p',tr('Einige Bereiche sind nicht verfügbar.')))
   for(const d of days){
    const b=make('button',stamp(d))
-   b.onclick=()=>{dlg.close();jump(d)}
+   b.onclick=()=>{jump(d)}
    body.append(b,make('p',rows[d].join('\n')||'—'))
   }
  }
  function auto(){
   const d=today()
-  if(!document.hidden&&$('sunday').checked&&new Date(d).getUTCDay()===0&&get('shown')!==d&&!document.querySelector('dialog[open]')){
+  if(!$('start').hidden&&!document.hidden&&$('sunday').checked&&new Date(d).getUTCDay()===0&&get('shown')!==d&&!document.querySelector('dialog[open]')){
    set('shown',d);week()
   }
  }
@@ -100,7 +100,7 @@ export function plans({uid,today,shift,region,entries,jump,writer}){
   const id=open('Urlaubsplaner')
   if(!region.state()){
    const b=make('button',tr('Wetter & Ferien'))
-   b.onclick=()=>{dlg.close();region.open()}
+   b.onclick=()=>{region.open()}
    body.append(make('p',tr('Bitte zuerst das Bundesland wählen.')),b);return
   }
   const now=today(),y=+now.slice(0,4)
@@ -130,7 +130,7 @@ export function plans({uid,today,shift,region,entries,jump,writer}){
    out.replaceChildren()
    for(const r of breaks(list,cost,school.checked)){
     const b=make('button',stamp(r.start)+' – '+stamp(r.end))
-    b.onclick=()=>{dlg.close();jump(r.start)}
+    b.onclick=()=>{jump(r.start)}
     out.append(b,make('p',tr('Freie Tage')+' '+r.total+' · '+tr('Urlaubstage')+' '+r.cost+' · 🎒 '+r.school))
    }
    if(!out.children.length)out.textContent=tr('Keine passenden Einträge.')
