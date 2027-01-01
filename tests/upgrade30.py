@@ -41,7 +41,9 @@ with sync_playwright() as pw:
         assert p.eval_on_selector('#babyBody .tileGrid','''grid=>{
             const tiles=[...grid.children]
             const plus=babyPlus.getBoundingClientRect(),body=babyBody.getBoundingClientRect()
-            return plus.top>=body.bottom && Math.abs(plus.right-body.right)<1 && tiles.every((tile,i)=>tile.scrollWidth<=tile.clientWidth+1 &&
+            return plus.top>=body.bottom && Math.abs(body.right-innerWidth)<1 &&
+                Math.abs(plus.right-grid.getBoundingClientRect().right)<1 &&
+                babyBody.scrollWidth<=babyBody.clientWidth+1 && tiles.every((tile,i)=>tile.scrollWidth<=tile.clientWidth+1 &&
                 tile.offsetTop===tiles[i^1].offsetTop)
         }''')
         p.click('[data-baby-view=profile]')

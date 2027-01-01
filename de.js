@@ -1248,7 +1248,7 @@ globalThis.familio_de = {
   "Weitere 12 Monate": "Weitere 12 Monate",
   "Monat wurde geändert. Bitte erneut öffnen und prüfen.": "Monat wurde geändert. Bitte erneut öffnen und prüfen.",
   "Monatsfotos nicht verfügbar. Verbindung und SQL-Update 3.2.2 prüfen.": "Monatsfotos nicht verfügbar. Verbindung und SQL-Update 3.2.2 prüfen.",
-  "Familio · Version 3.4.2": "Familio · Version 3.4.2",
+  "Familio · Version 3.4.3": "Familio · Version 3.4.3",
   "Profilbild": "Profilbild",
   "Profilbild entfernen": "Profilbild entfernen",
   "Fotogalerie": "Fotogalerie",
