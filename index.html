@@ -1,6 +1,6 @@
 <!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f4f5ff" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#10131a" media="(prefers-color-scheme:dark)"><meta name="apple-mobile-web-app-title" content="Familio"><link rel="apple-touch-icon" sizes="180x180" href="familio-180.png"><title>Familio · Familienplaner</title>
-<link rel="manifest" href="manifest.webmanifest?v=381"><link rel="icon" href="familio-192.png"><link rel="stylesheet" href="style.css?v=381"><script src="de.js?v=381"></script><script src="uk.js?v=381"></script><script type="module" src="app.js?v=381"></script></head>
+<link rel="manifest" href="manifest.webmanifest?v=390"><link rel="icon" href="familio-192.png"><link rel="stylesheet" href="style.css?v=390"><script src="de.js?v=390"></script><script src="uk.js?v=390"></script><script type="module" src="app.js?v=390"></script></head>
 <body><main><header><img src="familio-192.png" width="44" alt=""><b>Familio</b><button hidden id="settings"><svg aria-hidden="true" viewBox="0 0 24 24" class="symbol"><path d="M4 7H8M14 7H20M4 17H12M18 17H20M14 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0M18 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg>Einstellungen</button></header>
 <section id="login"><small>FAMILIENKALENDER</small><h1>Schön, dass du da bist.</h1><p>Termine, Aufgaben und Einkäufe für die ganze Familie.</p>
 <form id="auth"><label>E-Mail<input type="email" id="email" autocomplete="username" required></label><label>Passwort<input type="password" id="pass" autocomplete="current-password" required></label><button class="primary">Anmelden</button></form>
@@ -406,7 +406,7 @@
 <label>Dokument suchen<input type="search" autocomplete="off" id="docQuery"></label>
 <div id="docRows"></div>
 </section>
-<section hidden data-page38 id="plan22"><div class="row head38"><button type="button" class="back38" aria-label="Zurück">‹</button><h1 id="planTitle"></h1></div><div id="planBody"></div></section>
+<section hidden data-page38 id="plan22"><div class="row head38"><button type="button" class="back38" aria-label="Zurück">‹</button><h1 id="planTitle"></h1></div><div id="trips39"></div><div id="planBody"></div></section>
 <dialog id="gate22" aria-label="Familio"><h2>Familio</h2><button class="primary" id="unlock22">Entsperren</button><button id="exit22">Abmelden</button><p role="status" id="gateError"></p></dialog>
 <span hidden id="babyIcon"><svg viewBox="0 0 24 24" class="symbol" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 10v1m6-1v1m-6 4q3 3 6 0M12 3q5 4 0 4"/></svg></span>
 <section id="baby" hidden aria-labelledby="babyTitle">
@@ -468,7 +468,7 @@
 </fieldset><p role="status" id="prefStatus"></p>
 <div id="extraPush" hidden><p>Für Geburtstage und Pinnwand zuerst unten die Erinnerungen aktivieren. Der Zusatzversand muss eingerichtet sein.</p>
 <button id="extraToggle"></button><p role="status" id="extraStatus"></p></div>
-</details><details id="releaseInfo"><summary>Familio · Version 3.8.1</summary><p id="note"></p><p>Die Symbole neben der Begrüßung öffnen Pinnwand, Geburtstage und Hinweise.</p><p>Offline-Einkauf und Sprachwechsel wurden verbessert.</p><p>Die Sprache kannst du unter „Sprache &amp; Region“ ändern.</p><p>In den Finanzen findest du Verträge und Abos. Öffne eine wiederkehrende Fixkostenbuchung und ergänze den Anbieter, um sie dort aufzunehmen.</p><p>Orange markierte Fristen liegen höchstens 30 Tage in der Zukunft oder sind bereits verstrichen. Prüfe sie direkt in der App.</p></details>
+</details><details id="releaseInfo"><summary>Familio · Version 3.9</summary><p id="note"></p><p>Die Symbole neben der Begrüßung öffnen Pinnwand, Geburtstage und Hinweise.</p><p>Offline-Einkauf und Sprachwechsel wurden verbessert.</p><p>Die Sprache kannst du unter „Sprache &amp; Region“ ändern.</p><p>In den Finanzen findest du Verträge und Abos. Öffne eine wiederkehrende Fixkostenbuchung und ergänze den Anbieter, um sie dort aufzunehmen.</p><p>Orange markierte Fristen liegen höchstens 30 Tage in der Zukunft oder sind bereits verstrichen. Prüfe sie direkt in der App.</p></details>
 <details id="backups" hidden><summary>Datensicherung &amp; Export</summary>
 <p>Enthält Kalender, Aufgaben, Einkauf, Rezepte, Essensplan, Konten, Umbuchungen und gemeinsame Buchungen einschließlich Verträgen und Bonartikeln. Ohne Fotos, Zugangsdaten und Geräteeinstellungen.</p>
 <p>Nur auf diesem Gerät. Die letzten sieben Stände bleiben auch nach dem Abmelden im Browser gespeichert. Beim Löschen der Websitedaten gehen sie verloren. Sichere die unverschlüsselte JSON-Datei an einem geschützten Ort.</p>
@@ -493,6 +493,9 @@
 <details id="actions38"><summary>Schnellaktionen</summary>
 <div id="dashPrefs38"><h3>Startseite</h3><div id="homeSlots38"></div></div>
 <h3>Babykarte</h3><div id="babySlots38"></div></details>
+<details id="babyLayout39"><summary>Baby-Dashboard</summary>
+<p>Wähle die sichtbaren Bereiche und ändere ihre Reihenfolge mit den Pfeilen.</p>
+<div id="dashBabyOrder"></div><button id="dashBabyShow">Alle einblenden</button><button id="dashBabyReset">Reihenfolge zurücksetzen</button></details>
 <details id="order38"><summary>Baby-Menü</summary><p>Halte eine Kachel im Baby-Menü gedrückt und ziehe sie an ihren neuen Platz. Hier kannst du am Griff ziehen oder die Pfeile nutzen. Entferne den Haken zum Ausblenden.</p><div id="babyOrder38"></div><button id="babyShowAll">Alle einblenden</button><button id="babyReset38">Reihenfolge zurücksetzen</button></details>
 <details id="extras22"><summary>Plus-Menü &amp; Wochenübersicht</summary>
 <label class="familyCheck"><input type="checkbox" id="smartPlus"> Passende Aktionen zuerst anzeigen</label><div id="plusPrefs"></div>

@@ -971,3 +971,43 @@ main>[data-page38] :is(aside,article){background:var(--paper)}
 #babyOrder38 .before37{box-shadow:0 -3px var(--deep)}
 #babyOrder38 .after37{box-shadow:0 3px var(--deep)}
 .editBabyMenu{color:var(--brand);background:transparent;border:1px dashed var(--line);font-size:14px}
+
+/* Familio 3.9 */
+#dashBabyOrder label,.line39 label{display:flex;align-items:center;gap:9px;min-height:44px}
+#profile #dashBabyOrder input,.line39 input[type=checkbox]{width:21px;height:21px;min-height:0;flex:none;margin:0;accent-color:var(--accent)}
+#dashBabyOrder .plusRow{border-bottom:1px solid var(--line);padding-block:5px}
+#babyBody :is(.book39,.calendar39,.sleepDay39,.foodPlan39,.foods39),.trip39{background:var(--paper);border:1px solid var(--line);border-radius:20px;padding:14px;min-width:0;overflow-wrap:anywhere}
+#babyBody .book39{background:var(--lilac);color:var(--tile)}
+#babyBody .calendar39{background:var(--mint);color:var(--deep)}
+#babyBody :is(.calendar39,.book39) small{color:inherit}
+:is(.trip39,.book39,.calendar39,.foodPlan39,.foods39,.sleepDay39) summary{cursor:pointer;font-weight:650;line-height:1.45;padding:7px 0}
+#babyBody .months39{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.months39>div{display:grid;grid-template-rows:1fr auto;min-width:0}
+.months39 button,.memory39 button{display:grid;gap:7px;align-content:start;width:100%;min-width:0;overflow-wrap:anywhere;padding:10px 6px;font-size:14px;background:var(--paper);color:var(--ink)}
+.months39 button:last-child{font-size:13px;background:transparent;color:inherit;align-content:center}
+#babyBody .months39 img{height:110px;object-fit:cover}
+#babyBody .memory39 img{max-height:300px;object-fit:contain}
+.memory39{display:grid;gap:9px;margin-top:15px}
+.chapterNav39{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:5px;text-align:center;margin:10px 0}
+.chapterNav39 button{padding:0;font-size:21px}
+.track39{position:relative;height:16px;border-radius:6px;overflow:hidden;background:var(--soft);margin-top:10px}
+.track39 span{position:absolute;height:100%;min-width:1px;top:0;background:var(--brand)}
+.scale39{position:relative;height:19px;color:var(--sub);font-variant-numeric:tabular-nums;font-weight:450;font-size:12px}
+.scale39 span{position:absolute;transform:translateX(-50%)}
+.scale39 span:first-child{transform:none}
+.scale39 span:last-child{transform:translateX(-100%)}
+.trip39{display:grid;margin-bottom:20px;gap:10px}
+.trip39 .bar{flex-wrap:wrap;margin:0}
+#trips39 :is(h3,p){margin:6px 0}
+#trips39 :is(input,select,form,button){min-width:0;overflow-wrap:anywhere}
+#trips39 select,.trip39 form button,.trip39>button{width:100%}
+.tripTotals39{padding:14px;border-radius:16px;background:var(--mint);color:var(--deep)}
+.tripTotals39>div,.line39{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;min-width:0}
+.tripTotals39>div{padding-block:4px}
+.line39{padding:6px 0;border-bottom:1px solid var(--line)}
+.line39 label,.line39 span{flex:1;margin:0;overflow-wrap:anywhere}
+.line39 label:has(:checked){text-decoration:line-through;color:var(--sub)}
+.line39 button{min-width:44px}
+.error39:empty,#trips39:empty{display:none}
+.error39{padding:10px;background:var(--peach);color:var(--tile);border-radius:14px}
+.error39 button{display:block;margin:8px 0}

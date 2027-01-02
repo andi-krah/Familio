@@ -38,7 +38,7 @@ function sortedSleep(rows){
 }
 function dailySleep(intervals,from,to,d,now){
  let total=0,night=0
- const wake=[]
+ const wake=[],segments=[]
  let prev
  for(const [a,endTime] of intervals){
   if(a>=to)break
@@ -47,10 +47,11 @@ function dailySleep(intervals,from,to,d,now){
   prev=b
   const start=Math.max(a,from),end=Math.min(b,to)
   if(end<=start)continue
+  segments.push({start,end})
   total+=end-start
   night+=Math.max(0,Math.min(end,Date.parse(instant(d+'T06:00')))-start)+Math.max(0,end-Math.max(start,Date.parse(instant(d+'T20:00'))))
  }
- return {total,night,wake}
+ return {total,night,wake,segments,from,until:Date.parse(instant(shift(d,1)+'T00:00'))}
 }
 
 // Jede abgeschlossene Wachphase zählt einmal, am Tag des Einschlafens.
