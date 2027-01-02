@@ -1,27 +1,28 @@
-import {shortcuts} from './personal.js?v=381'
-import {setupGestures} from './gestures.js?v=381'
-import {searchMatches,coincides,calendarDays,droppedTables} from './alltag.js?v=381'
-import {monthlyUsage} from './review.js?v=381'
-import {setupWidgets} from './widgets.js?v=381'
-import {setupDocuments,ownDocuments,recoverDocuments} from './documents.js?v=381'
-import {plans} from './plans.js?v=381'
-import {gate} from './gate.js?v=381'
-import {setupBaby} from './baby.js?v=381'
+import {familyStore} from './family39.js?v=390'
+import {shortcuts} from './personal.js?v=390'
+import {setupGestures} from './gestures.js?v=390'
+import {searchMatches,coincides,calendarDays,droppedTables} from './alltag.js?v=390'
+import {monthlyUsage} from './review.js?v=390'
+import {setupWidgets} from './widgets.js?v=390'
+import {setupDocuments,ownDocuments,recoverDocuments} from './documents.js?v=390'
+import {plans} from './plans.js?v=390'
+import {gate} from './gate.js?v=390'
+import {setupBaby} from './baby.js?v=390'
 let baby
 let openReview,openDocuments,planning,payments=async()=>[]
-import {setupHousehold} from './household.js?v=381'
+import {setupHousehold} from './household.js?v=390'
 let household,foodSearch=()=>[],financeSearch=async()=>[]
-import {receipts,logbook,prices,latestByStore,thresholds,keyFor} from './insights.js?v=381'
-import {setupMembers} from './members.js?v=381'
+import {receipts,logbook,prices,latestByStore,thresholds,keyFor} from './insights.js?v=390'
+import {setupMembers} from './members.js?v=390'
 let budgetWarnings=[]
-import {periods,report,deadlineState,previousPeriod} from './reports.js?v=381'
-import {parseReceipt,enhanceReceipt,suggestCategory,allocation} from './receipt.js?v=381'
+import {periods,report,deadlineState,previousPeriod} from './reports.js?v=390'
+import {parseReceipt,enhanceReceipt,suggestCategory,allocation} from './receipt.js?v=390'
 let deadlineCount=0
-import {setupFamily} from './family.js?v=381'
+import {setupFamily} from './family.js?v=390'
 let familyHub
-import * as offline from './offline-store.js?v=381'
-import {tr,countLabel,locale,setupLanguage,onLanguageChange} from './i18n.js?v=381'
-import {setup as setupScan, recognizePage, receiptLines} from "./scan.js?v=381"
+import * as offline from './offline-store.js?v=390'
+import {tr,countLabel,locale,setupLanguage,onLanguageChange} from './i18n.js?v=390'
+import {setup as setupScan, recognizePage, receiptLines} from "./scan.js?v=390"
 import {createClient} from './sdk.js'
 import {url,key} from './config.js'
 let offlineOwner
@@ -1478,9 +1479,10 @@ async function start(){
    ...familyHub.searchRows()
   ]
  })
- baby=setupBaby({navigate,backPage,db:demo?null:db,uid:sessionId,writer,check,today,jump,render})
+ const store39=familyStore(demo?null:db,check)
+ baby=setupBaby({store39,navigate,backPage,db:demo?null:db,uid:sessionId,writer,check,today,jump,render})
  const familyReady=familyHub.load()
- planning=plans({navigate,uid:sessionId,writer,today,shift,region:household.region,jump,entries:async days=>{
+ planning=plans({store39,navigate,uid:sessionId,writer,today,shift,region:household.region,jump,entries:async days=>{
   const result={}
   for(const d of days)result[d]=[
    ...events.filter(e=>onDay(e,d)).map(e=>'📅 '+(e.ganztags?'':e.zeit.slice(0,5)+' ')+e.titel),
@@ -1830,7 +1832,7 @@ function initFinance(uid){
   button.disabled=true
   button.textContent=tr('PDF wird erstellt …')
   try{
-   const {financePDF}=await import('./pdf/export.js?v=381')
+   const {financePDF}=await import('./pdf/export.js?v=390')
    const blob=await financePDF({title,period,totals,sections,tr,euro,stamp:fmt(new Date(),{dateStyle:'long'})})
    if(view!=='money'||document.querySelector('dialog[open]')||lang!==locale)return
    pdfFile=new File([blob],filename,{type:'application/pdf'})
@@ -3603,7 +3605,7 @@ function setupPreferences(){
  $('siri32').append($('siri'))
  const pages=[]
  for(const [title,ids] of [
-  ['Personalisierung',['layoutSettings','navPrefs','actions38','order38','extras22']],
+  ['Personalisierung',['layoutSettings','navPrefs','actions38','babyLayout39','order38','extras22']],
   ['Konto & Familie',['languageSettings','familyAccess','alertSettings','security32']],
   ['Daten & Verbindungen',['backups','calAbo','siri32','releaseInfo']]
  ]){

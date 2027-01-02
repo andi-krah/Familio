@@ -1,7 +1,8 @@
-import {shortcuts,babyOrder} from './personal.js?v=381'
-import {tr,onLanguageChange,locale,countLabel} from './i18n.js?v=381'
-import {monthlyMoments,age,dateOf,instant,local,month,schedule,shift,sleepReport} from './baby-time.js?v=381'
-import {curves} from './baby-who.js?v=381'
+import {foodPlanner} from './family39.js?v=390'
+import {shortcuts,babyOrder} from './personal.js?v=390'
+import {tr,onLanguageChange,locale,countLabel} from './i18n.js?v=390'
+import {monthlyMoments,age,dateOf,instant,local,month,schedule,shift,sleepReport} from './baby-time.js?v=390'
+import {curves} from './baby-who.js?v=390'
 const $=id=>document.getElementById(id)
 const labels={sleep:'Schlaf',food:'Beikost',growth:'Wachstum',health:'Krankheit & Fieber',medicine:'Medikament',check:'Vorsorge',vaccine:'Impfungen',moment:'Meilenstein',album:'Babyalbum'}
 const milestones=['Erstes Lächeln','Erstes Drehen','Erster Zahn','Erstes Wort','Erste Schritte']
@@ -31,7 +32,7 @@ const fmt=d=>new Date(d+'T12:00Z').toLocaleDateString(locale,{timeZone:'Europe/B
 const stamp=d=>fmt(dateOf(d))+' · '+local(d).slice(11)
 const num=x=>Number(x).toLocaleString(locale)
 const planName=p=>p.vaccine?tr(vaccineNames[p.key]):p.key
-export function setupBaby({navigate,backPage,db,uid,writer,check,today,jump,render}){
+export function setupBaby({store39,navigate,backPage,db,uid,writer,check,today,jump,render}){
  const page=$('baby'),body=$('babyBody'),editor=$('babyEdit'),form=$('babyForm'),home=$('babyHome')
  const demo=!db
  let profile=null,rows=[],seq=0,busy=false,failed=false,view='main',day=today(),plans=[],members=[],pdfUrl
@@ -191,6 +192,14 @@ export function setupBaby({navigate,backPage,db,uid,writer,check,today,jump,rend
     vitamin=input('Vitamin D','checkbox')
    }
    if(kind!=='check')inputs.title=input(kind==='food'?'Lebensmittel':kind==='health'?'Symptome':kind==='vaccine'?'Erhaltener Impfstoff':kind==='moment'?'Eigener Meilenstein':'Bezeichnung','text','',kind!=='health')
+   if(kind==='food'&&plan){
+    when.value=plan.day+when.value.slice(10)
+    inputs.title.value=plan.title
+   }
+   if(kind==='album'&&plan?.day){
+    when.value=plan.day+when.value.slice(10)
+    inputs.title.value=tr('Lebensmonat')+' '+num(plan.n+1)
+   }
    if(kind==='moment'){
     const suggestions=el('datalist')
     suggestions.id='momentIdeas'
@@ -227,6 +236,7 @@ export function setupBaby({navigate,backPage,db,uid,writer,check,today,jump,rend
   inputs.note=input('Notiz')
   finish(()=>{
    const payload={}
+   if(kind==='food'&&plan)payload.foodPlan=plan.id
    for(const [k,i] of Object.entries(inputs))if(i.value.trim())payload[k]=i.type==='number'?i.valueAsNumber:i.value.trim()
    if(kind==='growth'&&!Object.keys(metrics).some(k=>payload[k]))return alert(tr('Messwert fehlt.'))
    if(kind==='check'&&rows.some(r=>r.payload.plan===choice.value))return alert(tr('Eintrag bereits vorhanden. Bitte die Übersicht prüfen.'))
@@ -512,7 +522,7 @@ export function setupBaby({navigate,backPage,db,uid,writer,check,today,jump,rend
   const b=button(recap?tr('Monatsrückblick als PDF'):album?tr('Erinnerungsbuch als PDF'):tr('Arztbericht als PDF'),async()=>{
    b.disabled=true
    try{
-    const {babyPDF,photoBook}=await import('./pdf/export.js?v=381')
+    const {babyPDF,photoBook}=await import('./pdf/export.js?v=390')
     const lines=[{text:profile.name+' · '+fmt(profile.born)}]
     const selected=recap?.list||(album?timeline():rows).filter(r=>(album?['album','moment']:['health','medicine','vaccine','check','growth']).includes(r.kind))
     if(recap)lines[0].text=profile.name+' · '+recap.title
@@ -626,6 +636,125 @@ export function setupBaby({navigate,backPage,db,uid,writer,check,today,jump,rend
   if(s)for(const node of document.querySelectorAll('.babyClock'))node.textContent=duration(Math.max(0,Date.now()-Date.parse(s.started)))
  }
  let windowDays=7
+ function sleepDay(date,stats){
+  const block=el('details','','sleepDay39')
+  const head=el('summary')
+  head.append(el('strong',fmt(date)+' · '+(stats.total?duration(stats.total):'—')))
+  const track=el('div','','track39')
+  const position=t=>100*(t-stats.from)/(stats.until-stats.from)+'%'
+  const scale=el('div','','scale39')
+  for(const time of ['00','06','12','18','24']){
+   const tick=el('span',time)
+   tick.style.left=position(time==='24'?stats.until:Date.parse(instant(date+'T'+time+':00')))
+   scale.append(tick)
+  }
+  for(const {start,end} of stats.segments){
+   const bar=el('span')
+   bar.style.left=position(start)
+   bar.style.width=position(stats.from+end-start)
+   track.append(bar)
+   const range=local(start).slice(11)+' – '+(end===stats.until?'24:00':local(end).slice(11))
+   block.append(el('p',range+' · '+duration(end-start)))
+  }
+  if(!stats.segments.length)block.append(el('p',tr('Keine passenden Einträge.')))
+  head.append(track,scale);block.prepend(head)
+  return block
+ }
+ function foods(list){
+  const plan=el('details','','foodPlan39')
+  const content=el('div')
+  plan.append(el('summary',tr('Beikostplan')),el('small',tr('Geplante Lebensmittel zählen erst nach dem Erfassen als probiert.')),content)
+  body.append(plan)
+  plan.ontoggle=()=>{
+   if(plan.open&&!content.childElementCount)foodPlanner(content,store39,profile,today,r=>entry('food',r),new Set(list.map(r=>r.payload.foodPlan)))
+  }
+  const groups=new Map()
+  for(const r of list){
+   const key=r.payload.title?.trim().toLowerCase()
+   if(!key)continue
+   if(!groups.has(key))groups.set(key,[])
+   groups.get(key).push(r)
+  }
+  if(!groups.size)return
+  const overview=el('div','','foods39')
+  overview.append(el('h3',tr('Schon probiert')+' · '+num(groups.size)))
+  for(const items of groups.values()){
+   const last=items[0],info=el('details')
+   const favorite=items.some(r=>r.payload.star)
+   info.append(el('summary',(favorite?'★ ':'')+last.payload.title+' · '+num(items.length)+'×'))
+   info.append(el('small',tr('Zum ersten Mal')+' · '+fmt(dateOf(items.at(-1).started))))
+   for(const r of items)info.append(el('p',[stamp(r.started),r.payload.reaction,r.payload.note].filter(Boolean).join(' · ')))
+   overview.append(info)
+  }
+  body.append(overview)
+ }
+ function memories39(list){
+  const chapters=new Map()
+  const count=age(profile.born,today())[0]
+  for(let n=0;n<=count;n++)chapters.set(n,[])
+  for(const r of list.slice().reverse()){
+   const n=r.months||age(profile.born,dateOf(r.started))[0]
+   chapters.get(n)?.push(r)
+  }
+  const book=el('details','','book39'),calendar=el('details','','calendar39')
+  const pages=el('div'),grid=el('div','','months39')
+  book.append(el('summary',tr('Erinnerungsbuch')),pages)
+  calendar.append(el('summary',tr('Fotokalender')),grid)
+  body.append(book,calendar)
+  const title=n=>tr('Lebensmonat')+' '+num(n+1)
+  const images=items=>items.slice().sort((a,b)=>Number(!!b.months)-Number(!!a.months)).flatMap(frames)
+  function thumb(target,frame){
+   const img=el('img')
+   img.alt=summary(frame.r);img.hidden=true
+   target.append(img)
+   const obs=new IntersectionObserver(async entries=>{
+    if(!entries[0].isIntersecting)return
+    obs.disconnect()
+    try{
+     const src=await readFrame(frame)
+     if(img.isConnected&&src?.startsWith('data:image/jpeg;base64,')){img.src=src;img.hidden=false}
+    }catch{if(img.isConnected)target.append(el('small',tr('Daten nicht verfügbar. Bitte erneut versuchen.')))}
+   })
+   obs.observe(img.parentElement);observers.push(obs)
+  }
+  let index=count
+  function pageAt(n){
+   index=n
+   const nav=el('div','','chapterNav39')
+   const prev=button('‹',()=>pageAt(index-1)),next=button('›',()=>pageAt(index+1))
+   prev.disabled=n===0;next.disabled=n===count
+   prev.setAttribute('aria-label',tr('Voriger Monat'));next.setAttribute('aria-label',tr('Nächster Monat'))
+   nav.append(prev,el('strong',title(n)),next)
+   const start=month(profile.born,n),end=n===count?today():shift(month(profile.born,n+1),-1)
+   pages.replaceChildren(nav,el('small',fmt(start)+' – '+fmt(end)))
+   for(const r of chapters.get(n)){
+    const card=el('div','','memory39')
+    card.append(el('strong',summary(r)))
+    const photos=frames(r)
+    if(photos.length){
+     const show=button(tr('Fotos')+' · '+num(photos.length),()=>gallery(photos))
+     thumb(show,photos[0]);card.append(show)
+    }
+    pages.append(card)
+   }
+   if(!chapters.get(n).length)pages.append(el('p',tr('Keine passenden Einträge.')))
+  }
+  book.ontoggle=()=>{if(book.open&&!pages.childElementCount)pageAt(index)}
+  calendar.ontoggle=()=>{
+   if(!calendar.open||grid.childElementCount)return
+   for(const [n,items] of chapters){
+    const pics=images(items)
+    const tile=button('',()=>{pageAt(n);book.open=true;book.scrollIntoView({block:'center'})})
+    tile.append(el('strong',title(n)),el('small',fmt(month(profile.born,n))))
+    if(pics.length)thumb(tile,pics[0])
+    else tile.append(el('span','—'))
+    const cell=el('div')
+    cell.append(tile)
+    cell.append(button(tr('Foto hinzufügen'),()=>entry('album',{day:month(profile.born,n),n})))
+    grid.append(cell)
+   }
+  }
+ }
  function report(){
   const period=el('select','','sleepPeriod37')
   period.setAttribute('aria-label',tr('Schlafanalyse'))
@@ -642,11 +771,15 @@ export function setupBaby({navigate,backPage,db,uid,writer,check,today,jump,rend
   const tracked=stats.filter(([,r])=>r.total)
   if(tracked.length)body.append(el('p',tr('Ø Schlaf an erfassten Tagen')+' · '+duration(tracked.reduce((n,[,r])=>n+r.total,0)/tracked.length)))
   body.append(el('p',tr('Nacht 20–6 Uhr · Wachphasen zwischen Einträgen. Lücken können die Werte verfälschen.')))
-  for(const [d,r] of stats){
+  body.append(el('h3',tr('Schlaf im Tagesverlauf')),el('small',tr('Farbige Abschnitte zeigen Schlaf. Tippe auf einen Tag für die Uhrzeiten.')))
+  for(const [d,r] of stats.slice().reverse()){
+   const details=sleepDay(d,r)
+   body.append(details)
    const label=el('label',fmt(d)+' · '+(r.total?duration(r.total):'—'))
-   const bar=el('progress');bar.max=25*3600000;bar.value=r.total
-   label.append(bar);body.append(label)
-   if(r.total)body.append(el('small',tr('Tag')+' '+duration(r.total-r.night)+' · '+tr('Nacht')+' '+duration(r.night)+(r.wake.length?' · '+tr('Wach')+' '+r.wake.map(duration).join(', '):'')))
+   const bar=el('progress');bar.value=r.total
+   bar.max=r.until-r.from
+   label.append(bar);details.append(label)
+   if(r.total)details.append(el('small',tr('Tag')+' '+duration(r.total-r.night)+' · '+tr('Nacht')+' '+duration(r.night)+(r.wake.length?' · '+tr('Wach')+' '+r.wake.map(duration).join(', '):'')))
   }
  }
  function calendar(vaccine){
@@ -818,22 +951,39 @@ export function setupBaby({navigate,backPage,db,uid,writer,check,today,jump,rend
    if(view==='recap'&&(monthError||photoError))return body.append(el('p',tr('Daten nicht verfügbar. Bitte erneut versuchen.')))
    return ({teeth,ideas,firsts,recap})[view]()
   }
+  const blocks=new Map()
+  let offset=body.childElementCount
+  function block(key){
+   blocks.set(key,[...body.children].slice(offset))
+   offset=body.childElementCount
+  }
   if(view==='main'){
+   if(!dashKeys.includes('week'))day=today()
    if(profile.avatar)body.append(portrait())
    const [m,d]=age(profile.born,today())
    body.append(el('p',countLabel(m,'Lebensmonat')+' · '+countLabel(d,'Tag')))
+   block('age')
    if(!monthError&&!photoError){
     const past=timeline().filter(r=>month(dateOf(r.started),12)===today()).flatMap(frames)
     if(past.length)body.append(button(tr('Heute vor einem Jahr')+' · '+past.length,()=>gallery(past),'yearAgo'))
    }
+   block('past')
    const strip=el('div','','babyWeek')
    for(let i=6;i>=0;i--){
     const date=shift(today(),-i)
     const b=button(new Date(date).toLocaleDateString(locale,{weekday:'short',timeZone:'UTC'})+'\n'+Number(date.slice(8)),()=>{day=date;draw()})
     b.disabled=date<profile.born;b.setAttribute('aria-pressed',String(day===date));strip.append(b)
    }
-   body.append(strip);sleep()
+   body.append(strip);block('week')
+   sleep();block('sleep')
+   const totals=sleepReport(rows,profile.born,day,1).stats[0]
+   if(totals)body.append(sleepDay(...totals))
+   block('graph')
+   const recent=rows.find(r=>r.kind==='food'&&dateOf(r.started)<=day)
+   if(recent)body.append(button(tr('Letzte Beikost')+' · '+recent.payload.title+' · '+stamp(recent.started),()=>open('food'),'dayExtra'))
+   block('food')
    for(const text of reminders())body.append(el('p',text,'dayExtra'))
+   block('reminders')
    const tiles=el('div','','tileGrid')
    const menu={...labels,...extras}
    if(profile.owner_id===uid)menu.profile='Babyprofil'
@@ -850,12 +1000,14 @@ export function setupBaby({navigate,backPage,db,uid,writer,check,today,jump,rend
     $('settings').click()
     $('order38').open=true
    },'editBabyMenu'))
+   block('menu')
    body.append(el('h3',tr('Tagesverlauf')+' · '+fmt(day)))
   }else{
    body.append(el('h3',tr(labels[view])),button('＋ '+tr(labels[view]),()=>entry(view),'primary'))
   }
   const list=timeline().filter(r=>view==='main'?dateOf(r.started)===day:r.kind===view||view==='album'&&r.kind==='moment')
   if(view==='sleep'){sleep();report()}
+  if(view==='food')foods(list)
   if(view==='medicine')body.append(el('p',tr('Bei unklarer oder möglicher Doppelgabe sofort ärztlichen Rat einholen. Die App prüft keine Dosierung.')))
   if(view==='growth')growth(list)
   if(view==='health'){
@@ -867,6 +1019,7 @@ export function setupBaby({navigate,backPage,db,uid,writer,check,today,jump,rend
   if(view==='moment')futureMonths()
   if(photoError&&['album','moment'].includes(view))body.append(el('p',tr('Fotos nicht verfügbar. Verbindung und SQL-Update 3.3 prüfen.')))
   if(view==='album'&&!monthError&&!photoError){
+   memories39(list)
    const all=list.flatMap(frames)
    const slides=list.filter(r=>r.months).reverse().flatMap(frames)
    if(slides.length)body.append(button(tr('Monatsdiashow'),()=>gallery(slides,false,true),'slideOpen'))
@@ -884,8 +1037,20 @@ export function setupBaby({navigate,backPage,db,uid,writer,check,today,jump,rend
    body.append(card(r))
   }
   if(!list.length)body.append(el('p',tr('Keine passenden Einträge.')))
+  if(view==='main'){
+   block('log')
+   const demoNote=demo?body.firstElementChild:null
+   const edit=button(tr('Baby-Dashboard anpassen'),()=>{
+    $('settings').click();$('babyLayout39').open=true
+   },'editBabyMenu dashboardEdit39')
+   body.replaceChildren(...(demoNote?[demoNote]:[]),...dashKeys.flatMap(k=>blocks.get(k)||[]),edit)
+  }
  }
- let quickKeys=[],menuKeys=[]
+ let quickKeys=[],menuKeys=[],dashKeys=[]
+ babyOrder(uid,{age:'Alter und Profilbild',past:'Heute vor einem Jahr',week:'Wochenleiste',sleep:'Schlaf-Timer',graph:'Schlaf im Tagesverlauf',food:'Letzte Beikost',reminders:'Erinnerungen',menu:'Baby-Menü',log:'Tagesverlauf'},keys=>{
+  dashKeys=keys
+  if(!page.hidden&&view==='main')draw()
+ },true)
  shortcuts(uid,$('babySlots38'),()=>Object.fromEntries(Object.entries(labels).map(([k,v])=>[k,tr(v)])),['food','sleep','growth'],keys=>{
   quickKeys=keys;updateHome()
  })

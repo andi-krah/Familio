@@ -1,4 +1,4 @@
-import {tr,onLanguageChange} from './i18n.js?v=381'
+import {tr,onLanguageChange} from './i18n.js?v=390'
 
 function preference(uid,key,defaults){
  const name='familio38:'+uid+':'+key
@@ -40,11 +40,11 @@ export function shortcuts(uid,container,labels,defaults,apply){
  draw()
  onLanguageChange(draw)
 }
-export function babyOrder(uid,menu,apply){
- const list=document.getElementById('babyOrder38')
+export function babyOrder(uid,menu,apply,dashboard=false){
+ const list=document.getElementById(dashboard?'dashBabyOrder':'babyOrder38')
  const defaults=Object.keys(menu)
- const pref=preference(uid,'babyOrder',defaults)
- const hidden=preference(uid,'babyHidden',[])
+ const pref=preference(uid,dashboard?'babyDashOrder':'babyOrder',defaults)
+ const hidden=preference(uid,dashboard?'babyDashHidden':'babyHidden',[])
  const order=pref.value
  order.splice(0,order.length,...new Set([...order.filter(k=>defaults.includes(k)),...defaults]))
  function visible(){return order.filter(k=>!hidden.value.includes(k))}
@@ -65,7 +65,8 @@ export function babyOrder(uid,menu,apply){
    const row=document.createElement('div')
    row.className='plusRow'
    const title=tr(menu[key])
-   row.dataset.babyKey=key
+   if(dashboard)row.dataset.dashKey=key
+   else row.dataset.babyKey=key
    const grip=document.createElement('span')
    grip.className='babyGrip'
    grip.setAttribute('aria-hidden','true')
@@ -80,7 +81,8 @@ export function babyOrder(uid,menu,apply){
     hidden.save();apply(visible())
    }
    label.append(box,title)
-   row.append(grip,label)
+   if(!dashboard)row.append(grip)
+   row.append(label)
    for(const step of [-1,1]){
     const b=document.createElement('button')
     b.textContent=step<0?'↑':'↓'
@@ -99,10 +101,10 @@ export function babyOrder(uid,menu,apply){
   })
   apply(visible())
  }
- document.getElementById('babyShowAll').onclick=()=>{
+ document.getElementById(dashboard?'dashBabyShow':'babyShowAll').onclick=()=>{
   hidden.value.length=0;hidden.save();draw()
  }
- document.getElementById('babyReset38').onclick=()=>{
+ document.getElementById(dashboard?'dashBabyReset':'babyReset38').onclick=()=>{
   order.splice(0,order.length,...defaults);pref.save();draw()
  }
  draw()

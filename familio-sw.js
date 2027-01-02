@@ -1,8 +1,8 @@
-importScripts('./de.js?v=381','./uk.js?v=381')
-const CACHE='familio-offline-v381'
-const assets=['offline.html','offline-store.js?v=381','de.js?v=381','uk.js?v=381','i18n.js?v=381'].map(path=>new URL(path,self.registration.scope).href)
+importScripts('./de.js?v=390','./uk.js?v=390')
+const CACHE='familio-offline-v390'
+const assets=['offline.html','offline-store.js?v=390','de.js?v=390','uk.js?v=390','i18n.js?v=390'].map(path=>new URL(path,self.registration.scope).href)
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
- await Promise.all(['familio-offline-v1','familio-offline-v150','familio-offline-v151','familio-offline-v160','familio-offline-v161','familio-offline-v170','familio-offline-v171','familio-offline-v172','familio-offline-v180','familio-offline-v190','familio-offline-v200','familio-offline-v210','familio-offline-v220','familio-offline-v300','familio-offline-v310','familio-offline-v320','familio-offline-v321','familio-offline-v322','familio-offline-v330','familio-offline-v340','familio-offline-v341','familio-offline-v342','familio-offline-v343','familio-offline-v350','familio-offline-v351','familio-offline-v360','familio-offline-v370','familio-offline-v371','familio-offline-v380'].map(name=>caches.delete(name)))
+ await Promise.all(['familio-offline-v1','familio-offline-v150','familio-offline-v151','familio-offline-v160','familio-offline-v161','familio-offline-v170','familio-offline-v171','familio-offline-v172','familio-offline-v180','familio-offline-v190','familio-offline-v200','familio-offline-v210','familio-offline-v220','familio-offline-v300','familio-offline-v310','familio-offline-v320','familio-offline-v321','familio-offline-v322','familio-offline-v330','familio-offline-v340','familio-offline-v341','familio-offline-v342','familio-offline-v343','familio-offline-v350','familio-offline-v351','familio-offline-v360','familio-offline-v370','familio-offline-v371','familio-offline-v380','familio-offline-v381'].map(name=>caches.delete(name)))
  await self.clients.claim()
 })()))
 const OFFLINE=new URL('offline.html',self.registration.scope).href

@@ -1,4 +1,5 @@
-import {tr,locale,onLanguageChange} from './i18n.js?v=381'
+import {trips} from './family39.js?v=390'
+import {tr,locale,onLanguageChange} from './i18n.js?v=390'
 const $=id=>document.getElementById(id)
 function make(tag,text){
  const el=document.createElement(tag);el.textContent=text;return el
@@ -23,11 +24,13 @@ export function breaks(days,budget,schoolOnly){
  }
  return best
 }
-export function plans({navigate,uid,today,shift,region,entries,jump,writer}){
+export function plans({store39,navigate,uid,today,shift,region,entries,jump,writer}){
  const key='familio22:'+uid+':'
  const get=k=>localStorage.getItem(key+k)
  const set=(k,v)=>localStorage.setItem(key+k,v)
  const dlg=$('plan22'),body=$('planBody')
+ const travel=$('trips39')
+ dlg.addEventListener('pageleave',()=>travel.replaceChildren())
  let token=0
  function open(title){
   $('planTitle').textContent=tr(title);body.replaceChildren();navigate('plan22',title==='Wochenübersicht'?'goWeek':'goVacation');dlg.scrollTop=0
@@ -98,6 +101,8 @@ export function plans({navigate,uid,today,shift,region,entries,jump,writer}){
  document.addEventListener('visibilitychange',auto)
  function vacation(){
   const id=open('Urlaubsplaner')
+  trips(travel,store39,writer,today)
+  body.append(make('h3',tr('Brückentage')))
   if(!region.state()){
    const b=make('button',tr('Wetter & Ferien'))
    b.onclick=()=>{region.open()}
