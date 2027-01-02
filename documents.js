@@ -1,4 +1,4 @@
-import {tr,locale,onLanguageChange} from './i18n.js?v=380'
+import {tr,locale,onLanguageChange} from './i18n.js?v=381'
 const $=id=>document.getElementById(id)
 const categories={invoice:'Rechnung',contract:'Vertrag',other:'Sonstiges'}
 const types={'application/pdf':'pdf','image/jpeg':'jpg','image/png':'png'}

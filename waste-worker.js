@@ -1,5 +1,5 @@
 import ICAL from './lib/ical-2.2.1.js'
-import {binType} from './collections.js?v=380'
+import {binType} from './collections.js?v=381'
 
 export function parseCalendar(text,from,to){
  const calendar=new ICAL.Component(ICAL.parse(text.trim()))

@@ -1248,7 +1248,7 @@ globalThis.familio_uk = {
   "Weitere 12 Monate": "Ще 12 місяців",
   "Monat wurde geändert. Bitte erneut öffnen und prüfen.": "Запис за місяць змінено. Відкрийте знову й перевірте.",
   "Monatsfotos nicht verfügbar. Verbindung und SQL-Update 3.2.2 prüfen.": "Фото за місяцями недоступні. Перевірте з’єднання та оновлення SQL 3.2.2.",
-  "Familio · Version 3.8": "Familio · Версія 3.8",
+  "Familio · Version 3.8.1": "Familio · Версія 3.8.1",
   "Profilbild": "Фото профілю",
   "Profilbild entfernen": "Видалити фото профілю",
   "Fotogalerie": "Фотогалерея",
@@ -1338,5 +1338,8 @@ globalThis.familio_uk = {
   "Reihenfolge zurücksetzen": "Відновити порядок",
   "Eigene Farbwelt": "Власна палітра",
   "Eigene Farbe verwenden": "Використовувати власний колір",
-  "Startseite": "Головна"
+  "Startseite": "Головна",
+  "Baby-Menü anpassen": "Налаштувати меню малюка",
+  "Alle einblenden": "Показати всі",
+  "Halte eine Kachel im Baby-Menü gedrückt und ziehe sie an ihren neuen Platz. Hier kannst du am Griff ziehen oder die Pfeile nutzen. Entferne den Haken zum Ausblenden.": "Утримуй плитку в меню малюка й перетягни її на нове місце. Тут можна тягнути за маркер або користуватися стрілками. Щоб приховати пункт, зніми позначку."
 }

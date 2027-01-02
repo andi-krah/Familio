@@ -1,27 +1,27 @@
-import {shortcuts} from './personal.js?v=380'
-import {setupGestures} from './gestures.js?v=380'
-import {searchMatches,coincides,calendarDays,droppedTables} from './alltag.js?v=380'
-import {monthlyUsage} from './review.js?v=380'
-import {setupWidgets} from './widgets.js?v=380'
-import {setupDocuments,ownDocuments,recoverDocuments} from './documents.js?v=380'
-import {plans} from './plans.js?v=380'
-import {gate} from './gate.js?v=380'
-import {setupBaby} from './baby.js?v=380'
+import {shortcuts} from './personal.js?v=381'
+import {setupGestures} from './gestures.js?v=381'
+import {searchMatches,coincides,calendarDays,droppedTables} from './alltag.js?v=381'
+import {monthlyUsage} from './review.js?v=381'
+import {setupWidgets} from './widgets.js?v=381'
+import {setupDocuments,ownDocuments,recoverDocuments} from './documents.js?v=381'
+import {plans} from './plans.js?v=381'
+import {gate} from './gate.js?v=381'
+import {setupBaby} from './baby.js?v=381'
 let baby
 let openReview,openDocuments,planning,payments=async()=>[]
-import {setupHousehold} from './household.js?v=380'
+import {setupHousehold} from './household.js?v=381'
 let household,foodSearch=()=>[],financeSearch=async()=>[]
-import {receipts,logbook,prices,latestByStore,thresholds,keyFor} from './insights.js?v=380'
-import {setupMembers} from './members.js?v=380'
+import {receipts,logbook,prices,latestByStore,thresholds,keyFor} from './insights.js?v=381'
+import {setupMembers} from './members.js?v=381'
 let budgetWarnings=[]
-import {periods,report,deadlineState,previousPeriod} from './reports.js?v=380'
-import {parseReceipt,enhanceReceipt,suggestCategory,allocation} from './receipt.js?v=380'
+import {periods,report,deadlineState,previousPeriod} from './reports.js?v=381'
+import {parseReceipt,enhanceReceipt,suggestCategory,allocation} from './receipt.js?v=381'
 let deadlineCount=0
-import {setupFamily} from './family.js?v=380'
+import {setupFamily} from './family.js?v=381'
 let familyHub
-import * as offline from './offline-store.js?v=380'
-import {tr,countLabel,locale,setupLanguage,onLanguageChange} from './i18n.js?v=380'
-import {setup as setupScan, recognizePage, receiptLines} from "./scan.js?v=380"
+import * as offline from './offline-store.js?v=381'
+import {tr,countLabel,locale,setupLanguage,onLanguageChange} from './i18n.js?v=381'
+import {setup as setupScan, recognizePage, receiptLines} from "./scan.js?v=381"
 import {createClient} from './sdk.js'
 import {url,key} from './config.js'
 let offlineOwner
@@ -1051,7 +1051,7 @@ function setupDashboard(account){
   rest.splice(rest.indexOf(anchor)+Number(after),0,key)
   layout.deck=rest
   commit();controls()
- })
+ },(from,to,grid)=>baby?.moveMenu(from,to,grid))
  function reorder(){
   layout.deck=[...Array.from(list.children,node=>node.dataset.block),...layout.off]
   for(const [i,row] of Array.from(list.children).entries()){
@@ -1830,7 +1830,7 @@ function initFinance(uid){
   button.disabled=true
   button.textContent=tr('PDF wird erstellt …')
   try{
-   const {financePDF}=await import('./pdf/export.js?v=380')
+   const {financePDF}=await import('./pdf/export.js?v=381')
    const blob=await financePDF({title,period,totals,sections,tr,euro,stamp:fmt(new Date(),{dateStyle:'long'})})
    if(view!=='money'||document.querySelector('dialog[open]')||lang!==locale)return
    pdfFile=new File([blob],filename,{type:'application/pdf'})
