@@ -1,4 +1,4 @@
-import {tr,onLanguageChange} from './i18n.js?v=380'
+import {tr,onLanguageChange} from './i18n.js?v=381'
 
 function preference(uid,key,defaults){
  const name='familio38:'+uid+':'+key
@@ -44,39 +44,68 @@ export function babyOrder(uid,menu,apply){
  const list=document.getElementById('babyOrder38')
  const defaults=Object.keys(menu)
  const pref=preference(uid,'babyOrder',defaults)
+ const hidden=preference(uid,'babyHidden',[])
  const order=pref.value
  order.splice(0,order.length,...new Set([...order.filter(k=>defaults.includes(k)),...defaults]))
+ function visible(){return order.filter(k=>!hidden.value.includes(k))}
+ function move(from,to,grid=false){
+  const keys=grid?visible():order
+  const a=keys.indexOf(from),b=keys.indexOf(to)
+  if(a<0||b<0||a===b)return
+  keys.splice(a,1);keys.splice(b,0,from)
+  if(grid){
+   let i=0
+   for(const [index,key] of order.entries())if(!hidden.value.includes(key))order[index]=keys[i++]
+  }
+  pref.save();draw()
+ }
  function draw(){
   list.replaceChildren()
   order.forEach((key,i)=>{
    const row=document.createElement('div')
    row.className='plusRow'
    const title=tr(menu[key])
-   const label=document.createElement('span')
-   label.textContent=title
-   row.append(label)
+   row.dataset.babyKey=key
+   const grip=document.createElement('span')
+   grip.className='babyGrip'
+   grip.setAttribute('aria-hidden','true')
+   grip.textContent='⠿'
+   const label=document.createElement('label')
+   const box=document.createElement('input')
+   box.type='checkbox'
+   box.checked=!hidden.value.includes(key)
+   box.onchange=()=>{
+    if(box.checked)hidden.value.splice(hidden.value.indexOf(key),1)
+    else hidden.value.push(key)
+    hidden.save();apply(visible())
+   }
+   label.append(box,title)
+   row.append(grip,label)
    for(const step of [-1,1]){
     const b=document.createElement('button')
     b.textContent=step<0?'↑':'↓'
     b.setAttribute('aria-label',title+tr(step<0?' nach oben':' nach unten'))
     b.disabled=!order[i+step]
     b.onclick=()=>{
-     order.splice(i,1)
-     order.splice(i+step,0,key)
-     pref.save();draw()
+     move(key,order[i+step])
      const dest=list.children[i+step]
-     const next=dest.children[step<0?1:2]
-     ;(next.disabled?dest.querySelector('button:enabled'):next).focus()
+     const next=dest.querySelectorAll('button')[step<0?0:1]
+     const focus=next.disabled?dest.querySelector('button:enabled'):next
+     focus.focus()
     }
     row.append(b)
    }
    list.append(row)
   })
-  apply(order)
+  apply(visible())
+ }
+ document.getElementById('babyShowAll').onclick=()=>{
+  hidden.value.length=0;hidden.save();draw()
  }
  document.getElementById('babyReset38').onclick=()=>{
   order.splice(0,order.length,...defaults);pref.save();draw()
  }
  draw()
  onLanguageChange(draw)
+ return move
 }

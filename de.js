@@ -1248,7 +1248,7 @@ globalThis.familio_de = {
   "Weitere 12 Monate": "Weitere 12 Monate",
   "Monat wurde geändert. Bitte erneut öffnen und prüfen.": "Monat wurde geändert. Bitte erneut öffnen und prüfen.",
   "Monatsfotos nicht verfügbar. Verbindung und SQL-Update 3.2.2 prüfen.": "Monatsfotos nicht verfügbar. Verbindung und SQL-Update 3.2.2 prüfen.",
-  "Familio · Version 3.8": "Familio · Version 3.8",
+  "Familio · Version 3.8.1": "Familio · Version 3.8.1",
   "Profilbild": "Profilbild",
   "Profilbild entfernen": "Profilbild entfernen",
   "Fotogalerie": "Fotogalerie",
@@ -1338,5 +1338,8 @@ globalThis.familio_de = {
   "Reihenfolge zurücksetzen": "Reihenfolge zurücksetzen",
   "Eigene Farbwelt": "Eigene Farbwelt",
   "Eigene Farbe verwenden": "Eigene Farbe verwenden",
-  "Startseite": "Startseite"
+  "Startseite": "Startseite",
+  "Baby-Menü anpassen": "Baby-Menü anpassen",
+  "Alle einblenden": "Alle einblenden",
+  "Halte eine Kachel im Baby-Menü gedrückt und ziehe sie an ihren neuen Platz. Hier kannst du am Griff ziehen oder die Pfeile nutzen. Entferne den Haken zum Ausblenden.": "Halte eine Kachel im Baby-Menü gedrückt und ziehe sie an ihren neuen Platz. Hier kannst du am Griff ziehen oder die Pfeile nutzen. Entferne den Haken zum Ausblenden."
 }

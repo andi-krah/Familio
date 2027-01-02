@@ -1,4 +1,4 @@
-import {consumption} from './collections.js?v=380'
+import {consumption} from './collections.js?v=381'
 const day=86400000
 const move=(d,n)=>new Date(Date.parse(d)+n*day).toISOString().slice(0,10)
 

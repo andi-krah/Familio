@@ -957,3 +957,17 @@ main>[data-page38] :is(aside,article){background:var(--paper)}
 #food:has(#recipeTab.chosen) h1 span:first-child,
 #food:not(:has(#recipeTab.chosen)) h1 span:last-child{display:none}
 #manageMenu{grid-column:3;grid-row:1;width:44px;height:44px;border-radius:50%}
+
+/* Baby-Menü – Sortieren auf der Seite und in der Liste */
+#profile #babyOrder38 .plusRow{grid-template-columns:36px minmax(0,1fr) 40px 40px;gap:2px;border-bottom:1px solid var(--line);margin:0;padding:6px 0}
+#babyOrder38 label{display:flex;align-items:center;gap:7px;min-height:44px;font-size:14px;hyphens:auto}
+#profile #babyOrder38 input{flex:none;width:20px;height:20px;min-height:0;margin:0;accent-color:var(--accent)}
+#babyOrder38 label:has(input:not(:checked)){color:var(--sub)}
+.babyGrip{display:grid;place-items:center;min-height:44px;touch-action:none;cursor:grab;font-size:23px;color:var(--sub)}
+.babyGrip,#babyBody [data-baby-view]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+:is(#babyOrder38,#babyBody) .held37{outline:2px solid var(--deep);opacity:.65;cursor:grabbing}
+#babyBody .before37{box-shadow:-4px 0 var(--deep)}
+#babyBody .after37{box-shadow:4px 0 var(--deep)}
+#babyOrder38 .before37{box-shadow:0 -3px var(--deep)}
+#babyOrder38 .after37{box-shadow:0 3px var(--deep)}
+.editBabyMenu{color:var(--brand);background:transparent;border:1px dashed var(--line);font-size:14px}

@@ -54,7 +54,7 @@ with sync_playwright() as pw:
             page.click('#profile .close')
             assert 'Anna' not in page.text_content('#alertList')
             assert page.evaluate("""async()=>{
-              const f=await import('./family.js?v=380')
+              const f=await import('./family.js?v=381')
               return f.nextBirthday('2000-02-29','2027-01-01')==='2027-02-28'&&f.nextBirthday('2000-02-29','2027-03-01')==='2028-02-29'
             }""")
             assert 'Anna' not in page.inner_text('#familyToday')
@@ -153,6 +153,10 @@ with sync_playwright() as pw:
             page.click('#alertShortcut')
             page.click('#alertList button')
             page.wait_for_selector('#contractList')
+            # Seit 3.8 öffnet der Hinweis die separate Vertragsansicht.
+            assert page.is_hidden('#report')
+            page.click('#goMore')
+            page.locator('#moreGrid button').filter(has_text='Фінанси').click()
             page.click('#report > summary')
             page.wait_for_function("document.querySelector('#reportTotals').innerText.includes('210,00')")
         assert not errors, errors
@@ -162,7 +166,7 @@ with sync_playwright() as pw:
     page.route('https://**', lambda route: route.abort())
     page.goto(url)
     assert page.evaluate("""async()=>{
-      const {setupLanguage,tr,countLabel}=await import('./i18n.js?v=380')
+      const {setupLanguage,tr,countLabel}=await import('./i18n.js?v=381')
       const data={a:'uk'}
       const db={from:()=>({
         select:()=>({eq:(_,id)=>({maybeSingle:async()=>({data:data[id]?{language:data[id]}:null})})}),
@@ -180,7 +184,7 @@ with sync_playwright() as pw:
       return data.b==='uk'&&data.a==='uk'&&tr('Ausgabe')==='Ausgabe'
     }""")
     page.evaluate("""async()=>{
-      const store=await import('./offline-store.js?v=380')
+      const store=await import('./offline-store.js?v=381')
       const a=store.activate('a',true)
       await store.sync(a,[{id:'1',produkt:'Schule'}])
       const b=store.activate('b',false)
@@ -197,9 +201,9 @@ with sync_playwright() as pw:
     assert page.locator('h1').inner_text() == 'Покупки (без мережі)'
     assert page.locator('#list').inner_text() == 'Schule'
     page.check('#list input')
-    assert page.evaluate("""async()=>{const s=await import('./offline-store.js?v=380');return s.snapshot(s.current()).ticks}""") == ['1']
+    assert page.evaluate("""async()=>{const s=await import('./offline-store.js?v=381');return s.snapshot(s.current()).ticks}""") == ['1']
     assert page.evaluate("""async()=>{
-      const s=await import('./offline-store.js?v=380')
+      const s=await import('./offline-store.js?v=381')
       const owner=s.current(), list=[{id:'1',produkt:'Schule'}]
       try{await s.sync(owner,list,async()=>{throw Error('offline')})}catch{}
       if(!s.snapshot(owner).ticks.includes('1'))return false

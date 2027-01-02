@@ -1,7 +1,7 @@
-import {shortcuts,babyOrder} from './personal.js?v=380'
-import {tr,onLanguageChange,locale,countLabel} from './i18n.js?v=380'
-import {monthlyMoments,age,dateOf,instant,local,month,schedule,shift,sleepReport} from './baby-time.js?v=380'
-import {curves} from './baby-who.js?v=380'
+import {shortcuts,babyOrder} from './personal.js?v=381'
+import {tr,onLanguageChange,locale,countLabel} from './i18n.js?v=381'
+import {monthlyMoments,age,dateOf,instant,local,month,schedule,shift,sleepReport} from './baby-time.js?v=381'
+import {curves} from './baby-who.js?v=381'
 const $=id=>document.getElementById(id)
 const labels={sleep:'Schlaf',food:'Beikost',growth:'Wachstum',health:'Krankheit & Fieber',medicine:'Medikament',check:'Vorsorge',vaccine:'Impfungen',moment:'Meilenstein',album:'Babyalbum'}
 const milestones=['Erstes Lächeln','Erstes Drehen','Erster Zahn','Erstes Wort','Erste Schritte']
@@ -512,7 +512,7 @@ export function setupBaby({navigate,backPage,db,uid,writer,check,today,jump,rend
   const b=button(recap?tr('Monatsrückblick als PDF'):album?tr('Erinnerungsbuch als PDF'):tr('Arztbericht als PDF'),async()=>{
    b.disabled=true
    try{
-    const {babyPDF,photoBook}=await import('./pdf/export.js?v=380')
+    const {babyPDF,photoBook}=await import('./pdf/export.js?v=381')
     const lines=[{text:profile.name+' · '+fmt(profile.born)}]
     const selected=recap?.list||(album?timeline():rows).filter(r=>(album?['album','moment']:['health','medicine','vaccine','check','growth']).includes(r.kind))
     if(recap)lines[0].text=profile.name+' · '+recap.title
@@ -805,7 +805,7 @@ export function setupBaby({navigate,backPage,db,uid,writer,check,today,jump,rend
   $('babyTitle').textContent=profile?.name||tr('Babyplaner')
   for(const name of document.querySelectorAll('.babyName'))name.textContent=$('babyTitle').textContent
   $('babyBack').hidden=false
-  $('goNew').hidden=!profile
+  $('goNew').hidden=!profile||!menuKeys.some(k=>Object.hasOwn(labels,k))
   if(failed){body.append(el('p',tr('Daten nicht verfügbar. Bitte erneut versuchen.')),button(tr('Aktualisieren'),()=>sync(true)));return}
   if(!profile){
    body.append(el('p',tr('Erstelle ein Profil oder bitte um Elternfreigabe. Nur freigegebene Elternkonten haben Zugriff.')))
@@ -845,7 +845,11 @@ export function setupBaby({navigate,backPage,db,uid,writer,check,today,jump,rend
     b.append(icon(key),el('span',tr(name)))
     tiles.append(b)
    }
-   body.append(tiles)
+   if(tiles.childElementCount)body.append(tiles)
+   body.append(button(tr('Baby-Menü anpassen'),()=>{
+    $('settings').click()
+    $('order38').open=true
+   },'editBabyMenu'))
    body.append(el('h3',tr('Tagesverlauf')+' · '+fmt(day)))
   }else{
    body.append(el('h3',tr(labels[view])),button('＋ '+tr(labels[view]),()=>entry(view),'primary'))
@@ -885,9 +889,12 @@ export function setupBaby({navigate,backPage,db,uid,writer,check,today,jump,rend
  shortcuts(uid,$('babySlots38'),()=>Object.fromEntries(Object.entries(labels).map(([k,v])=>[k,tr(v)])),['food','sleep','growth'],keys=>{
   quickKeys=keys;updateHome()
  })
- babyOrder(uid,{...labels,...extras,profile:'Babyprofil'},keys=>{
+ const moveMenu=babyOrder(uid,{...labels,...extras,profile:'Babyprofil'},keys=>{
   menuKeys=keys
-  if(!page.hidden&&view==='main')draw()
+  if(!page.hidden){
+   $('goNew').hidden=!profile||!keys.some(k=>Object.hasOwn(labels,k))
+   if(view==='main')draw()
+  }
  })
  $('babyBack').onclick=()=>view==='main'||!profile?backPage():open()
  function addMenu(){
@@ -911,5 +918,5 @@ export function setupBaby({navigate,backPage,db,uid,writer,check,today,jump,rend
   sync(true)
  }
  setInterval(()=>{if(profile&&!document.hidden){updateHome();if(!page.hidden&&(view==='main'||today()!==renderedDay)&&!editor.open)draw()}},60000)
- return {open:()=>open(),badges,leave,add:addMenu}
+ return {open:()=>open(),badges,leave,add:addMenu,moveMenu}
 }
