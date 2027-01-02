@@ -1248,7 +1248,7 @@ globalThis.familio_de = {
   "Weitere 12 Monate": "Weitere 12 Monate",
   "Monat wurde geändert. Bitte erneut öffnen und prüfen.": "Monat wurde geändert. Bitte erneut öffnen und prüfen.",
   "Monatsfotos nicht verfügbar. Verbindung und SQL-Update 3.2.2 prüfen.": "Monatsfotos nicht verfügbar. Verbindung und SQL-Update 3.2.2 prüfen.",
-  "Familio · Version 3.7.1": "Familio · Version 3.7.1",
+  "Familio · Version 3.8": "Familio · Version 3.8",
   "Profilbild": "Profilbild",
   "Profilbild entfernen": "Profilbild entfernen",
   "Fotogalerie": "Fotogalerie",
@@ -1330,5 +1330,13 @@ globalThis.familio_de = {
   "Zur Vormessung": "Zur Vormessung",
   "Erste Messung": "Erste Messung",
   "WHO-Referenz anzeigen": "WHO-Referenz anzeigen",
-  "cm": "cm"
+  "cm": "cm",
+  "Schnellaktionen": "Schnellaktionen",
+  "Babykarte": "Babykarte",
+  "Baby-Menü": "Baby-Menü",
+  "Verschiebe die Bereiche mit den Pfeilen.": "Verschiebe die Bereiche mit den Pfeilen.",
+  "Reihenfolge zurücksetzen": "Reihenfolge zurücksetzen",
+  "Eigene Farbwelt": "Eigene Farbwelt",
+  "Eigene Farbe verwenden": "Eigene Farbe verwenden",
+  "Startseite": "Startseite"
 }

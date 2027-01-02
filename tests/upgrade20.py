@@ -16,11 +16,12 @@ url = f'http://127.0.0.1:{server.server_port}/'
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=shutil.which('chromium'))
     from datetime import date,timedelta
-    today=date.today()
+    today=date(2027,1,1)
     tomorrow=today+timedelta(days=1)
     for lang in ['de-DE','uk-UA']:
         p=browser.new_page(locale=lang,viewport={'width':375,'height':820})
         p.set_default_timeout(6500)
+        p.clock.set_fixed_time('2027-01-01T10:00:00Z')
         errors=[]
         p.on('pageerror',lambda e: errors.append(str(e)))
         p.route('https://**',lambda route:route.abort())
@@ -40,7 +41,7 @@ with sync_playwright() as pw:
         p.wait_for_selector('#weatherWeek button')
         p.select_option('#region20','NI')
         p.wait_for_selector('#regionDates button')
-        p.click('#regionDlg .close')
+        p.click('#regionDlg .back38')
         assert 'Berlin' in p.inner_text('#weatherHome')
         assert ('Новий рік' if uk else 'Neujahr') in p.inner_text('#daysHome')
         more('бажань' if uk else 'Wunschlisten')
@@ -50,11 +51,11 @@ with sync_playwright() as pw:
         p.click('#houseForm .primary')
         p.click('#houseRows article button:first-of-type')
         assert '✓' in p.inner_text('#houseRows')
-        p.click('#houseDlg .close')
+        p.click('#houseDlg .back38')
         p.click('#globalSearch')
         p.fill('#lookupQ','Zitronenprese')
         p.click('#lookupResults button')
-        p.click('#houseDlg .close')
+        p.click('#houseDlg .back38')
         more('Енергія' if uk else 'Energie')
         for n in range(2):
             p.click('#houseAdd')
@@ -64,7 +65,7 @@ with sync_playwright() as pw:
             p.fill('#housePrice','0,30')
             p.click('#houseForm .primary')
         assert '10 kWh' in p.inner_text('#houseRows') and '3,00' in p.inner_text('#houseRows')
-        p.click('#houseDlg .close')
+        p.click('#houseDlg .back38')
         more('сміття' if uk else 'Müllabfuhr')
         content=f'BEGIN:VCALENDAR\nVERSION:2.0\nBEGIN:VEVENT\nUID:bin\nDTSTART;VALUE=DATE:{tomorrow:%Y%m%d}\nSUMMARY:Altpapier\nRRULE:FREQ=WEEKLY;COUNT=3\nEND:VEVENT\nEND:VCALENDAR'
         p.set_input_files('#wasteFile',{'name':'test.ics','mimeType':'text/calendar','buffer':content.encode()})
@@ -73,7 +74,7 @@ with sync_playwright() as pw:
         p.locator('#houseRows article button').first.click()
         assert p.input_value('#taskDate')==str(today)
         p.click('#taskDialog .close')
-        p.click('#houseDlg .close')
+        p.click('#houseDlg .back38')
         assert 'Altpapier' in p.inner_text('#wasteHome')
         assert 'Altpapier' in p.text_content('#alertList')
         assert not errors,errors

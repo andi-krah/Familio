@@ -76,9 +76,9 @@ with sync_playwright() as pw:
         assert p.is_visible('#moreGrid h3')
         p.fill('#menuQuery','докум' if lang=='uk-UA' else 'Doku')
         p.click('#moreGrid button')
-        p.click('#documents .close')
+        p.click('#documents .back38')
         p.click('#dash-goWish button')
-        p.click('#houseDlg .close')
+        p.click('#houseDlg .back38')
         p.set_viewport_size({'width':320,'height':650})
         assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
         p.evaluate('''() => {

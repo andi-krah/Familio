@@ -1,4 +1,4 @@
-import {tr,locale,onLanguageChange} from './i18n.js?v=371'
+import {tr,locale,onLanguageChange} from './i18n.js?v=380'
 const $=id=>document.getElementById(id)
 const categories={invoice:'Rechnung',contract:'Vertrag',other:'Sonstiges'}
 const types={'application/pdf':'pdf','image/jpeg':'jpg','image/png':'png'}
@@ -12,7 +12,7 @@ function button(label,fn){
  b.textContent=tr(label);b.onclick=fn
  return b
 }
-export function setupDocuments({db,uid,writer,check}){
+export function setupDocuments({navigate,db,uid,writer,check}){
  const dlg=$('documents'),box=$('docRows'),status=$('docStatus'),form=$('docForm')
  const table=()=>db.from('familio_documents')
  let demo=[],rows=[],busy=false,seq=0
@@ -74,7 +74,7 @@ export function setupDocuments({db,uid,writer,check}){
     result.push(...page)
     if(page.length<250)break
    }
-   if(token!==seq||!dlg.open)return
+   if(token!==seq||dlg.hidden)return
    rows=db?result:demo
    status.textContent=db?'':tr('Demo · Änderungen verfallen beim Neuladen.')
    draw()
@@ -111,9 +111,9 @@ export function setupDocuments({db,uid,writer,check}){
   finally{busy=false;$('docSave').disabled=false}
  }
  $('docQuery').oninput=draw
- dlg.onclose=()=>{seq++;rows=[];clear();form.reset();$('docQuery').value='';$('docNew').open=false}
- onLanguageChange(()=>{if(dlg.open)draw()})
- const open=()=>{dlg.showModal();load()}
+ dlg.addEventListener('pageleave',()=>{seq++;rows=[];clear();form.reset();$('docQuery').value='';$('docNew').open=false})
+ onLanguageChange(()=>{if(!dlg.hidden)draw()})
+ const open=()=>{navigate('documents','goDocs');load()}
  open.search=async()=>{
   const docs=db?[]:demo
   if(db)for(let i=0;;i+=250){
